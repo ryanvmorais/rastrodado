@@ -38,11 +38,11 @@ Bloqueada por: Etapa 0.
 
 Bloqueada por: Etapa 1.
 
-- [ ] `eslint/importar-so-de.mjs`: a regra que resolve cada `import`, `import()` e reexport e recusa o que sai da pasta dada. — RF-03, RF-07, ADR-4
-- [ ] `eslint.config.mjs`: bloco `public/**/*.js` com as proibições de rede, armazenamento, console, HTML a partir de texto e código montado de texto, cada uma com a mensagem que diz o motivo ou o que usar no lugar. — RF-03, RF-04, RF-05, RF-06
-- [ ] `eslint.config.mjs`: bloco `public/js/motor/**/*.js` com os globais comuns ao navegador e ao Node, `navigator` proibido, a raiz do motor nos imports e as listas do site repetidas por constante. — RF-07, ADR-2
-- [ ] `test/guardas-lint.test.js`: para cada regra, um trecho que falha (conferindo o `ruleId` e a linha) e um que passa; os casos do RF-03 ao RF-06 rodam também com um arquivo do motor; `console` e rede em `test/` não disparam; visto falhando com cada regra retirada. — RF-03, RF-04, RF-05, RF-06, RF-07, RNF-03
-- [ ] Portão.
+- [x] `eslint/importar-so-de.mjs`: a regra que resolve cada `import`, `import()` e reexport e recusa o que sai da pasta dada. — RF-03, RF-07, ADR-4
+- [x] `eslint.config.mjs`: bloco `public/**/*.js` com as proibições de rede, armazenamento, console, HTML a partir de texto e código montado de texto, cada uma com a mensagem que diz o motivo ou o que usar no lugar. — RF-03, RF-04, RF-05, RF-06
+- [x] `eslint.config.mjs`: bloco `public/js/motor/**/*.js` com os globais comuns ao navegador e ao Node, `navigator` proibido, a raiz do motor nos imports e as listas do site repetidas por constante. — RF-07, ADR-2
+- [x] `test/guardas-lint.test.js`: para cada regra, um trecho que falha (conferindo o `ruleId` e a linha) e um que passa; os casos do RF-03 ao RF-06 rodam também com um arquivo do motor; `console` e rede em `test/` não disparam; visto falhando com cada regra retirada. — RF-03, RF-04, RF-05, RF-06, RF-07, RNF-03
+- [x] Portão. — 2026-12-22: 175 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; um arquivo de verdade em `public/js/motor/` com rede e `document` fez o `pnpm lint` falhar.
 
 ## Etapa 3 — Repositório sem dado pessoal
 
