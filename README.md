@@ -29,7 +29,7 @@ O projeto começa pelas garantias, porque uma planilha com dados de gente não a
 - **Texto vira texto, não marcação.** O lint recusa montar HTML a partir de texto (`innerHTML`, `insertAdjacentHTML`, `document.write` e os parecidos) e executar código montado de texto (`eval`, `new Function`).
 - **Nenhuma planilha de verdade no repositório.** O teste reprova planilha fora de `test/planilhas/` e qualquer CPF ou CNPJ válido que não seja um dos [números fictícios do projeto](test/ajudas/ficticios.js).
 
-O lint pega o uso direto, não o disfarçado, como um nome de função montado a partir de texto.
+O lint pega o uso direto dessas funções. Ele não vê o uso disfarçado, como um nome montado a partir de texto, nem o pedido feito por um elemento da página (`img.src`) ou por navegação (`location.href`).
 
 ## Desenvolvimento
 

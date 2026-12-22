@@ -29,7 +29,7 @@ The project starts with the guarantees, because a spreadsheet with people's data
 - **Text stays text, not markup.** The linter rejects building HTML from text (`innerHTML`, `insertAdjacentHTML`, `document.write` and the like) and running code built from text (`eval`, `new Function`).
 - **No real spreadsheet in the repository.** The test rejects any spreadsheet outside `test/planilhas/` and any valid CPF or CNPJ that is not one of the project's [fictitious numbers](test/ajudas/ficticios.js).
 
-The linter catches direct use, not disguised use, such as a function name built from text.
+The linter catches direct use of these functions. It does not see disguised use, such as a name built from text, nor a request made by a page element (`img.src`) or by navigation (`location.href`).
 
 ## Development
 
