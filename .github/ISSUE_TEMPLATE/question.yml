@@ -1,0 +1,26 @@
+# Formulário de pergunta: lido pelo GitHub ao abrir uma issue nova.
+# É o canal que o CONTRIBUTING.md indica para dúvidas.
+name: "Fazer uma pergunta"
+description: "Algo não ficou claro, ou você travou ao rodar o projeto"
+labels:
+  - "question"
+body:
+  # Um parágrafo por linha: assim a quebra do arquivo não vira quebra no formulário.
+  - type: markdown
+    attributes:
+      value: |
+        **Nunca cole aqui um CPF, um nome ou uma linha de planilha de verdade**: esta issue é pública. Use dados inventados, parecidos no formato.
+
+  - type: textarea
+    id: pergunta
+    attributes:
+      label: "Sua pergunta"
+      description: "Explique com as suas palavras o que não ficou claro."
+    validations:
+      required: true
+
+  - type: textarea
+    id: contexto
+    attributes:
+      label: "Onde ela surgiu"
+      description: "Opcional. O trecho do texto ou, ao rodar o projeto, o comando e a mensagem de erro."
