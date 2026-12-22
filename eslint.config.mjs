@@ -85,6 +85,10 @@ const PROPRIEDADES_DO_SITE = [
   { property: "innerHTML", message: MSG_HTML },
   { property: "outerHTML", message: MSG_HTML },
   { property: "insertAdjacentHTML", message: MSG_HTML },
+  { property: "setHTMLUnsafe", message: MSG_HTML },
+  { property: "parseHTMLUnsafe", message: MSG_HTML },
+  { property: "createContextualFragment", message: MSG_HTML },
+  { property: "srcdoc", message: MSG_HTML },
   // Só no `document`: escrever num fluxo de dados também se chama `write`.
   { object: "document", property: "write", message: MSG_HTML },
   { object: "document", property: "writeln", message: MSG_HTML },

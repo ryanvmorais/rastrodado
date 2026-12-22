@@ -96,7 +96,7 @@ Três erros custariam mais caro aqui do que em outros sites, e a fundação exis
 
 ### RF-06 — Recusar HTML montado a partir de texto
 
-- **Given** um arquivo em `public/**` que usa `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` ou `document.writeln`
+- **Given** um arquivo em `public/**` que usa `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `setHTMLUnsafe`, `parseHTMLUnsafe`, `createContextualFragment`, `srcdoc`, `document.write` ou `document.writeln`
   **When** se roda `pnpm lint`
   **Then** o lint falha, apontando o arquivo, a linha e a regra.
 - **Given** um arquivo em `public/**` que monta a interface com `createElement` e `textContent`

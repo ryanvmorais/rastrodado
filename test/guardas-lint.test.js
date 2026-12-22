@@ -112,6 +112,10 @@ const HTML_DE_TEXTO = recusados("no-restricted-properties", /createElement e tex
   "export const f = (el, texto) => { el.innerHTML = texto; };",
   "export const f = (el, texto) => { el.outerHTML = texto; };",
   "export const f = (el, texto) => el.insertAdjacentHTML('beforeend', texto);",
+  "export const f = (el, texto) => el.setHTMLUnsafe(texto);",
+  "export const f = (texto) => Document.parseHTMLUnsafe(texto);",
+  "export const f = (faixa, texto) => faixa.createContextualFragment(texto);",
+  "export const f = (quadro, texto) => { quadro.srcdoc = texto; };",
   "export const f = (texto) => document.write(texto);",
   "export const f = (texto) => document.writeln(texto);",
 ]);
