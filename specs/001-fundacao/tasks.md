@@ -59,10 +59,10 @@ Bloqueada por: Etapa 2.
 
 Bloqueada por: Etapa 1.
 
-- [ ] `.claude/hooks/ferramentas.mjs`, `proteger-gerados.mjs`, `formatar.mjs` e `validar.mjs`, criados antes do `settings.json`. — RF-16
-- [ ] `.claude/settings.json`: `PreToolUse` e `PostToolUse` com o matcher `Edit|Write`, e `Stop`, com os comandos a partir de `$CLAUDE_PROJECT_DIR`. — RF-16
-- [ ] `test/hooks.test.js`: os scripts com o evento pelo stdin e os comandos do `settings.json` apontando para arquivos que existem; visto falhando com cada proteção retirada. — RF-16, RNF-03
-- [ ] Portão.
+- [x] `.claude/hooks/ferramentas.mjs`, `proteger-gerados.mjs`, `formatar.mjs` e `validar.mjs`, criados antes do `settings.json`. — RF-16
+- [x] `.claude/settings.json`: `PreToolUse` e `PostToolUse` com o matcher `Edit|Write`, e `Stop`, com os comandos a partir de `$CLAUDE_PROJECT_DIR`. — RF-16
+- [x] `test/hooks.test.js`: os scripts com o evento pelo stdin e os comandos do `settings.json` apontando para arquivos que existem; visto falhando com cada proteção retirada. — RF-16, RNF-03
+- [x] Portão. — 2026-12-22: 296 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 5 — CI e cadeia de suprimentos
 
