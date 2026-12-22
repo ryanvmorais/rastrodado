@@ -1,6 +1,6 @@
 ---
 feature: Fundação, com página sem build, guardas de privacidade, portão de qualidade e CI
-status: em andamento
+status: concluído
 date: 2026-12-22
 related:
   - 001-fundacao/requirements.md
@@ -309,3 +309,7 @@ Pontos de encaixe:
 - O título dos README leva um emoji no lugar do ícone, que sai com o desenho da página (decisão resolvida 6). O README não tem seção de uso, de comparação nem de limites, porque ainda não há produto a descrever (RF-14).
 - **Sabotagens da Etapa 6:** 10, uma por vez, num clone descartável, todas vermelhas, e cada um dos 4 testes ficou vermelho em pelo menos uma: seção retirada de cada README, seção a mais, duas trocadas, nível trocado, linha de idioma ausente, com o destino errado e fora do lugar, comentário de bloco de código tomado por título e README fora do índice.
 - **Documentos conferidos na máquina:** os formulários de issue e o `config.yml` passam nos schemas publicados, e os 39 links internos da documentação, âncoras inclusive, levam a algo que existe.
+- **Etapa 7 (2026-12-22).** Antes do primeiro push, as guardas de dado pessoal e de impessoalidade rodaram sobre o índice de cada commit da branch, e não só do último; como controle, um CPF válido plantado reprovou. A busca de segredos no histórico, a análise estática, a dos workflows e o `pnpm audit` não acharam nada, e todo commit usa o endereço noreply do GitHub.
+- **Conferência de cada RF e RNF:** achou os desvios 14 e 15 e o link de sessão na forma `session_`, que o teste de impessoalidade deixava passar (RF-15). Os casos novos falharam com o código anterior.
+- **Sabotagens da Etapa 7:** 10, uma por vez, em clones descartáveis, todas vermelhas: cada propriedade retirada dos seletores, os seletores alargados, a regra retirada e rebaixada a aviso, e cada separador do link de sessão.
+- **Checks exigidos:** `qualidade` e `seguranca` entram no ruleset presos ao app do GitHub Actions, e não só ao nome: um status com o mesmo nome publicado por outro app não vale (RF-13).

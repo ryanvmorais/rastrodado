@@ -1,6 +1,6 @@
 ---
 feature: Fundação, com página sem build, guardas de privacidade, portão de qualidade e CI
-status: em andamento
+status: concluído
 date: 2026-12-22
 related:
   - 001-fundacao/requirements.md
@@ -90,8 +90,8 @@ Bloqueada por: Etapa 2, Etapa 3, Etapa 4, Etapa 5.
 
 Bloqueada por: Etapa 6.
 
-- [ ] Revisão de segurança na máquina, antes do primeiro push: nenhum segredo, dado real ou arquivo privado em nenhum commit da branch, e commits com o endereço noreply do GitHub. — RNF-07, ADR-12
-- [ ] Branch enviada e PR aberto contra a `main`; `qualidade`, `seguranca`, CodeQL e `dependency-review` rodam no PR. — RF-10, RF-11
-- [ ] Ruleset `proteger-main`: `qualidade` e `seguranca` exigidos, com os nomes lidos dos checks do PR. — RF-13, ADR-10
-- [ ] Conferência de cada RF e RNF contra o que foi entregue; desvios e notas de implementação no `design.md`; `status: concluído` nos três arquivos e no roadmap. — RF-14
-- [ ] Portão num clone limpo e CI verde no último commit do PR. — RF-01, RF-02, RF-10
+- [x] Revisão de segurança na máquina, antes do primeiro push: nenhum segredo, dado real ou arquivo privado em nenhum commit da branch, e commits com o endereço noreply do GitHub. — RNF-07, ADR-12
+- [x] Branch enviada e PR aberto contra a `main`; `qualidade`, `seguranca`, CodeQL e `dependency-review` rodam no PR. — RF-10, RF-11
+- [x] Ruleset `proteger-main`: `qualidade` e `seguranca` exigidos, com os nomes lidos dos checks do PR. — RF-13, ADR-10
+- [x] Conferência de cada RF e RNF contra o que foi entregue; desvios e notas de implementação no `design.md`; `status: concluído` nos três arquivos e no roadmap. — RF-14
+- [x] Portão num clone limpo e CI verde no último commit do PR. — RF-01, RF-02, RF-10 — 2026-12-22: 310 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; no CI, 309 passaram e um foi pulado, o da letra de unidade, que só existe no Windows.

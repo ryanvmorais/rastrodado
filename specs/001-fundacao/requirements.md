@@ -1,6 +1,6 @@
 ---
 feature: Fundação, com página sem build, guardas de privacidade, portão de qualidade e CI
-status: em andamento
+status: concluído
 date: 2026-12-22
 related: []
 origin: concepção
