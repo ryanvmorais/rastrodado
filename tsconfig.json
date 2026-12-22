@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    // --- Linguagem e módulos ---
+    // Módulos ES nativos: o navegador carrega `public/js/` sem build, e o Node (ESM, por causa do
+    // "type": "module") roda os mesmos arquivos nos testes.
+    "target": "ES2024",
+    "lib": ["ES2024", "DOM"],
+    "module": "NodeNext",
+    // Desde o TypeScript 6 a lista de tipos globais começa vazia: os do Node entram por nome.
+    "types": ["node"],
+
+    // --- Só conferir, nunca emitir ---
+    // O TypeScript aqui confere o JSDoc: o que vai para o navegador é o próprio .js.
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+
+    // --- Rigor ---
+    "strict": true,
+    // Índice fora do limite devolve `undefined`: o tipo precisa dizer isso.
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true
+  },
+  // `.claude/hooks` vai por nome: o curinga do TypeScript não entra em pasta que começa com ponto.
+  "include": ["**/*", ".claude/hooks"]
+}
