@@ -48,12 +48,12 @@ Bloqueada por: Etapa 1.
 
 Bloqueada por: Etapa 2.
 
-- [ ] `public/js/motor/digitos.js`: `cpfValido` e `cnpjValido`, com o CNPJ alfanumérico e a recusa de sequência repetida. — RF-09, ADR-5
-- [ ] `test/digitos.test.js`: exemplos com o resultado escrito à mão, nos dois formatos de CNPJ, cada dígito verificador errado por vez, letra minúscula, tamanho errado e sequência repetida; visto falhando com um peso trocado e com a regra do resto alterada. — RF-09, RNF-03
-- [ ] `test/ajudas/ficticios.js`: os quatro números do design, com um teste que confere que cada um é válido. — RF-09
-- [ ] `test/dados-pessoais.test.js`: as conferências de lugar, leitura e conteúdo, primeiro com entradas montadas no teste (UTF-8, UTF-16, binário, com e sem pontuação, número colado a outros dígitos) e depois sobre o índice; a mensagem sem o número; `git check-ignore` para cada extensão, dentro e fora de `test/planilhas/`. — RF-08, RF-09, ADR-6, ADR-7, ADR-8
-- [ ] Visto falhando: uma extensão apagada do `.gitignore`, uma planilha adicionada à força, um número válido plantado num arquivo adicionado e depois corrigido só na pasta, e a mensagem alterada para trazer o número. Nada disso chega a um commit. — RF-08, RF-09
-- [ ] Portão.
+- [x] `public/js/motor/digitos.js`: `cpfValido` e `cnpjValido`, com o CNPJ alfanumérico e a recusa de sequência repetida. — RF-09, ADR-5
+- [x] `test/digitos.test.js`: exemplos com o resultado escrito à mão, nos dois formatos de CNPJ, cada dígito verificador errado por vez, letra minúscula, tamanho errado e sequência repetida; visto falhando com um peso trocado e com a regra do resto alterada. — RF-09, RNF-03
+- [x] `test/ajudas/ficticios.js`: os quatro números do design, com um teste que confere que cada um é válido. — RF-09
+- [x] `test/dados-pessoais.test.js`: as conferências de lugar, leitura e conteúdo, primeiro com entradas montadas no teste (UTF-8, UTF-16, binário, com e sem pontuação, número colado a outros dígitos) e depois sobre o índice; a mensagem sem o número; `git check-ignore` para cada extensão, dentro e fora de `test/planilhas/`. — RF-08, RF-09, ADR-6, ADR-7, ADR-8
+- [x] Visto falhando: uma extensão apagada do `.gitignore`, uma planilha adicionada à força, um número válido plantado num arquivo adicionado e depois corrigido só na pasta, e a mensagem alterada para trazer o número. Nada disso chega a um commit. — RF-08, RF-09
+- [x] Portão. — 2026-12-22: 260 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 4 — Hooks do assistente de código
 
