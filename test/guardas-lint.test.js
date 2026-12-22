@@ -99,6 +99,11 @@ const ARMAZENAMENTO = [
   ...recusados("no-restricted-properties", /não guarda nada no navegador/, [
     "export const f = () => document.cookie;",
   ]),
+  // A `no-restricted-properties` só vê o `document` solto; o do objeto global é de outra regra.
+  ...recusados("no-restricted-syntax", /não guarda nada no navegador/, [
+    "export const f = () => window.document.cookie;",
+    "export const f = () => globalThis.document.cookie;",
+  ]),
 ];
 
 const CONSOLE = recusados("no-restricted-globals", /mostre na página/, [
@@ -108,17 +113,23 @@ const CONSOLE = recusados("no-restricted-globals", /mostre na página/, [
   "export const f = () => globalThis.console.log('x');",
 ]);
 
-const HTML_DE_TEXTO = recusados("no-restricted-properties", /createElement e textContent/, [
-  "export const f = (el, texto) => { el.innerHTML = texto; };",
-  "export const f = (el, texto) => { el.outerHTML = texto; };",
-  "export const f = (el, texto) => el.insertAdjacentHTML('beforeend', texto);",
-  "export const f = (el, texto) => el.setHTMLUnsafe(texto);",
-  "export const f = (texto) => Document.parseHTMLUnsafe(texto);",
-  "export const f = (faixa, texto) => faixa.createContextualFragment(texto);",
-  "export const f = (quadro, texto) => { quadro.srcdoc = texto; };",
-  "export const f = (texto) => document.write(texto);",
-  "export const f = (texto) => document.writeln(texto);",
-]);
+const HTML_DE_TEXTO = [
+  ...recusados("no-restricted-properties", /createElement e textContent/, [
+    "export const f = (el, texto) => { el.innerHTML = texto; };",
+    "export const f = (el, texto) => { el.outerHTML = texto; };",
+    "export const f = (el, texto) => el.insertAdjacentHTML('beforeend', texto);",
+    "export const f = (el, texto) => el.setHTMLUnsafe(texto);",
+    "export const f = (texto) => Document.parseHTMLUnsafe(texto);",
+    "export const f = (faixa, texto) => faixa.createContextualFragment(texto);",
+    "export const f = (quadro, texto) => { quadro.srcdoc = texto; };",
+    "export const f = (texto) => document.write(texto);",
+    "export const f = (texto) => document.writeln(texto);",
+  ]),
+  ...recusados("no-restricted-syntax", /createElement e textContent/, [
+    "export const f = (texto) => window.document.write(texto);",
+    "export const f = (texto) => self.document.writeln(texto);",
+  ]),
+];
 
 const CODIGO_DE_TEXTO = [
   ...recusados("no-eval", /eval/, ["export const f = (texto) => eval(texto);"]),
@@ -249,6 +260,8 @@ describe("guardas do lint: o que a página pode usar", () => {
     "export const f = (opcoes) => [opcoes.fetch, opcoes.localStorage, opcoes.console];",
     "export const f = (pedido) => pedido.cookie;",
     "export const f = (fluxo, bytes) => fluxo.write(bytes);",
+    "export const f = (envio, bytes) => [envio.pedido.cookie, envio.fluxo.write(bytes)];",
+    "export const f = () => window.document.title;",
     "import './outro.js';",
     "import '../inicio.js';",
     "import './motor/digitos.js';",

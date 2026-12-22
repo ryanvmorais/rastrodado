@@ -46,7 +46,7 @@ const CONFIGURACAO_PESSOAL =
 
 // Rastro de sessão: o link de um Artifact, de uma conversa ou de uma sessão no claude.ai, que
 // quem clona não abre.
-const LINK_DE_SESSAO = /claude\.ai\/(code\/)?(artifacts?|chat|share|sessions?)\//i;
+const LINK_DE_SESSAO = /claude\.ai\/(code\/)?(artifacts?|chat|share|sessions?)[/_]/i;
 
 // Nota da memória do assistente: wikilink com hífen ou caminho memory/<nome>. O `[[entry]]` do
 // TOML não tem hífen e o `in-memory/` tem hífen antes: nenhum dos dois casa.
@@ -210,6 +210,7 @@ describe("impessoalidade: os padrões", () => {
         "https://claude.ai/chat/0f1e",
         "https://claude.ai/share/0f1e",
         "https://claude.ai/code/session/0f1e",
+        "https://claude.ai/code/session_0f1e",
       ],
       passa: ["https://claude.ai/", "um artifact de build", "claude.com/claude-code"],
     });

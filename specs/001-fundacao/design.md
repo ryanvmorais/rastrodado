@@ -281,6 +281,8 @@ Pontos de encaixe:
 11. **O nome do arquivo também é conferido** (RF-09, ADR-8): um documento válido desconhecido no caminho reprova, e a mensagem o troca pelo tipo entre colchetes (`docs/[CPF].md`). Sem isso, a própria indicação do arquivo mostraria o número.
 12. **O escape de quebra de linha não conta como letra colada** (RF-09): num teste, um CSV costuma ser escrito como texto entre aspas, com `\n` antes do número. A busca aceita `\n`, `\r` e `\t` como começo; qualquer outra letra ou dígito colado continua fora.
 13. **Byte zero reprova a leitura** (RF-08): UTF-16 sem a marca de ordem de bytes se decodifica como UTF-8 sem erro, com um byte zero entre as letras, e o número passaria sem ser visto.
+14. **`no-restricted-syntax` para o `document` que vem do objeto global** (RF-04, RF-06): a `no-restricted-properties` compara só o nome solto, e `window.document.cookie` e `window.document.write()` passariam. Dois seletores do núcleo do ESLint cobrem as três propriedades, sem recusar um campo `cookie` ou um `write` de outro objeto.
+15. **`dependency-review` nos três escopos** (RF-11): o padrão da Action olha só as dependências de produção, e aqui todas são de desenvolvimento. O `fail-on-scopes` inclui `development` e `unknown`.
 
 ## Notas de implementação
 

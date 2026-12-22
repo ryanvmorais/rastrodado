@@ -94,6 +94,19 @@ const PROPRIEDADES_DO_SITE = [
   { object: "document", property: "writeln", message: MSG_HTML },
 ];
 
+// As mesmas três propriedades do `document` quando ele vem do objeto global (`window.document`,
+// `globalThis.document`): a `no-restricted-properties` compara só o nome solto.
+const DOCUMENTO_PELO_GLOBAL = [
+  {
+    selector: "MemberExpression[object.property.name='document'][property.name='cookie']",
+    message: MSG_ARMAZENAMENTO,
+  },
+  {
+    selector: "MemberExpression[object.property.name='document'][property.name=/^write(ln)?$/]",
+    message: MSG_HTML,
+  },
+];
+
 /**
  * Monta a opção da `no-restricted-globals`.
  *
@@ -136,6 +149,7 @@ export default [
     rules: {
       "no-restricted-globals": semGlobais(GLOBAIS_DO_SITE),
       "no-restricted-properties": ["error", ...PROPRIEDADES_DO_SITE],
+      "no-restricted-syntax": ["error", ...DOCUMENTO_PELO_GLOBAL],
       "local/importar-so-de": ["error", { raiz: "public" }],
       // Código montado de texto.
       "no-eval": "error",
