@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# Revisão de dependências em PR (GitHub Actions): compara as dependências do PR com as da base e
+# reprova se entrar uma versão com vulnerabilidade conhecida, alta ou crítica.
+# Não é check exigido na `main`, de propósito: uma vulnerabilidade recém-publicada travaria até o
+# PR que a conserta.
+name: Revisão de dependências
+
+on:
+  pull_request:
+    branches: [main]
+
+# Somente leitura: o resultado aparece no check, sem comentar no PR.
+permissions:
+  contents: read
+
+# Um push novo no mesmo PR torna a revisão anterior inútil.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    name: dependency-review
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Revisar as dependências
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high

@@ -68,11 +68,11 @@ Bloqueada por: Etapa 1.
 
 Bloqueada por: Etapa 1.
 
-- [ ] `.github/workflows/ci.yml`: jobs `qualidade` (o portão depois de `pnpm install --frozen-lockfile`) e `seguranca` (`pnpm audit --audit-level high`), em PR, push na `main` e disparo manual. — RF-02, RF-10, ADR-11
-- [ ] `.github/workflows/codeql.yml` (`javascript-typescript` e `actions`; push, PR e agenda semanal) e `.github/workflows/dependency-review.yml` (PR, `fail-on-severity: high`). — RF-11, ADR-10
-- [ ] `.github/dependabot.yml`: `npm` e `github-actions`, semanal, `cooldown` de 7 dias, minor e patch agrupados. — RF-12, RNF-04
-- [ ] Cada SHA das Actions conferido contra a tag e com pelo menos 7 dias de publicação; `ubuntu-26.04`, `contents: read` e `timeout-minutes` em todo workflow. — RF-10, RNF-04
-- [ ] Portão, e `pnpm audit --audit-level high` rodado na máquina. — RF-10
+- [x] `.github/workflows/ci.yml`: jobs `qualidade` (o portão depois de `pnpm install --frozen-lockfile`) e `seguranca` (`pnpm audit --audit-level high`), em PR, push na `main` e disparo manual. — RF-02, RF-10, ADR-11
+- [x] `.github/workflows/codeql.yml` (`javascript-typescript` e `actions`; push, PR e agenda semanal) e `.github/workflows/dependency-review.yml` (PR, `fail-on-severity: high`). — RF-11, ADR-10
+- [x] `.github/dependabot.yml`: `npm` e `github-actions`, semanal, `cooldown` de 7 dias, minor e patch agrupados. — RF-12, RNF-04
+- [x] Cada SHA das Actions conferido contra a tag e com pelo menos 7 dias de publicação; `ubuntu-26.04`, `contents: read` e `timeout-minutes` em todo workflow. — RF-10, RNF-04
+- [x] Portão, e `pnpm audit --audit-level high` rodado na máquina. — RF-10 — 2026-12-22: 296 passaram, nenhum pulado, com `CI` definida; Prettier, ESLint e `tsc` limpos; auditoria sem vulnerabilidade conhecida.
 
 ## Etapa 6 — Documentação
 

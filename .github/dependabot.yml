@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=https://json.schemastore.org/dependabot-2.0.json
+# Atualizações de versão do Dependabot, lidas pelo GitHub, sem CI próprio.
+# Abre PRs de rotina nas dependências, em agenda. É separado das atualizações de segurança do
+# Dependabot, guiadas por alertas e ligadas na configuração do repositório: essas não esperam a
+# agenda nem o cooldown.
+# Agenda: domingo, 09:00 (America/Sao_Paulo). Minor e patch sobem agrupados, um PR por
+# ecossistema; cada major vem em PR separado.
+# Cooldown: uma versão nova espera 7 dias antes de ser proposta, o mesmo prazo do
+# `minimumReleaseAge` do pnpm-workspace.yaml.
+version: 2
+updates:
+  # Ferramentas de desenvolvimento do package.json, com o pnpm-lock.yaml. O Dependabot trata o
+  # pnpm pelo ecossistema "npm".
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    labels:
+      - "dependencies"
+    cooldown:
+      default-days: 7
+    groups:
+      # Um PR só por semana: vários PRs no mesmo lockfile entram em conflito entre si.
+      npm-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Actions fixadas por SHA em .github/workflows/. Sem este bloco os SHAs envelhecem em silêncio.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "sunday"
+      time: "09:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"
+    labels:
+      - "dependencies"
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
