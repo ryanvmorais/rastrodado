@@ -78,13 +78,13 @@ Bloqueada por: Etapa 1.
 
 Bloqueada por: Etapa 2, Etapa 3, Etapa 4, Etapa 5.
 
-- [ ] `README.md` e `README.en.md`: as mesmas seções na mesma ordem, a linha de idioma abaixo do título e só o que já existe descrito como pronto. — RF-14
-- [ ] `test/readmes.test.js`: títulos dos dois READMEs em paralelo e a linha de idioma; visto falhando com uma seção retirada de um deles. — RF-14, RNF-03
-- [ ] `CONTRIBUTING.md`: o portão, o hook ligado pelo `pnpm install` e como desligá-lo, a regra das planilhas e dos números fictícios com o motivo, e os testes vistos falhando. — RF-14, ADR-9
-- [ ] `SECURITY.md` (relato privado de vulnerabilidade) e `CODE_OF_CONDUCT.md`. — RF-14
-- [ ] `.github/ISSUE_TEMPLATE/` (erro, sugestão, pergunta e `config.yml`) e `.github/pull_request_template.md`; o modelo de erro pede planilha inventada e traz a caixa obrigatória sobre dado de pessoa real. — RF-14
-- [ ] `docs/stack.md`, `CLAUDE.md` e `specs/README.md` (convenções, fluxo e roadmap com a 001). — RF-14
-- [ ] Portão, com as guardas de conteúdo passando sobre a documentação nova. — RF-09, RF-15
+- [x] `README.md` e `README.en.md`: as mesmas seções na mesma ordem, a linha de idioma abaixo do título e só o que já existe descrito como pronto. — RF-14
+- [x] `test/readmes.test.js`: títulos dos dois READMEs em paralelo e a linha de idioma; visto falhando com uma seção retirada de um deles. — RF-14, RNF-03
+- [x] `CONTRIBUTING.md`: o portão, o hook ligado pelo `pnpm install` e como desligá-lo, a regra das planilhas e dos números fictícios com o motivo, e os testes vistos falhando. — RF-14, ADR-9
+- [x] `SECURITY.md` (relato privado de vulnerabilidade) e `CODE_OF_CONDUCT.md`. — RF-14
+- [x] `.github/ISSUE_TEMPLATE/` (erro, sugestão, pergunta e `config.yml`) e `.github/pull_request_template.md`; o modelo de erro pede planilha inventada e traz a caixa obrigatória sobre dado de pessoa real. — RF-14
+- [x] `docs/stack.md`, `CLAUDE.md` e `specs/README.md` (convenções, fluxo e roadmap com a 001). — RF-14
+- [x] Portão, com as guardas de conteúdo passando sobre a documentação nova. — RF-09, RF-15 — 2026-12-22: 300 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 7 — Revisão de segurança, primeiro push e checks exigidos
 

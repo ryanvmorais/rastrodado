@@ -1,0 +1,156 @@
+# A stack, e o porquê
+
+Cada tecnologia que sustenta o Rastrodado: o que faz, por que foi escolhida no lugar da alternativa e os poucos conceitos que valem estudar primeiro.
+
+Este mapa cobre o que existe hoje no repositório: a fundação e o primeiro módulo do motor. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
+
+O projeto é JavaScript sem build, mais ferramentas que rodam só na máquina de quem desenvolve e no CI:
+
+```text
+public/js/motor/ (módulos ES)  ──►  o navegador e o Node carregam como está
+        ▲
+        │ os mesmos módulos
+test/*.test.js (node:test)  ──►  leem também o índice do Git (as guardas de conteúdo)
+        ▲
+        │ junto com
+Prettier · ESLint (com as guardas) · tsc (JSDoc)
+        │
+        ▼
+pre-commit · job `qualidade` do CI · hooks do Claude Code (Prettier, ESLint e tsc)
+```
+
+---
+
+## Linguagem e módulos
+
+### JavaScript (ES2024, módulos nativos)
+
+O código do projeto. Os módulos ES (`import`/`export`) de `public/js/` são carregados como estão, sem empacotador. O `"type": "module"` do `package.json` faz o Node ler os mesmos arquivos do mesmo jeito.
+
+**Por que este:** o arquivo do repositório é o que se executa, e qualquer pessoa pode conferir nele que nada sai do computador. E o motor é um só para o navegador e para o Node: dois motores dariam duas respostas para a mesma planilha. Alternativas descartadas: Vite ou outro empacotador, e TypeScript compilado. Trade-off: sem minificação, e cada módulo é uma requisição.
+
+**Estudar:** `import`/`export`, `<script type="module">`, imports relativos com a extensão `.js`, o que existe no navegador e no Node ao mesmo tempo (`Blob`, `TextDecoder`, `DecompressionStream`).
+
+**Docs:** [MDN: módulos JavaScript](https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Guide/Modules).
+
+### JSDoc com `// @ts-check` e TypeScript 7 como verificador
+
+Os tipos vivem em comentários JSDoc (`@param {string}`, `@returns`, `@typedef`) dentro dos próprios `.js`. O `tsc --noEmit` lê os comentários e confere o código em modo `strict`; nada é compilado. O `tsconfig.json` liga o `noUncheckedIndexedAccess`, que obriga a tratar o `undefined` de um índice fora do limite, e o `types: ["node"]`, sem o qual o `tsc` não conhece o `node:test`.
+
+**Por que este:** dá a verificação de tipos sem o passo de build. Alternativas descartadas: nenhuma verificação, e arquivos `.ts`, que o navegador não executa. Trade-off: JSDoc é mais verboso que a anotação em `.ts`.
+
+**Estudar:** `@typedef` e `@param` com tipos de união, `strict`, `noUncheckedIndexedAccess`.
+
+**Docs:** [TypeScript: referência do JSDoc (em inglês)](https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html).
+
+---
+
+## Ferramentas de desenvolvimento
+
+### Node 26 e `node:test`
+
+O Node roda as ferramentas e os testes. O executor nativo (`node --test`) não pede instalação. O `engines` do `package.json` pede o Node 26 ou mais novo, a linha LTS mais recente, e o CI usa a mesma.
+
+**Por que este:** vem com o Node e roda os módulos ES sem configuração. Alternativas descartadas: Vitest e Jest, que trariam uma árvore grande de dependências. Trade-off: menos recursos de relatório e de mock.
+
+**Estudar:** `describe`/`it`, `node:assert/strict`, tabelas de casos percorridas num laço, o `skip` com motivo.
+
+**Docs:** [Node.js: test runner (em inglês)](https://nodejs.org/api/test.html).
+
+### pnpm 12
+
+O gerenciador de pacotes. A versão fica no campo `packageManager` do `package.json`, e o CI a lê de lá. A configuração mora no `pnpm-workspace.yaml`. Todas as dependências são de desenvolvimento.
+
+**Por que este:** o `minimumReleaseAge` faz a instalação recusar versão publicada há menos de 7 dias, que pode estar quebrada ou comprometida, e o lockfile é estrito. Alternativa descartada: o npm, que já vem com o Node. Trade-off: uma ferramenta a mais para instalar.
+
+**Estudar:** `pnpm install --frozen-lockfile` (o que o CI roda), `pnpm audit`, `minimumReleaseAge`, o script `prepare`.
+
+**Docs:** [pnpm](https://pnpm.io/pt/).
+
+### ESLint 10 e as guardas de privacidade
+
+Encontra erro de lógica e guarda as promessas do projeto. Em `public/**`, regras do próprio ESLint recusam rede, armazenamento, console, HTML montado a partir de texto e código montado de texto. Em `public/js/motor/**`, recusam também o que só existe na tela ou no Node. A única regra própria, `eslint/importar-so-de.mjs`, resolve o caminho de cada `import` e recusa o que sai da pasta. O `test/guardas-lint.test.js` confere cada uma pela API do ESLint.
+
+**Por que este:** as regras do núcleo falham no pre-commit, antes da revisão, sem acrescentar dependência. Alternativas descartadas: plugins de segurança e de imports de terceiros. Trade-off: o lint pega o uso direto, não o disfarçado (um nome montado a partir de texto).
+
+**Estudar:** configuração flat, `no-restricted-globals` com `checkGlobalObject`, `no-restricted-properties`, como um bloco substitui as opções de outro, a escrita de uma regra (`create`, `context.report`).
+
+**Docs:** [ESLint (em inglês)](https://eslint.org/docs/latest/).
+
+### Prettier 3
+
+Formata JavaScript, JSON, YAML e Markdown. O `pnpm format:check` falha se algum arquivo estiver fora do padrão, e o `pnpm format` corrige.
+
+**Por que este:** encerra a discussão de estilo e deixa no diff do PR só a mudança de verdade. Alternativa descartada: regras de formatação no ESLint, que o próprio ESLint abandonou. Trade-off: quase nada é configurável.
+
+**Estudar:** `.prettierrc.json`, `.prettierignore`, a diferença entre `--check` e `--write`.
+
+**Docs:** [Prettier (em inglês)](https://prettier.io/docs/).
+
+### Git: o índice e os hooks
+
+O Git faz parte dos testes. As guardas de conteúdo leem o índice (`git ls-files` e `git cat-file --batch`), que é o que o próximo commit vai levar, e não a pasta. O hook de `.githooks/pre-commit` roda o portão antes de cada commit, e o script `prepare` o liga no `pnpm install`, com `core.hooksPath`.
+
+**Por que este:** um dado pessoal que só o CI acusa já está público, e por isso a barreira é local. Alternativas descartadas: ler os arquivos da pasta, que deixaria passar o que foi corrigido no editor mas não no índice, e o Husky, uma dependência a mais. Trade-off: rodado à mão, o teste só vê o que já passou por `git add`.
+
+**Estudar:** a diferença entre pasta de trabalho, índice e commit; `git ls-files --stage`, `git cat-file --batch`, `core.hooksPath`.
+
+**Docs:** [Pro Git: hooks](https://git-scm.com/book/pt-br/v2/Customizando-o-Git-Hooks-do-Git), [git cat-file (em inglês)](https://git-scm.com/docs/git-cat-file).
+
+---
+
+## Automação e segurança
+
+### GitHub Actions
+
+O CI tem o job `qualidade` (o mesmo portão do pre-commit) e o job `seguranca` (`pnpm audit`, que reprova a partir de severidade alta). Toda Action é fixada pelo SHA do commit, com a versão em comentário, e o runner tem versão fixa.
+
+**Por que este:** é grátis em repositório público e fica ao lado do código. Alternativa descartada: fixar cada Action pela tag, que pode ser movida e trocar o código que roda no CI sem ninguém ver. Trade-off: o SHA não diz a versão, e por isso ela vai em comentário.
+
+**Estudar:** `on: pull_request`, `permissions`, `persist-credentials: false`, `concurrency`.
+
+**Docs:** [GitHub Actions](https://docs.github.com/pt/actions).
+
+### CodeQL e `dependency-review`
+
+O CodeQL procura padrões de vulnerabilidade no JavaScript e nos próprios workflows, em todo PR e uma vez por semana. O `dependency-review` aponta no PR a dependência nova com vulnerabilidade conhecida, alta ou crítica.
+
+**Por que estes:** são do próprio GitHub, grátis em repositório público, e não pedem serviço externo. Não são checks exigidos, porque um alerta novo travaria até o PR que o conserta.
+
+**Estudar:** a aba de segurança do repositório, o que é um alerta de code scanning.
+
+**Docs:** [CodeQL e code scanning](https://docs.github.com/pt/code-security/code-scanning).
+
+### Dependabot
+
+Uma vez por semana, propõe as versões novas das dependências e das Actions, com minor e patch agrupados num PR por ecossistema e cada major em PR separado. Uma versão nova espera 7 dias antes de ser proposta.
+
+**Por que este:** um SHA fixado não se atualiza sozinho e envelhece em silêncio. Alternativa descartada: atualizar à mão.
+
+**Estudar:** `groups`, `cooldown`, a diferença entre atualização de versão e de segurança.
+
+**Docs:** [Dependabot](https://docs.github.com/pt/code-security/dependabot).
+
+---
+
+## Peças menores
+
+| Peça             | Para quê                                                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `@eslint/js`     | O conjunto `recommended` de regras do ESLint.                                                                    |
+| `globals`        | As listas de nomes que existem no navegador, no Node e nos dois, para o `no-undef`.                              |
+| `@types/node`    | Os tipos do Node, para o `tsc` entender `node:test` e `node:assert`.                                             |
+| `.gitattributes` | Fim de linha `LF` em todo texto, menos nas planilhas de teste, em que ele faz parte do caso.                     |
+| `.claude/`       | Os hooks do Claude Code: formatam o arquivo editado, protegem o lockfile e rodam ESLint e `tsc` no fim do turno. |
+
+---
+
+## O que deliberadamente não está na stack
+
+- **Empacotador (Vite, esbuild, webpack):** o código que roda é o do repositório, e qualquer pessoa pode conferi-lo.
+- **Dependência em `public/`:** nada que chega ao navegador vem de fora do repositório.
+- **Plugin de segurança para o ESLint:** as guardas cabem nas regras do núcleo e numa regra local.
+- **Biblioteca de validação de CPF e CNPJ:** o cálculo dos dígitos verificadores cabe em `public/js/motor/digitos.js`, com teste.
+- **Vitest e Jest:** o `node:test` cobre os testes sem dependência.
+- **Husky:** o `core.hooksPath` do Git liga o hook sem instalar nada.
+- **OpenSSF Scorecard:** sem release, parte da nota não se aplica, e o ganho não paga o workflow.
