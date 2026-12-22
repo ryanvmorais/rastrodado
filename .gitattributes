@@ -1,0 +1,7 @@
+# Normaliza o fim de linha: LF no repositório e no checkout, em qualquer sistema. Importa no
+# Windows (autocrlf), onde um CR no hook de pre-commit quebra a execução.
+* text=auto eol=lf
+
+# A planilha de teste é a entrada do leitor: o fim de linha e a codificação fazem parte do caso,
+# e nenhuma conversão pode mexer nela.
+test/planilhas/** -text

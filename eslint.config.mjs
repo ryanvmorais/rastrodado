@@ -1,0 +1,171 @@
+/**
+ * @file Configuração flat do ESLint.
+ *
+ * O Prettier cuida do estilo; o preset recomendado do ESLint 10 não traz regra de formatação, e
+ * não há o que desligar.
+ *
+ * O código de `public/` leva as guardas de privacidade: nada de rede, de armazenamento, de
+ * console, de HTML montado de texto nem de código montado de texto. O motor, em
+ * `public/js/motor/`, leva as mesmas e ainda fica isolado da tela e do Node. As guardas pegam o uso
+ * direto, não o disfarçado.
+ */
+
+// @ts-check
+
+import js from "@eslint/js";
+import globals from "globals";
+
+import importarSoDe from "./eslint/importar-so-de.mjs";
+
+// ---------------------------------------------------------------------------
+// AS PASTAS
+// ---------------------------------------------------------------------------
+
+// Sem extensão: um `.mjs` em `public/` também leva as guardas.
+const SITE = "public/**";
+
+// Fica dentro do site e leva as guardas dele, mais as do isolamento.
+const MOTOR = "public/js/motor/**";
+
+// ---------------------------------------------------------------------------
+// O QUE O SITE NÃO USA
+// Cada mensagem diz o motivo ou o que usar no lugar. As listas são constantes porque, no ESLint, o
+// bloco mais específico substitui as opções de uma regra em vez de somá-las: o do motor repete a
+// lista do site e acrescenta a dele.
+// ---------------------------------------------------------------------------
+
+const MSG_REDE = "A planilha não sai do computador: o código do site não faz conexão de rede.";
+const MSG_ARMAZENAMENTO =
+  "O site não guarda nada no navegador: o que foi lido da planilha vive só na memória da página.";
+const MSG_CONSOLE = "O console guardaria o conteúdo da planilha: mostre na página o que importa.";
+const MSG_HTML = "Monte a interface com createElement e textContent, nunca com HTML em texto.";
+const MSG_MOTOR =
+  "O motor roda igual no navegador e no Node: quem o chama cuida da tela e dos arquivos.";
+
+/**
+ * Dá a mesma mensagem a vários nomes.
+ *
+ * @param {string} message A mensagem do lint.
+ * @param {string[]} nomes Os globais proibidos.
+ * @returns {{ name: string, message: string }[]} Os itens da `no-restricted-globals`.
+ */
+const proibir = (message, nomes) => nomes.map((name) => ({ name, message }));
+
+const GLOBAIS_DO_SITE = [
+  ...proibir(MSG_REDE, [
+    "fetch",
+    "XMLHttpRequest",
+    "WebSocket",
+    "WebTransport",
+    "EventSource",
+    "RTCPeerConnection",
+    "importScripts",
+  ]),
+  ...proibir(MSG_ARMAZENAMENTO, [
+    "localStorage",
+    "sessionStorage",
+    "indexedDB",
+    "caches",
+    "cookieStore",
+  ]),
+  // Aqui, e não na `no-console`: ela não vê `window.console.log()` nem `const { log } = console`.
+  ...proibir(MSG_CONSOLE, ["console"]),
+];
+
+// Soltos, quase todos já seriam nomes desconhecidos no motor; a lista pega também
+// `globalThis.document` e o `navigator`, que existe no navegador e no Node.
+const GLOBAIS_DO_MOTOR = [
+  ...GLOBAIS_DO_SITE,
+  ...proibir(MSG_MOTOR, ["document", "window", "navigator", "process", "Buffer"]),
+];
+
+const PROPRIEDADES_DO_SITE = [
+  { property: "sendBeacon", message: MSG_REDE },
+  { object: "document", property: "cookie", message: MSG_ARMAZENAMENTO },
+  { property: "innerHTML", message: MSG_HTML },
+  { property: "outerHTML", message: MSG_HTML },
+  { property: "insertAdjacentHTML", message: MSG_HTML },
+  { property: "setHTMLUnsafe", message: MSG_HTML },
+  { property: "parseHTMLUnsafe", message: MSG_HTML },
+  { property: "createContextualFragment", message: MSG_HTML },
+  { property: "srcdoc", message: MSG_HTML },
+  // Só no `document`: escrever num fluxo de dados também se chama `write`.
+  { object: "document", property: "write", message: MSG_HTML },
+  { object: "document", property: "writeln", message: MSG_HTML },
+];
+
+// As mesmas três propriedades do `document` quando ele vem do objeto global (`window.document`,
+// `globalThis.document`): a `no-restricted-properties` compara só o nome solto.
+const DOCUMENTO_PELO_GLOBAL = [
+  {
+    selector: "MemberExpression[object.property.name='document'][property.name='cookie']",
+    message: MSG_ARMAZENAMENTO,
+  },
+  {
+    selector: "MemberExpression[object.property.name='document'][property.name=/^write(ln)?$/]",
+    message: MSG_HTML,
+  },
+];
+
+/**
+ * Monta a opção da `no-restricted-globals`.
+ *
+ * @param {{ name: string, message: string }[]} nomes Os globais proibidos.
+ * @returns {["error", object]} A regra; o `checkGlobalObject` pega também `window.fetch`,
+ *   `self.fetch` e `globalThis.fetch`.
+ */
+const semGlobais = (nomes) => ["error", { checkGlobalObject: true, globals: nomes }];
+
+export default [
+  {
+    // O ESLint já ignora `node_modules/`; a cobertura é gerada.
+    ignores: ["coverage/"],
+  },
+  js.configs.recommended,
+  {
+    // Tudo o que roda no Node: testes, scripts e as próprias configurações. O código de `public/`
+    // roda no navegador e fica de fora: lá, `process` é um nome desconhecido.
+    files: ["**/*.js", "**/*.mjs"],
+    ignores: [SITE],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
+    // Os globais da página não chegam ao motor: entre blocos eles se somam, e um `document` dado
+    // aqui não teria como ser retirado depois.
+    files: [SITE],
+    ignores: [MOTOR],
+    languageOptions: {
+      globals: globals.browser,
+    },
+  },
+  {
+    files: [SITE],
+    // Um comentário no arquivo não desliga uma guarda nem declara um global: liberar uma delas é
+    // mudar esta configuração.
+    linterOptions: { noInlineConfig: true },
+    plugins: { local: { rules: { "importar-so-de": importarSoDe } } },
+    rules: {
+      "no-restricted-globals": semGlobais(GLOBAIS_DO_SITE),
+      "no-restricted-properties": ["error", ...PROPRIEDADES_DO_SITE],
+      "no-restricted-syntax": ["error", ...DOCUMENTO_PELO_GLOBAL],
+      "local/importar-so-de": ["error", { raiz: "public" }],
+      // Código montado de texto.
+      "no-eval": "error",
+      "no-new-func": "error",
+      "no-implied-eval": "error",
+    },
+  },
+  {
+    // O motor: só o que existe no navegador e no Node, e só módulos dele mesmo.
+    files: [MOTOR],
+    languageOptions: {
+      globals: globals["shared-node-browser"],
+    },
+    rules: {
+      "no-restricted-globals": semGlobais(GLOBAIS_DO_MOTOR),
+      "local/importar-so-de": ["error", { raiz: "public/js/motor" }],
+    },
+  },
+];

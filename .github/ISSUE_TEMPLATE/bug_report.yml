@@ -1,0 +1,66 @@
+# Formulário de erro: lido pelo GitHub ao abrir uma issue nova.
+# O PR que corrige fecha a issue com "Closes #N".
+name: "Relatar um erro"
+description: "Algo não funciona como deveria, ou um texto está errado"
+labels:
+  - "bug"
+body:
+  # Um parágrafo por linha: assim a quebra do arquivo não vira quebra no formulário.
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar.
+
+        **Nunca anexe a planilha real**, nem um pedaço dela, nem uma captura de tela: esta issue é pública. Se o erro depende de uma planilha, monte uma pequena, com dados inventados, que mostre o mesmo problema.
+
+        Uma vulnerabilidade (por exemplo, o conteúdo da planilha saindo do computador) **não** é issue pública: veja no [SECURITY.md](https://github.com/ryanvmorais/rastrodado/blob/main/SECURITY.md) como relatar em privado.
+
+  - type: textarea
+    id: o-que-acontece
+    attributes:
+      label: "O que acontece"
+      description: "O comportamento errado que você viu. Num texto errado, copie o trecho e diga onde ele está."
+    validations:
+      required: true
+
+  - type: textarea
+    id: o-que-deveria
+    attributes:
+      label: "O que deveria acontecer"
+    validations:
+      required: true
+
+  - type: textarea
+    id: como-reproduzir
+    attributes:
+      label: "Como reproduzir"
+      description: "Opcional num texto errado. O que você fez, passo a passo, e a mensagem de erro, se houver."
+      placeholder: |
+        1. Rodei ...
+        2. ...
+
+  - type: textarea
+    id: planilha-inventada
+    attributes:
+      label: "Planilha inventada"
+      description: "Se o erro depende de uma planilha: algumas linhas inventadas que o reproduzem e, se souber, o programa que gerou o arquivo original, o separador e a codificação."
+      # O CPF é um dos fictícios de test/ajudas/ficticios.js: outro número válido reprova o teste.
+      placeholder: |
+        nome;cpf;email
+        Pessoa Inventada;123.456.789-09;pessoa@example.com
+      render: text
+
+  - type: textarea
+    id: ambiente
+    attributes:
+      label: "Ambiente"
+      description: "Opcional. O sistema operacional e a versão do navegador ou do Node."
+
+  # A issue só é enviada com a caixa marcada.
+  - type: checkboxes
+    id: sem-dado-real
+    attributes:
+      label: "Dado de pessoa real"
+      options:
+        - label: "Não anexei dado de pessoa real: a planilha, os nomes e os números desta issue são inventados."
+          required: true

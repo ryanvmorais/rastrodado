@@ -1,0 +1,34 @@
+# Formulário de sugestão: lido pelo GitHub ao abrir uma issue nova.
+# Uma ideia grande, se aceita, vira spec em specs/ antes de ser construída.
+name: "Sugerir uma ideia"
+description: "Sugira algo que o Rastrodado deveria reconhecer, ler ou fazer"
+labels:
+  - "enhancement"
+body:
+  # Um parágrafo por linha: assim a quebra do arquivo não vira quebra no formulário.
+  - type: markdown
+    attributes:
+      value: |
+        **Nunca anexe uma planilha real**, nem para dar um exemplo: esta issue é pública. Use dados inventados.
+
+  - type: textarea
+    id: problema
+    attributes:
+      label: "O problema"
+      description: "O que você precisava descobrir ou fazer, e o que faltou ou atrapalhou?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: ideia
+    attributes:
+      label: "O que você gostaria"
+      description: "Como você imagina isso funcionando. O conteúdo da planilha não sai do computador nem fica guardado."
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: "Alternativas"
+      description: "Opcional. Outras soluções em que você pensou, ou outra ferramenta que já faz isso."

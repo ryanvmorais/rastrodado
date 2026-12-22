@@ -1,2 +1,71 @@
-# rastrodado
-Encontra dados pessoais brasileiros em planilhas CSV e XLSX, direto no navegador
+# 🔎 Rastrodado
+
+**Português (Brasil)** · [English](README.en.md)
+
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2024-F7DF1E?logo=javascript&logoColor=black)
+[![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/rastrodado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/rastrodado/actions/workflows/ci.yml)
+![license](https://img.shields.io/badge/license-Apache%202.0-blue?logo=apache&logoColor=white)
+
+**O Rastrodado é um projeto para descobrir em quais colunas de uma planilha há dado pessoal brasileiro, e de quantas pessoas, sem que a planilha saia do seu computador.**
+
+Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando alguém pergunta o que havia nela, a resposta costuma sair de uma leitura a olho, coluna por coluna: o CPF escrito no meio das observações passa despercebido, e ninguém sabe dizer de quantas pessoas eram os dados. Enviar o arquivo a um serviço que faça essa conta é expor os mesmos dados outra vez.
+
+Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
+
+> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação: as garantias abaixo, com teste, e a conferência dos dígitos verificadores de CPF e de CNPJ. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+
+## O que ele faz
+
+Este número pode ser um CPF ou um CNPJ? É a primeira pergunta que o motor responde. O módulo [digitos.js](public/js/motor/digitos.js) confere os dois dígitos verificadores, também no CNPJ com letras, e recusa a sequência de um caractere só, como `00000000000`. Dígito verificador certo não prova que o documento existe, só que ele não é uma sequência qualquer.
+
+O motor roda igual no navegador e no Node, sem biblioteca e sem build: o arquivo do repositório é o que se executa, e qualquer pessoa pode lê-lo.
+
+### O que ele garante
+
+O projeto começa pelas garantias, porque uma planilha com dados de gente não admite descuido. Cada uma é uma regra de lint sobre o código de `public/` ou um teste, conferida antes de cada commit e no CI.
+
+- **Nada sai do computador.** O lint recusa conexão de rede (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `navigator.sendBeacon`) e o `import` de outro endereço.
+- **Nada fica guardado.** O lint recusa `localStorage`, `sessionStorage`, IndexedDB, Cache Storage e cookies, e recusa também o console, onde o conteúdo da planilha poderia aparecer.
+- **Texto vira texto, não marcação.** O lint recusa montar HTML a partir de texto (`innerHTML`, `insertAdjacentHTML`, `document.write` e os parecidos) e executar código montado de texto (`eval`, `new Function`).
+- **Nenhuma planilha de verdade no repositório.** O teste reprova planilha fora de `test/planilhas/` e qualquer CPF ou CNPJ válido que não seja um dos [números fictícios do projeto](test/ajudas/ficticios.js).
+
+O lint pega o uso direto dessas funções. Ele não vê o uso disfarçado, como um nome montado a partir de texto, nem o pedido feito por um elemento da página (`img.src`) ou por navegação (`location.href`).
+
+## Desenvolvimento
+
+Pré-requisitos: Node 26 ou mais novo e pnpm 12.
+
+```bash
+# Clone o repositório
+git clone https://github.com/ryanvmorais/rastrodado.git
+cd rastrodado
+
+# Instale as ferramentas de desenvolvimento (liga também o hook de pre-commit do clone)
+pnpm install
+```
+
+O portão de qualidade é o mesmo no hook e no CI:
+
+```bash
+# Confira a formatação
+pnpm format:check
+
+# Lint, com as guardas de privacidade
+pnpm lint
+
+# Checagem de tipos do JSDoc
+pnpm typecheck
+
+# Testes
+pnpm test
+```
+
+Para corrigir a formatação, rode `pnpm format`.
+
+Achou um erro? Abra uma issue. Se ele depende de uma planilha, monte uma pequena, inventada, que o reproduza, e **nunca anexe a planilha real**: a issue é pública.
+
+O código, os commits e a documentação técnica são em português; este README tem uma versão em inglês, o [README.en.md](README.en.md). Contribuições são bem-vindas: veja o [CONTRIBUTING.md](CONTRIBUTING.md), que explica também como desligar o hook. A stack está em [docs/stack.md](docs/stack.md), as specs em [specs/](specs/README.md) e o guia para quem usa o Claude Code em [CLAUDE.md](CLAUDE.md). Para relatar uma vulnerabilidade, veja o [SECURITY.md](SECURITY.md), nunca uma issue pública.
+
+## Licença
+
+[Apache-2.0](LICENSE).

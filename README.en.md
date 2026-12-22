@@ -1,0 +1,71 @@
+# 🔎 Rastrodado
+
+**English** · [Português (Brasil)](README.md)
+
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2024-F7DF1E?logo=javascript&logoColor=black)
+[![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/rastrodado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/rastrodado/actions/workflows/ci.yml)
+![license](https://img.shields.io/badge/license-Apache%202.0-blue?logo=apache&logoColor=white)
+
+**Rastrodado is a project for finding out which columns of a spreadsheet hold Brazilian personal data, and how many people it belongs to, without the spreadsheet leaving your computer.**
+
+A spreadsheet of customers, students or suppliers passes through many hands. When someone asks what was in it, the answer usually comes from reading it by eye, column by column: the CPF (the Brazilian individual taxpayer number) written in the middle of a notes field goes unnoticed, and nobody can say how many people the data belonged to. Sending the file to a service that does the counting exposes the same data all over again.
+
+It is meant for people who look after these spreadsheets and do not write code, and for the data protection officer (DPO) who needs to know what was in a file. It is also for people who write code and want the same answer in a script: there is a single engine, in JavaScript, for the browser and for Node.
+
+> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation: the guarantees below, with tests, and the check-digit validation of CPF and CNPJ (the Brazilian company number). Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+
+## What it does
+
+Could this number be a CPF or a CNPJ? That is the first question the engine answers. The [digitos.js](public/js/motor/digitos.js) module validates the two check digits, including those of the CNPJ with letters, and rejects a sequence of one repeated character, such as `00000000000`. Correct check digits do not prove that the document exists, only that it is not a random sequence.
+
+The engine runs the same way in the browser and in Node, with no libraries and no build step: the file in the repository is the one that runs, and anyone can read it.
+
+### What you can rely on
+
+The project starts with the guarantees, because a spreadsheet with people's data leaves no room for carelessness. Each one is a lint rule over the code in `public/` or a test, checked before every commit and in CI.
+
+- **Nothing leaves the computer.** The linter rejects network connections (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `navigator.sendBeacon`) and any `import` from another address.
+- **Nothing is stored.** The linter rejects `localStorage`, `sessionStorage`, IndexedDB, Cache Storage and cookies, and it also rejects the console, where the contents of the spreadsheet could show up.
+- **Text stays text, not markup.** The linter rejects building HTML from text (`innerHTML`, `insertAdjacentHTML`, `document.write` and the like) and running code built from text (`eval`, `new Function`).
+- **No real spreadsheet in the repository.** The test rejects any spreadsheet outside `test/planilhas/` and any valid CPF or CNPJ that is not one of the project's [fictitious numbers](test/ajudas/ficticios.js).
+
+The linter catches direct use of these functions. It does not see disguised use, such as a name built from text, nor a request made by a page element (`img.src`) or by navigation (`location.href`).
+
+## Development
+
+Requirements: Node 26 or newer and pnpm 12.
+
+```bash
+# Clone the repository
+git clone https://github.com/ryanvmorais/rastrodado.git
+cd rastrodado
+
+# Install the development tools (also turns on the clone's pre-commit hook)
+pnpm install
+```
+
+The quality gate is the same in the hook and in CI:
+
+```bash
+# Check the formatting
+pnpm format:check
+
+# Lint, with the privacy guards
+pnpm lint
+
+# Type-check the JSDoc
+pnpm typecheck
+
+# Tests
+pnpm test
+```
+
+To fix the formatting, run `pnpm format`.
+
+Found a bug? Open an issue. If it depends on a spreadsheet, make a small, invented one that reproduces it, and **never attach the real spreadsheet**: the issue is public.
+
+The code, the commits and the technical documentation are in Portuguese; this file is the English version of [README.md](README.md). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), which also explains how to turn the hook off. The stack is described in [docs/stack.md](docs/stack.md), the specs are in [specs/](specs/README.md), and the guide for Claude Code users is [CLAUDE.md](CLAUDE.md). To report a vulnerability, see [SECURITY.md](SECURITY.md), never a public issue.
+
+## License
+
+[Apache-2.0](LICENSE).

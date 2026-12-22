@@ -1,0 +1,37 @@
+# --- 1. DEPENDÊNCIAS ---
+# Recriável com `pnpm install`; o pnpm-lock.yaml é versionado (instalação reprodutível).
+node_modules/
+
+# --- 2. CACHES E SAÍDA DE TESTE ---
+# Efêmeros: cada ferramenta os recria na próxima execução.
+.eslintcache
+*.tsbuildinfo
+coverage/
+
+# --- 3. PLANILHAS ---
+# Uma planilha de verdade tem dado de gente de verdade, e o histórico de um repositório público
+# não se desfaz. As letras vão nas duas caixas porque, no Linux, `*.csv` não casa com
+# `CLIENTES.CSV`.
+*.[cC][sS][vV]
+*.[tT][sS][vV]
+*.[xX][lL][sS]
+*.[xX][lL][sS][xX]
+*.[xX][lL][sS][mM]
+*.[oO][dD][sS]
+# As planilhas inventadas dos testes: é o único lugar em que o Git as aceita.
+!test/planilhas/**
+
+# --- 4. SEGREDOS E AMBIENTE ---
+# O projeto não usa variável de ambiente nem segredo; a proteção existe para o dia em que
+# alguém criar um `.env` por reflexo num repositório público.
+.env
+.env.*
+
+# --- 5. EDITOR E SISTEMA OPERACIONAL ---
+# Configuração pessoal de editor e arquivos que o sistema cria sozinho: não são do projeto.
+.vscode/
+.idea/
+# Permissões locais do assistente de código: valem só na máquina de quem as concedeu.
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

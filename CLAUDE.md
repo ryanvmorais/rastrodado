@@ -1,0 +1,103 @@
+# CLAUDE.md
+
+Este arquivo orienta o Claude Code (claude.ai/code) ao trabalhar neste repositório.
+
+## Visão geral do projeto
+
+O propósito do **Rastrodado** é dizer em quais colunas de uma planilha (CSV ou XLSX) há dado pessoal brasileiro e de quantas pessoas, sem que a planilha saia do computador. O motor é um só, em JavaScript, feito para servir a uma página e a uma linha de comando.
+
+Stack: JavaScript puro (módulos ES, sem build e sem dependência em `public/`); Node 26 e pnpm 12 só para as ferramentas de desenvolvimento. Público, Apache-2.0, sem versão numerada.
+
+O que existe hoje é a fundação ([specs/001-fundacao/](specs/001-fundacao/)): o portão de qualidade, as guardas de privacidade, o CI e o primeiro módulo do motor, `public/js/motor/digitos.js`, que confere os dígitos verificadores de CPF e de CNPJ. Não há página, leitor de planilha nem linha de comando no repositório.
+
+## Comandos comuns
+
+```bash
+# Instala as ferramentas de desenvolvimento e liga o hook de pre-commit
+pnpm install
+
+# Liga o hook à mão (o install só o liga quando tem o que instalar)
+pnpm run prepare
+
+# O portão de qualidade, na ordem do hook e do CI
+pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
+
+# Corrige a formatação
+pnpm format
+
+# Roda um arquivo de teste
+node --test test/digitos.test.js
+
+# Roda só os testes cujo nome casa com o padrão
+node --test --test-name-pattern="CNPJ" test/digitos.test.js
+
+# Procura vulnerabilidade conhecida nas dependências, como o job `seguranca` (usa a rede)
+pnpm audit --audit-level high
+```
+
+## Arquitetura
+
+O navegador carrega os arquivos de `public/` como estão no repositório. O motor mora em `public/js/motor/` e usa só o que existe no navegador e no Node: quem o chama cuida da tela e dos arquivos e lhe entrega os bytes. Os testes (`node:test`) importam os mesmos módulos que o navegador carregaria.
+
+As guardas são de dois tipos. As do **código** são regras do ESLint sobre `public/**`. As do **conteúdo do repositório** são testes que leem o índice do Git, isto é, o que o próximo commit vai levar.
+
+A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, nos ADRs do [design da fundação](specs/001-fundacao/design.md).
+
+| Vai mexer em…                                      | Leia antes                                                                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| o que `public/**` pode usar (rede, console, HTML)  | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                         |
+| o motor (`public/js/motor/`)                       | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                             |
+| planilha de teste, CPF ou CNPJ em qualquer arquivo | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                        |
+| texto versionado (documentação, comentário, spec)  | `test/impessoalidade.test.js`: o que ele recusa                                                    |
+| um dos dois README                                 | `test/readmes.test.js`: as seções dos dois mudam juntas                                            |
+| um hook do Claude Code                             | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                             |
+| o CI                                               | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação" |
+| uma spec                                           | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada             |
+
+## Armadilhas que não podem regredir
+
+- ⚠️ **Nada sai do computador, nada fica guardado, nada vai ao console.** Em `public/**`, o lint recusa rede, armazenamento e `console`. Liberar uma delas é mudar a configuração numa spec, com o motivo: o `eslint-disable` no arquivo é ignorado de propósito.
+- ⚠️ **Texto da planilha é dado, não marcação.** A interface se monta com `createElement` e `textContent`; o lint recusa `innerHTML` e os parecidos.
+- ⚠️ **O motor não conhece a tela nem o Node.** Em `public/js/motor/**`, nada de `document`, `window`, `navigator`, `process`, `Buffer`, pacote ou import de fora da pasta.
+- ⚠️ **No ESLint, o bloco mais específico substitui as opções de uma regra, não as soma.** Um global proibido no site entra na lista `GLOBAIS_DO_SITE`, que o bloco do motor repete, e não direto no bloco do site, senão o motor perde a proibição.
+- ⚠️ **Nenhum dado de pessoa real no repositório.** Planilha só em `test/planilhas/`, inventada, em UTF-8 ou UTF-16 com BOM; CPF e CNPJ válidos, só os de `test/ajudas/ficticios.js`.
+- ⚠️ **A falha da guarda de dado pessoal nunca mostra o número:** o log do CI é público.
+- ⚠️ **O `pnpm-lock.yaml` é gerado:** muda só pelo `pnpm`, nunca à mão.
+
+> Cuidado: as guardas de conteúdo leem o índice do Git. Um arquivo novo só é conferido depois do `git add`; antes disso, o teste verde não diz nada sobre ele.
+
+> Cuidado: um número válido de que um caso de teste precise, e que não seja dos fictícios, é montado em pedaços (`["529982247", "25"].join("")`), para não aparecer inteiro no arquivo.
+
+## Convenções
+
+- **Idioma do código, dos comentários, dos commits e das specs: português.** O README tem versão em inglês (`README.en.md`), e as duas mudam no mesmo commit.
+- **Estilo dos arquivos:** o do restante do repositório: cabeçalho `@file`, JSDoc completo nas funções, `// @ts-check`, comentários que explicam o porquê e a formatação do Prettier.
+- **Texto para quem clona:** sem nome de pessoa fora de autoria e contatos, sem caminho de máquina e sem comando que só existe fora do repositório.
+- **Documentação descreve como pronto só o que existe** no repositório.
+- **Teste novo ou mudado é visto falhando uma vez** antes do commit, com a linha que ele guarda sabotada; o PR diz o que foi sabotado.
+
+## Qualidade e automação
+
+- **Pre-commit** (`.githooks/pre-commit`): o portão inteiro, em modo de verificação. O script `prepare` o liga no `pnpm install`.
+- **CI** (`ci.yml`): o job `qualidade` roda o mesmo portão, e o job `seguranca`, o `pnpm audit`, que reprova só a partir de severidade alta.
+
+  > Cuidado: o check exigido na `main` é preso ao nome do job. Renomear o `qualidade` ou o `seguranca` trava todo PR até o ruleset ser atualizado.
+
+- **CodeQL e `dependency-review`** (`codeql.yml`, `dependency-review.yml`): informam, sem bloquear o merge.
+- **Hooks do Claude Code** (`.claude/`): `proteger-gerados` recusa a edição do `pnpm-lock.yaml`, `formatar` passa o Prettier no arquivo editado, e `validar` roda o ESLint e o `tsc` no fim do turno, se há `.js` ou `.mjs` alterado. Os testes ficam com o pre-commit, porque podem estar vermelhos de propósito no meio de uma mudança.
+
+## Fluxo de trabalho
+
+Issue, PR ou spec, conforme o tamanho da mudança:
+
+- **Simples** (escopo evidente pelo diff, sem decisão a discutir): direto num PR.
+- **Complexa** (pede contexto, tem mais de uma solução ou muda comportamento visível): uma issue antes, e o PR a fecha com `Closes #N`.
+- **Grande** (funcionalidade nova, arquitetura, tela nova): uma spec em `specs/`, com uma issue. Cada fase é aprovada antes da seguinte.
+
+Na dúvida, o nível de cima. Commits em Conventional Commits, numa branch por PR; a `main` só recebe PR, com squash.
+
+## Gestão de dependências
+
+`package.json` e `pnpm-lock.yaml` vão sempre juntos no commit. Tudo é `devDependencies`: uma entrada em `dependencies` quebraria a promessa de que a página serve só arquivos do repositório.
+
+> Cuidado: a configuração do pnpm mora no `pnpm-workspace.yaml` (o campo `pnpm` do `package.json` é ignorado). O `minimumReleaseAge` recusa versão publicada há menos de 7 dias, e o Dependabot espera o mesmo prazo. Uma Action fixada à mão não tem essa espera: escolha uma versão com pelo menos 7 dias e fixe pelo SHA do commit da tag.

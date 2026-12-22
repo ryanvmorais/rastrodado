@@ -1,0 +1,73 @@
+# Contribuindo com o Rastrodado
+
+Obrigado pelo interesse em melhorar o Rastrodado. Ao participar, você concorda em seguir o [Código de Conduta](CODE_OF_CONDUCT.md).
+
+Contribuições são bem-vindas: correções de erros, textos que podem ficar mais claros e ideias novas. Se for algo grande, abra uma issue antes de escrever código, para combinarmos o caminho. Dúvidas também vão numa issue.
+
+## Nunca use dado de pessoa real
+
+O Rastrodado lida com planilhas de dados pessoais, e este repositório é público: o que entra no histórico do Git ou numa issue pode ser copiado por qualquer um antes de ser apagado. Por isso, em código, teste, documentação, issue e pull request:
+
+- **Planilha é sempre inventada.** Para mostrar um erro de leitura, monte uma planilha pequena que o reproduza, com nomes, e-mails e telefones inventados. Nunca anexe a planilha real, nem um pedaço dela, nem uma captura de tela.
+- **Planilha versionada só entra em `test/planilhas/`,** em UTF-8 ou em UTF-16 com BOM. O Git ignora `.csv`, `.tsv`, `.xls`, `.xlsx`, `.xlsm` e `.ods` no resto do repositório, e o teste reprova a que foi adicionada à força. Ele também reprova o formato que não sabe ler, como o `.xlsx`, porque não teria como conferir o que há dentro.
+- **CPF e CNPJ válidos, só os da lista de fictícios,** em [test/ajudas/ficticios.js](test/ajudas/ficticios.js). Um número inventado na hora, com os dígitos verificadores certos, pode ser o de alguém. Se o caso não precisa de um número válido, use um com o verificador errado.
+
+O teste lê o que está no índice do Git, isto é, o que o commit vai levar. Rodado à mão, ele só confere o que já passou por `git add`. Quando acha um documento, ele diz o arquivo e a linha, mas não o número, porque o log do CI também é público.
+
+O teste não reconhece nome, e-mail, telefone nem um CPF que perdeu o zero à esquerda: confira esses no diff antes de cada commit. Se um dado real já foi enviado, avise em privado, como explica o [SECURITY.md](SECURITY.md), e não abra uma issue apontando para ele.
+
+## Desenvolvimento
+
+O projeto usa [pnpm](https://pnpm.io/pt/). `pnpm install` instala as ferramentas de desenvolvimento (ESLint, Prettier, TypeScript como verificador de JSDoc e `@types/node`). O código de `public/` **não tem dependência nem build** e precisa continuar assim: o arquivo do repositório é o que se executa, e qualquer pessoa pode conferir o que ele faz.
+
+O preparo do ambiente e os comandos estão na seção [Desenvolvimento](README.md#desenvolvimento) do README.
+
+### O hook de pre-commit
+
+O `pnpm install` também liga o hook de pre-commit, com `git config core.hooksPath .githooks`. A mudança vale só para o seu clone. O hook existe porque o CI roda depois do push, quando um dado pessoal já está público: a barreira que evita o dano é a da sua máquina.
+
+O `pnpm install` só liga o hook quando tem o que instalar. Num clone com as dependências já em dia, ligue à mão:
+
+```bash
+pnpm run prepare
+```
+
+Para desligar o hook:
+
+```bash
+git config --unset core.hooksPath
+```
+
+Sem o hook, rode o portão antes de cada push. O próximo `pnpm install` que instalar algo liga o hook de novo.
+
+## Antes de abrir um pull request
+
+Rode o portão de qualidade inteiro e confira que ele está verde: `pnpm format:check`, `pnpm lint`, `pnpm typecheck` e `pnpm test`, nessa ordem. O hook e o CI rodam a mesma sequência.
+
+Todo teste novo ou mudado é visto falhando uma vez antes do commit: sabote a linha que ele guarda, confira que ele fica vermelho e desfaça a sabotagem. Diga no PR o que foi sabotado (a regra completa está em [specs/README.md](specs/README.md#como-uma-spec-é-testada)).
+
+O caminho é o de costume: faça um fork, crie uma branch, faça os commits e abra o PR contra a `main`, dizendo o que muda e por quê.
+
+## Convenções
+
+- **Idioma:** código, comentários, mensagens de commit e documentação são em português. O README tem também uma versão em inglês, e as duas mudam juntas.
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/pt-br/) (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`). Os pull requests são integrados com squash.
+- **Issues e PRs:** um erro ou uma ideia começa como issue; o PR que a resolve diz `Closes #N`, para a issue fechar no merge. Uma correção trivial pode ir direto para um PR.
+- **Funcionalidade nova:** o que não é trivial é desenhado como spec em [specs/](specs/) antes da implementação (requisitos, design e tarefas).
+- **Estilo do código:** módulos ES com JSDoc e `// @ts-check`; os comentários explicam o porquê.
+
+## Mudando uma guarda do lint
+
+O ESLint recusa, em `public/`, conexão de rede, armazenamento no navegador, console e HTML montado a partir de texto; em `public/js/motor/`, recusa também o que só existe na tela ou no Node. São as garantias do projeto. Um comentário `eslint-disable` não as desliga: liberar uma delas é mudar o [eslint.config.mjs](eslint.config.mjs) numa spec, com o motivo. Regra nova entra com um caso que falha e um que passa em `test/guardas-lint.test.js`.
+
+## Mudando um workflow
+
+Fixe toda Action pelo SHA do commit, com a versão em comentário, e escolha uma versão publicada há pelo menos 7 dias. O workflow começa com `permissions: contents: read`, e só o job que precisa de mais pede mais.
+
+## Claude Code
+
+Se você abrir o projeto com o [Claude Code](https://claude.com/claude-code), leia o [CLAUDE.md](CLAUDE.md): ele descreve os comandos, os hooks e as armadilhas do repositório. O uso é opcional: nada depende dele.
+
+## Relatando problemas de segurança
+
+Não abra issue pública para uma vulnerabilidade no Rastrodado: veja o [SECURITY.md](SECURITY.md).
