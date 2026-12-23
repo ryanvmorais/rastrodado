@@ -25,21 +25,31 @@ import { juntarEventos } from "./juntar-eventos.js";
 export const ler = (texto, reducoes) => juntarEventos(lerPlanilha(new Blob([texto]), reducoes));
 
 /**
- * Lê o texto de uma vez e um byte por vez, e confere que dá no mesmo.
+ * Lê os bytes de uma vez e um por vez, e confere que dá no mesmo.
  *
- * A amostra vai só até a primeira quebra. Com a de sempre, o texto inteiro caberia nela e chegaria
- * às células de uma vez, mesmo entregue byte a byte. A primeira linha precisa ter o separador.
+ * @param {Uint8Array<ArrayBuffer>} bytes O conteúdo.
+ * @param {number} caracteresDaAmostra O tamanho da primeira linha, que precisa ter o separador. Com
+ *   a amostra de sempre, o arquivo inteiro caberia nela e chegaria às células de uma vez, mesmo
+ *   entregue byte a byte.
+ * @returns {Promise<Leitura>} O resultado.
+ */
+export const lerBytesDosDoisJeitos = async (bytes, caracteresDaAmostra) => {
+  const inteiro = await juntarEventos(lerPlanilha(new Blob([bytes])));
+  const aosPoucos = await juntarEventos(lerPlanilha(byteAByte(bytes), { caracteresDaAmostra }));
+  assert.deepEqual(aosPoucos, inteiro);
+  return inteiro;
+};
+
+/**
+ * Lê um texto em UTF-8 de uma vez e um byte por vez, e confere que dá no mesmo.
  *
  * @param {string} texto O conteúdo.
  * @returns {Promise<Leitura>} O resultado.
  */
 export const lerDosDoisJeitos = async (texto) => {
-  const inteiro = await ler(texto);
-  const caracteresDaAmostra = texto.search(/[\r\n]/);
-  assert.ok(caracteresDaAmostra > 0, "o texto precisa de uma primeira linha com quebra");
-  const aosPoucos = await juntarEventos(lerPlanilha(byteAByte(texto), { caracteresDaAmostra }));
-  assert.deepEqual(aosPoucos, inteiro);
-  return inteiro;
+  const primeiraQuebra = texto.search(/[\r\n]/);
+  assert.ok(primeiraQuebra > 0, "o texto precisa de uma primeira linha com quebra");
+  return lerBytesDosDoisJeitos(new TextEncoder().encode(texto), primeiraQuebra);
 };
 
 /**

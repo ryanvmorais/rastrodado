@@ -12,7 +12,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
 
-> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e duas partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ e a leitura de CSV em UTF-8. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e duas partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ e a leitura de CSV. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
