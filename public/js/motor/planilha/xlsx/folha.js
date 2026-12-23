@@ -23,6 +23,8 @@ import { criarLeitorDeXml, lerAtributo } from "./xml.js";
  * @property {(indice: number) => string | undefined} acharTexto Acha um texto na lista do arquivo;
  *   `undefined` se ele não está nela.
  * @property {() => void} aoFaltarResultado Chamado em cada fórmula sem resultado salvo.
+ * @property {() => void} aoAcharObjeto Chamado em cada célula que guarda mais do que mostra a quem
+ *   não a conhece, como uma imagem: o valor dela no arquivo é um erro, e o resto está noutra parte.
  * @property {(primeira: number, ultima: number) => void} aoOcultarColunas Chamado em cada faixa de
  *   colunas ocultas, antes das linhas.
  */
@@ -131,6 +133,7 @@ const criarMontagem = (limites, daFolha) => {
   // A célula aberta. O texto escrito nela vem em `is`; o resto, em `v`.
   /** @type {string | null} */
   let tipo = null;
+  let daCelula = "";
   let valor = "";
   let temValor = false;
   let temFormula = false;
@@ -170,6 +173,7 @@ const criarMontagem = (limites, daFolha) => {
     if (indicada > limites.colunas) throw new LimiteAtingido("colunas");
     coluna = indicada;
     tipo = lerAtributo(atributos, "t");
+    daCelula = atributos;
     valor = "";
     temValor = false;
     temFormula = false;
@@ -184,6 +188,8 @@ const criarMontagem = (limites, daFolha) => {
     const texto = escrito.retirar();
     if (texto !== "") return texto;
     if (valor !== "") {
+      // Só nas de erro: procurar o atributo em toda célula deixaria a leitura mais lenta.
+      if (tipo === "e" && lerAtributo(daCelula, "vm") !== null) daFolha.aoAcharObjeto();
       return tipo === "s" ? daFolha.acharTexto(Number(valor)) : lerValor(tipo, valor);
     }
     // O texto vazio também é um resultado, como o de `=""`, e o Excel o grava num `v` sem nada.

@@ -1,9 +1,10 @@
 /**
- * @file A pasta de trabalho de um XLSX: que abas ela tem e em que parte do ZIP estão elas e a
- * lista de textos.
+ * @file A pasta de trabalho de um XLSX: que abas ela tem, em que parte do ZIP estão elas e a lista
+ * de textos, e o que o arquivo guarda fora das células.
  *
  * O caminho é o das relações: a raiz do ZIP aponta a pasta, e a pasta aponta as outras. O nome da
- * parte nunca é presumido, porque cada programa escolhe o seu.
+ * parte nunca é presumido, porque cada programa escolhe o seu. O que está fora das células não é
+ * lido: as relações, e no máximo o desenho da aba, bastam para dizer que ele existe.
  */
 
 // @ts-check
@@ -12,12 +13,55 @@ import { ArquivoRecusado, FalhaDeLeitura } from "../avisos.js";
 import { desfazerEscape } from "./textos.js";
 import { criarLeitorDeXml, lerAtributo } from "./xml.js";
 
+/** @import { Conteudo, LimiteAtingido, OrigemDaCopia, OutroTipoDeAba } from "../avisos.js" */
 /** @import { Limites } from "../limites.js" */
 /** @import { OuvinteDeXml } from "./xml.js" */
 /** @import { Entrada, Zip } from "./zip.js" */
 
 // O estado da aba que aparece, e o de quando o arquivo não diz nenhum.
 const VISIVEL = "visible";
+
+/**
+ * Os tipos de relação das abas que não são planilha. A de macro tem células, mas são os comandos
+ * dela.
+ *
+ * @type {Map<string | undefined, OutroTipoDeAba>}
+ */
+const OUTROS_TIPOS_DE_ABA = new Map([
+  ["chartsheet", "grafico"],
+  ["dialogsheet", "dialogo"],
+  ["xlMacrosheet", "macro"],
+  ["xlIntlMacrosheet", "macro"],
+]);
+
+/**
+ * Os tipos de relação das partes que guardam cópia de dados. O cache de uma tabela dinâmica lista
+ * valores mesmo se foi salvo sem os registros, e o modelo de dados é a origem de tabelas dinâmicas.
+ *
+ * @type {Record<OrigemDaCopia, string[]>}
+ */
+const COPIAS = {
+  "tabela-dinamica": ["pivotCacheDefinition", "powerPivotData"],
+  "outra-planilha": ["externalLink"],
+};
+
+/**
+ * O que cada elemento de um desenho mostra. O texto de uma forma é visto à parte, porque a vazia
+ * tem os mesmos elementos.
+ *
+ * @type {Map<string, Conteudo>}
+ */
+const NO_DESENHO = new Map([
+  ["chart", "graficos"],
+  ["blip", "imagens"],
+  // O traço feito à mão, com caneta ou dedo.
+  ["contentPart", "imagens"],
+  // O SmartArt, que é feito de caixas com texto.
+  ["relIds", "caixas-de-texto"],
+]);
+
+// Uma aba tem até dois desenhos no formato antigo: o das notas e o do cabeçalho de impressão.
+const DESENHOS_ANTIGOS = 2;
 
 /**
  * @typedef {object} Relacao
@@ -32,6 +76,7 @@ const VISIVEL = "visible";
  * @property {number} posicao A posição dela na pasta, a partir de 1.
  * @property {string | null} nome O nome; `null` se o arquivo não o traz.
  * @property {boolean} oculta `true` também para a que só um programa consegue reexibir.
+ * @property {OutroTipoDeAba | null} outroTipo O que ela é, se não é uma planilha.
  * @property {Entrada | undefined} entrada A parte com as células; `undefined` se ela não está no
  *   arquivo.
  */
@@ -41,18 +86,24 @@ const VISIVEL = "visible";
  * @property {Aba[]} abas As abas, na ordem em que o programa as mostra.
  * @property {Entrada | undefined} textos A parte com a lista de textos; `undefined` se o arquivo
  *   não tem uma.
+ * @property {boolean} temImagensNasCelulas `true` se alguma célula do arquivo tem uma imagem no
+ *   lugar do valor.
+ * @property {OrigemDaCopia[]} copias De onde vêm os dados que ele guarda fora das abas.
  */
 
 /**
- * Lê uma parte de estrutura do começo ao fim, olhando só os elementos que abrem.
+ * Lê uma parte de estrutura do começo ao fim.
  *
  * @param {Zip} zip O arquivo.
  * @param {Entrada} entrada A parte.
  * @param {Limites} limites Os limites da leitura.
- * @param {OuvinteDeXml["aoAbrir"]} aoAbrir Recebe cada elemento.
+ * @param {Partial<OuvinteDeXml>} ouvinte Recebe o que lhe interessa dela.
  */
-const percorrer = async (zip, entrada, limites, aoAbrir) => {
-  const leitor = criarLeitorDeXml({ aoAbrir, aoLerTexto: () => {}, aoFechar: () => {} }, limites);
+const percorrer = async (zip, entrada, limites, ouvinte) => {
+  const leitor = criarLeitorDeXml(
+    { aoAbrir: () => {}, aoLerTexto: () => {}, aoFechar: () => {}, ...ouvinte },
+    limites,
+  );
   for await (const texto of zip.lerEstrutura(entrada)) leitor.ler(texto);
   leitor.terminar();
 };
@@ -91,14 +142,16 @@ const lerRelacoes = async (zip, origem, limites) => {
   const relacoes = [];
   if (!entrada) return relacoes;
 
-  await percorrer(zip, entrada, limites, (nome, atributos) => {
-    if (nome !== "Relationship") return;
-    const tipo = lerAtributo(atributos, "Type") ?? "";
-    relacoes.push({
-      id: lerAtributo(atributos, "Id"),
-      tipo: tipo.slice(tipo.lastIndexOf("/") + 1),
-      alvo: resolverAlvo(origem, lerAtributo(atributos, "Target") ?? ""),
-    });
+  await percorrer(zip, entrada, limites, {
+    aoAbrir: (nome, atributos) => {
+      if (nome !== "Relationship") return;
+      const tipo = lerAtributo(atributos, "Type") ?? "";
+      relacoes.push({
+        id: lerAtributo(atributos, "Id"),
+        tipo: tipo.slice(tipo.lastIndexOf("/") + 1),
+        alvo: resolverAlvo(origem, lerAtributo(atributos, "Target") ?? ""),
+      });
+    },
   });
   return relacoes;
 };
@@ -123,25 +176,102 @@ export const lerPasta = async (zip, limites) => {
   /** @type {Aba[]} */
   const abas = [];
   let raiz = "";
-  await percorrer(zip, pasta, limites, (nome, atributos) => {
-    raiz ||= nome;
-    // Um documento de texto ou uma apresentação têm a mesma estrutura, com outra raiz.
-    if (raiz !== "workbook") throw new ArquivoRecusado("tipo-desconhecido");
-    if (nome !== "sheet") return;
-    const id = lerAtributo(atributos, ":id");
-    const relacao = relacoes.find((candidata) => candidata.id === id);
-    const nomeGravado = lerAtributo(atributos, "name");
-    abas.push({
-      posicao: abas.length + 1,
-      nome: nomeGravado && desfazerEscape(nomeGravado),
-      // `hidden` ou `veryHidden`.
-      oculta: (lerAtributo(atributos, "state") ?? VISIVEL) !== VISIVEL,
-      entrada: relacao && zip.achar(relacao.alvo),
-    });
+  await percorrer(zip, pasta, limites, {
+    aoAbrir: (nome, atributos) => {
+      raiz ||= nome;
+      // Um documento de texto ou uma apresentação têm a mesma estrutura, com outra raiz.
+      if (raiz !== "workbook") throw new ArquivoRecusado("tipo-desconhecido");
+      if (nome !== "sheet") return;
+      const id = lerAtributo(atributos, ":id");
+      const relacao = relacoes.find((candidata) => candidata.id === id);
+      const nomeGravado = lerAtributo(atributos, "name");
+      abas.push({
+        posicao: abas.length + 1,
+        nome: nomeGravado && desfazerEscape(nomeGravado),
+        // `hidden` ou `veryHidden`.
+        oculta: (lerAtributo(atributos, "state") ?? VISIVEL) !== VISIVEL,
+        outroTipo: OUTROS_TIPOS_DE_ABA.get(relacao?.tipo) ?? null,
+        entrada: relacao && zip.achar(relacao.alvo),
+      });
+    },
   });
   // Toda planilha tem pelo menos uma aba.
   if (abas.length === 0) throw new FalhaDeLeitura("parte-corrompida");
 
   const dosTextos = relacoes.find(({ tipo }) => tipo === "sharedStrings");
-  return { abas, textos: dosTextos && zip.achar(dosTextos.alvo) };
+  const origens = /** @type {OrigemDaCopia[]} */ (Object.keys(COPIAS));
+  return {
+    abas,
+    textos: dosTextos && zip.achar(dosTextos.alvo),
+    temImagensNasCelulas: relacoes.some(({ tipo }) => tipo === "richValueRel"),
+    copias: origens.filter((origem) => relacoes.some(({ tipo }) => COPIAS[origem].includes(tipo))),
+  };
+};
+
+/**
+ * Procura o que há num desenho.
+ *
+ * @param {Zip} zip O arquivo.
+ * @param {string} caminho O do desenho dentro do ZIP.
+ * @param {Limites} limites Os limites da leitura.
+ * @param {(conteudo: Conteudo) => void} aoAchar Recebe cada conteúdo, que pode se repetir.
+ * @throws {FalhaDeLeitura} `parte-corrompida`, se o desenho falta no arquivo ou está malformado.
+ */
+const procurarNoDesenho = async (zip, caminho, limites, aoAchar) => {
+  const entrada = zip.achar(caminho);
+  if (!entrada) throw new FalhaDeLeitura("parte-corrompida");
+
+  // Um objeto novo traz ao lado um substituto, para o programa que não o conhece: muitas vezes uma
+  // caixa com um texto do próprio Excel, que não é da planilha.
+  let substitutos = 0;
+  let lendoTexto = false;
+  await percorrer(zip, entrada, limites, {
+    aoAbrir: (nome) => {
+      if (nome === "Fallback") substitutos += 1;
+      if (substitutos > 0) return;
+      const conteudo = NO_DESENHO.get(nome);
+      if (conteudo) aoAchar(conteudo);
+      lendoTexto = nome === "t";
+    },
+    aoLerTexto: (texto) => {
+      if (lendoTexto && texto.trim() !== "") aoAchar("caixas-de-texto");
+    },
+    aoFechar: (nome) => {
+      if (nome === "Fallback") substitutos -= 1;
+      lendoTexto = false;
+    },
+  });
+};
+
+/**
+ * Procura o que uma aba tem fora das células. Um desenho pode não ter nada: há programas que
+ * gravam um em cada aba.
+ *
+ * @param {Zip} zip O arquivo.
+ * @param {Entrada} aba A parte com as células dela.
+ * @param {Limites} limites Os limites da leitura.
+ * @param {(conteudo: Conteudo) => void} aoAchar Recebe cada conteúdo, que pode se repetir. Se a
+ *   procura falha no meio, os que vieram antes já foram entregues.
+ * @throws {FalhaDeLeitura | LimiteAtingido} Se as relações ou o desenho não podem ser lidos até o
+ *   fim.
+ */
+export const procurarConteudos = async (zip, aba, limites, aoAchar) => {
+  const relacoes = await lerRelacoes(zip, aba.nome, limites);
+  /**
+   * @param {string} procurado O tipo.
+   * @returns {Relacao[]} As relações da aba com ele.
+   */
+  const doTipo = (procurado) => relacoes.filter(({ tipo }) => tipo === procurado);
+
+  // O Excel grava a conversa também como nota; outro programa pode gravar só uma das duas.
+  if (doTipo("comments").length + doTipo("threadedComment").length > 0) aoAchar("comentarios");
+  // A imagem de fundo e a prévia de um arquivo inserido.
+  if (doTipo("image").length > 0) aoAchar("imagens");
+  for (const { alvo } of doTipo("vmlDrawing").slice(0, DESENHOS_ANTIGOS)) {
+    const doDesenho = await lerRelacoes(zip, alvo, limites);
+    if (doDesenho.some(({ tipo }) => tipo === "image")) aoAchar("imagens");
+  }
+  // O padrão só aceita um.
+  const [desenho] = doTipo("drawing");
+  if (desenho) await procurarNoDesenho(zip, desenho.alvo, limites, aoAchar);
 };

@@ -287,12 +287,37 @@ export const celulaDeTexto = (endereco, texto) =>
 export const celulaDaLista = (endereco, indice) => `<c r="${endereco}" t="s"><v>${indice}</v></c>`;
 
 /**
+ * @typedef {object} RelacaoMontada
+ * @property {string} tipo O nome do tipo, como `drawing`, ou o endereço inteiro, se não é um dos
+ *   comuns do Office.
+ * @property {string} alvo O caminho da outra parte.
+ * @property {string} [id] Como a parte de origem a cita; sem ele, a posição dela na lista.
+ */
+
+/**
+ * Escreve o XML das relações de uma parte.
+ *
+ * @param {RelacaoMontada[]} relacoes As relações.
+ * @returns {string} A parte inteira.
+ */
+export const montarRelacoes = (relacoes) => {
+  const elementos = relacoes.map(({ tipo, alvo, id }, indice) => {
+    const endereco = tipo.includes("/") ? tipo : `${RELACOES_DO_OFFICE}/${tipo}`;
+    return `<Relationship Id="${id ?? `r${indice + 1}`}" Type="${endereco}" Target="${alvo}"/>`;
+  });
+  return `${XML}<Relationships xmlns="${RELACOES}">${elementos.join("")}</Relationships>`;
+};
+
+/**
  * @typedef {object} AbaMontada
  * @property {string} nome O nome dela, já com as referências do XML.
  * @property {string | null} conteudo O XML da parte; `null` para ela faltar no arquivo.
  * @property {string} [parte] O caminho da parte no ZIP.
  * @property {string} [alvo] Como a pasta a aponta, se não for pelo caminho a partir de `xl/`.
  * @property {string} [estado] Se ela aparece ou está oculta; sem ele, o arquivo não diz.
+ * @property {string} [tipo="worksheet"] O tipo da relação que a aponta.
+ * @property {RelacaoMontada[] | string} [relacoes] As que saem dela, ou o XML delas, para a parte
+ *   defeituosa; sem ele, a aba não tem nenhuma.
  */
 
 /**
@@ -301,9 +326,10 @@ export const celulaDaLista = (endereco, indice) => `<c r="${endereco}" t="s"><v>
  * @param {AbaMontada[]} abas As abas, na ordem em que o programa as mostra.
  * @param {string | null} [textos] O XML da lista de textos; `null` para a pasta apontar uma que
  *   falta no arquivo. Sem ele, a pasta não aponta nenhuma.
+ * @param {RelacaoMontada[]} [outras=[]] O que mais a pasta aponta.
  * @returns {Parte[]} As partes. As das abas vêm na ordem inversa: a do ZIP não quer dizer nada.
  */
-export const partesComAbas = (abas, textos) => {
+export const partesComAbas = (abas, textos, outras = []) => {
   const descritas = abas.map((aba, indice) => {
     const { parte = `xl/worksheets/sheet${indice + 1}.xml` } = aba;
     return { alvo: parte.replace("xl/", ""), ...aba, parte, id: `rId${indice + 1}` };
@@ -313,23 +339,24 @@ export const partesComAbas = (abas, textos) => {
       `<sheet name="${nome}" sheetId="${indice + 1}" ` +
       `${estado === undefined ? "" : `state="${estado}" `}r:id="${id}"/>`,
   );
-  const relacoes = descritas.map(
-    ({ id, alvo }) =>
-      `<Relationship Id="${id}" Type="${RELACOES_DO_OFFICE}/worksheet" Target="${alvo}"/>`,
-  );
+  /** @type {RelacaoMontada[]} */
+  const relacoes = descritas.map(({ id, alvo, tipo = "worksheet" }) => ({ id, tipo, alvo }));
   if (textos !== undefined) {
-    relacoes.push(
-      `<Relationship Id="textos" Type="${RELACOES_DO_OFFICE}/sharedStrings" ` +
-        'Target="sharedStrings.xml"/>',
-    );
+    relacoes.push({ id: "textos", tipo: "sharedStrings", alvo: "sharedStrings.xml" });
   }
+  const dasAbas = descritas.flatMap(({ parte, relacoes: daAba }) => {
+    if (daAba === undefined) return [];
+    const caminho = parte.replace(/[^/]*$/, "_rels/$&.rels");
+    return [[caminho, typeof daAba === "string" ? daAba : montarRelacoes(daAba)]];
+  });
   return partesDoXlsx({
     "xl/worksheets/sheet1.xml": null,
     "xl/workbook.xml":
       `${XML}<workbook xmlns="${PLANILHA}" xmlns:r="${RELACOES_DO_OFFICE}">` +
       `<sheets>${daPasta.join("")}</sheets></workbook>`,
-    "xl/_rels/workbook.xml.rels": `${XML}<Relationships xmlns="${RELACOES}">${relacoes.join("")}</Relationships>`,
+    "xl/_rels/workbook.xml.rels": montarRelacoes([...relacoes, ...outras]),
     "xl/sharedStrings.xml": textos ?? null,
     ...Object.fromEntries(descritas.map(({ parte, conteudo }) => [parte, conteudo]).reverse()),
+    ...Object.fromEntries(dasAbas),
   });
 };

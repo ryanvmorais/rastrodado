@@ -30,15 +30,36 @@
  */
 
 /**
+ * O que uma aba pode ter fora das células, na ordem em que o aviso o traz.
+ *
+ * @typedef {(typeof CONTEUDOS)[number]} Conteudo
+ */
+
+/**
+ * Por que uma aba não tem células para ler: não é uma planilha.
+ *
+ * @typedef {"grafico" | "macro" | "dialogo"} OutroTipoDeAba
+ */
+
+/**
+ * De onde vêm os dados que o arquivo guarda em cópia, fora das abas.
+ *
+ * @typedef {"tabela-dinamica" | "outra-planilha"} OrigemDaCopia
+ */
+
+/**
  * @typedef {{ codigo: CodigoContado, aba: number, quantidade: number }
  *   | { codigo: Exclude<CodigoDeFalha, "limite">, aba: number }
  *   | { codigo: "limite", aba: number, limite: keyof Limites }
  *   | { codigo: "aspa-sem-par", aba: number, quantidade: number, linhas: number[] }
  *   | { codigo: "aspas-ignoradas", aba: number, linha: number }
- *   | { codigo: "conteudo-nao-lido", aba: number, conteudos: string[] }
- *   | { codigo: "aba-nao-lida", aba: number, motivo: CodigoDeFalha }
- *   | { codigo: "copia-de-dados", origens: string[] }} Aviso
+ *   | { codigo: "conteudo-nao-lido", aba: number, conteudos: Conteudo[] }
+ *   | { codigo: "aba-nao-lida", aba: number, motivo: CodigoDeFalha | OutroTipoDeAba }
+ *   | { codigo: "copia-de-dados", origens: OrigemDaCopia[] }} Aviso
  */
+
+// A ordem é a do aviso: a em que são achados muda de um arquivo para o outro.
+const CONTEUDOS = /** @type {const} */ (["comentarios", "caixas-de-texto", "imagens", "graficos"]);
 
 // Com um destes, falta alguma coisa na tabela. Os outros avisam sem que nada dela se perca.
 const DEIXAM_INCOMPLETA = new Set([
@@ -114,6 +135,8 @@ export const motivoDaRecusa = (erro) => {
  *   quantas forem informadas.
  * @property {(linha: number) => void} apontarAspa Anota a linha de uma aspa lida como texto. As
  *   linhas chegam em ordem crescente, e a repetida conta uma vez.
+ * @property {(conteudo: Conteudo) => void} apontarConteudo Anota o que a aba tem fora das células.
+ *   O repetido conta uma vez.
  * @property {(aviso: Aviso) => void} registrar Guarda um aviso já pronto.
  * @property {() => Aviso[]} listar Os avisos, um por código contado.
  * @property {() => boolean} completa `false` se algum aviso diz que falta algo na tabela.
@@ -131,6 +154,8 @@ export const criarAvisos = (aba, limites) => {
   const contagens = new Map();
   /** @type {Aviso[]} */
   const prontos = [];
+  /** @type {Set<Conteudo>} */
+  const conteudos = new Set();
 
   // Só as primeiras linhas ficam na lista; a quantidade é a de todas.
   /** @type {number[]} */
@@ -138,7 +163,7 @@ export const criarAvisos = (aba, limites) => {
   let quantasComAspa = 0;
   let ultimaComAspa = 0;
 
-  /** @returns {Aviso[]} Os contados, o das aspas e, depois deles, os prontos. */
+  /** @returns {Aviso[]} Os contados, o das aspas, o dos conteúdos e, depois deles, os prontos. */
   const listar = () => {
     /** @type {Aviso[]} */
     const lista = Array.from(contagens, ([codigo, quantidade]) => ({ codigo, aba, quantidade }));
@@ -148,6 +173,13 @@ export const criarAvisos = (aba, limites) => {
         aba,
         quantidade: quantasComAspa,
         linhas: [...linhasComAspa],
+      });
+    }
+    if (conteudos.size > 0) {
+      lista.push({
+        codigo: "conteudo-nao-lido",
+        aba,
+        conteudos: CONTEUDOS.filter((conteudo) => conteudos.has(conteudo)),
       });
     }
     return [...lista, ...prontos];
@@ -162,6 +194,9 @@ export const criarAvisos = (aba, limites) => {
       ultimaComAspa = linha;
       quantasComAspa += 1;
       if (linhasComAspa.length < limites.linhasPorAviso) linhasComAspa.push(linha);
+    },
+    apontarConteudo: (conteudo) => {
+      conteudos.add(conteudo);
     },
     registrar: (aviso) => {
       prontos.push(aviso);

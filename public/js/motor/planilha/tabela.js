@@ -11,7 +11,7 @@
 import { avisoDaFalha, criarAvisos } from "./avisos.js";
 import { acharCabecalho, comoTexto } from "./cabecalho.js";
 
-/** @import { Aviso, CodigoContado } from "./avisos.js" */
+/** @import { Aviso, CodigoContado, Conteudo } from "./avisos.js" */
 /** @import { Cabecalho } from "./cabecalho.js" */
 /** @import { OuvinteDeAspas } from "./csv/linhas.js" */
 /** @import { Limites } from "./limites.js" */
@@ -87,6 +87,7 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  *   o que só quem lê os bytes vê.
  * @property {(primeira: number, ultima: number) => void} ocultar Marca uma faixa de colunas como
  *   oculta, antes de as linhas chegarem.
+ * @property {(conteudo: Conteudo) => void} apontarConteudo Anota o que a aba tem fora das células.
  * @property {OuvinteDeAspas} aspas Recebe o que só quem divide o texto em células vê.
  * @property {() => boolean} temLinhas `true` se já chegou alguma linha preenchida.
  * @property {() => boolean} temAvisos `true` se há algum aviso a dar sobre ela.
@@ -280,6 +281,7 @@ export const criarTabela = ({ posicao: aba, nome, oculta }, limites) => {
     fechar,
     interromper,
     contar: avisos.contar,
+    apontarConteudo: avisos.apontarConteudo,
     ocultar: (primeira, ultima) => {
       ocultas ??= new Uint8Array(limites.colunas);
       ocultas.fill(1, primeira - 1, ultima);

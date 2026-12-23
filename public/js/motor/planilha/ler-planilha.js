@@ -16,7 +16,7 @@ import { abrirBinario, recusaDoTexto } from "./formato.js";
 import { LIMITES } from "./limites.js";
 import { criarTabela } from "./tabela.js";
 import { lerFolha } from "./xlsx/folha.js";
-import { lerPasta } from "./xlsx/pasta.js";
+import { lerPasta, procurarConteudos } from "./xlsx/pasta.js";
 import { lerTextos } from "./xlsx/textos.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "./avisos.js" */
@@ -24,7 +24,7 @@ import { lerTextos } from "./xlsx/textos.js";
 /** @import { LeitorDeLinhas } from "./csv/linhas.js" */
 /** @import { Limites } from "./limites.js" */
 /** @import { EventoDaTabela, LinhaLida, Tabela } from "./tabela.js" */
-/** @import { Aba } from "./xlsx/pasta.js" */
+/** @import { Aba, Pasta } from "./xlsx/pasta.js" */
 /** @import { ListaDeTextos } from "./xlsx/textos.js" */
 /** @import { Zip } from "./xlsx/zip.js" */
 
@@ -163,15 +163,25 @@ async function* lerCsv(blob, limites) {
  *
  * @param {Zip} zip O arquivo aberto.
  * @param {Aba} aba A aba.
+ * @param {Pasta} pasta A pasta em que ela está.
  * @param {ListaDeTextos} lista Os textos que as células apontam.
  * @param {Limites} limites Os limites da leitura.
  * @returns {AsyncGenerator<EventoDaTabela, boolean, undefined>} Os eventos da tabela. Devolve
  *   `false` se a aba não tem células, e por isso não virou uma.
  * @throws {unknown} O que interrompeu a leitura, se não chegou nenhuma linha.
  */
-async function* lerAba(zip, aba, lista, limites) {
+async function* lerAba(zip, aba, pasta, lista, limites) {
   if (!aba.entrada) throw new FalhaDeLeitura("parte-corrompida");
   const tabela = criarTabela(aba, limites);
+  // Antes das linhas: se a leitura delas parar no meio, o aviso do resto da aba já está dado.
+  /** @type {unknown} */
+  let falha = null;
+  try {
+    await procurarConteudos(zip, aba.entrada, limites, tabela.apontarConteudo);
+  } catch (erro) {
+    falha = erro;
+  }
+
   let usouLista = false;
   const linhas = lerFolha(zip.lerTexto(aba.entrada), limites, {
     acharTexto: (indice) => {
@@ -183,14 +193,18 @@ async function* lerAba(zip, aba, lista, limites) {
     aoFaltarResultado: () => {
       tabela.contar("formula-sem-resultado", 1);
     },
+    aoAcharObjeto: () => {
+      if (pasta.temImagensNasCelulas) tabela.apontarConteudo("imagens");
+    },
     aoOcultarColunas: tabela.ocultar,
   });
   const chegaram = yield* encherTabela(tabela, linhas);
   if (!chegaram) return true;
 
   // Se a lista não confere, nem os textos que saíram dela são certos: só no fim se sabe.
-  if (usouLista && lista.falha !== null) {
-    yield* tabela.interromper(lista.falha);
+  if (usouLista) falha ??= lista.falha;
+  if (falha !== null) {
+    yield* tabela.interromper(falha);
     return true;
   }
   // Sem células, só vira tabela a aba que tem um aviso, que não teria onde sair.
@@ -210,18 +224,22 @@ async function* lerAba(zip, aba, lista, limites) {
  * @throws {unknown} Se o ZIP não é de uma planilha, ou se houve falha e nenhuma tabela saiu.
  */
 async function* lerXlsx(zip, limites) {
-  const { abas, textos } = await lerPasta(zip, limites);
+  const pasta = await lerPasta(zip, limites);
   yield { tipo: "arquivo", formato: "xlsx", codificacao: null, separador: null };
-  const lista = await lerTextos(zip, textos, limites);
+  const lista = await lerTextos(zip, pasta.textos, limites);
 
   /** @type {Aviso[]} */
   const avisos = [];
   /** @type {unknown[]} */
   const falhas = [];
   let saiuTabela = false;
-  for (const aba of abas) {
+  for (const aba of pasta.abas) {
+    if (aba.outroTipo !== null) {
+      avisos.push({ codigo: "aba-nao-lida", aba: aba.posicao, motivo: aba.outroTipo });
+      continue;
+    }
     try {
-      const virouTabela = yield* lerAba(zip, aba, lista, limites);
+      const virouTabela = yield* lerAba(zip, aba, pasta, lista, limites);
       saiuTabela ||= virouTabela;
     } catch (erro) {
       falhas.push(erro);
@@ -233,6 +251,7 @@ async function* lerXlsx(zip, limites) {
     }
   }
   if (!saiuTabela && falhas.length > 0) throw falhas[0];
+  if (pasta.copias.length > 0) avisos.push({ codigo: "copia-de-dados", origens: pasta.copias });
   yield { tipo: "fim", avisos };
 }
 
