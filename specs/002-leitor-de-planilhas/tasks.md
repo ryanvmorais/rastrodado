@@ -1,6 +1,6 @@
 ---
 feature: Leitor de planilhas, de CSV e XLSX para tabelas, com aviso de tudo o que não foi lido
-status: aprovado
+status: em andamento
 date: 2026-12-22
 related:
   - 002-leitor-de-planilhas/requirements.md
@@ -21,15 +21,15 @@ PR: 1 de 1.
 
 Entrega: `lerPlanilha` lê um CSV em UTF-8 e devolve os eventos. Até a Etapa 2, toda tabela sai com o cabeçalho `"ausente"`.
 
-- [ ] `tsconfig.json`: `lib` e `target` em ES2022. — RNF-03, ADR-12
-- [ ] `limites.js`: os valores da tabela "Limites" do design, com o motivo de cada um; `avisos.js`: os códigos de aviso e de recusa e a contagem deles. — RF-17, RNF-05, ADR-9
-- [ ] `ler-planilha.js`: o gerador de eventos, a fronteira de erro com `falha-interna` e `leitura-interrompida`, o cancelamento e o segundo argumento que reduz os limites nos testes; recusa `vazio`. — RF-02, RF-17, ADR-3
-- [ ] `csv/separador.js`: os quatro separadores, a linha `sep=` e a tabela de uma coluna. — RF-07, ADR-1
-- [ ] `csv/linhas.js`: células entre aspas com separador, quebra de linha e aspas duplicadas; o número da linha no arquivo. — RF-03, RF-08
-- [ ] `tabela.js`: lotes, linhas em branco, linhas tortas, colunas além do cabeçalho e o `fim-da-tabela`. — RF-03, RF-09, ADR-4, ADR-5
-- [ ] `test/ajudas/juntar-eventos.js` e `test/planilha/csv.test.js`: os cenários acima, também com um `Blob` que entrega um byte por vez; quem para no meio libera a leitura; nenhum aviso repete o texto plantado. — RF-02, RF-03, RF-07, RF-08, RF-09, RF-17
-- [ ] `CLAUDE.md` e os dois README: a frase sobre o que existe no repositório passa a citar a leitura de CSV. — RNF-03
-- [ ] Portão.
+- [x] `tsconfig.json`: `lib` e `target` em ES2022. — RNF-03, ADR-12
+- [x] `limites.js`: os valores da tabela "Limites" do design, com o motivo de cada um; `avisos.js`: os códigos de aviso e de recusa e a contagem deles. — RF-17, RNF-05, ADR-9
+- [x] `ler-planilha.js`: o gerador de eventos, a fronteira de erro com `falha-interna` e `leitura-interrompida`, o cancelamento e o segundo argumento que reduz os limites nos testes; recusa `vazio`. — RF-02, RF-17, ADR-3
+- [x] `csv/separador.js`: os quatro separadores, a linha `sep=` e a tabela de uma coluna. — RF-07, ADR-1
+- [x] `csv/linhas.js`: células entre aspas com separador, quebra de linha e aspas duplicadas; o número da linha no arquivo. — RF-03, RF-08
+- [x] `tabela.js`: lotes, linhas em branco, linhas tortas, colunas além do cabeçalho e o `fim-da-tabela`. — RF-03, RF-09, ADR-4, ADR-5
+- [x] `test/ajudas/juntar-eventos.js` e `test/planilha/csv.test.js`: os cenários acima, também com um `Blob` que entrega um byte por vez; quem para no meio libera a leitura; nenhum aviso repete o texto plantado. — RF-02, RF-03, RF-07, RF-08, RF-09, RF-17
+- [x] `CLAUDE.md` e os dois README: a frase sobre o que existe no repositório passa a citar a leitura de CSV. — RNF-03
+- [x] Portão. — 2026-12-22: 358 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 2 — Cabeçalho
 

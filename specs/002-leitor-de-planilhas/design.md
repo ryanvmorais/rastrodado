@@ -1,6 +1,6 @@
 ---
 feature: Leitor de planilhas, de CSV e XLSX para tabelas, com aviso de tudo o que não foi lido
-status: aprovado
+status: em andamento
 date: 2026-12-22
 related:
   - 002-leitor-de-planilhas/requirements.md
@@ -341,3 +341,17 @@ Nenhum teste chama os módulos internos. As partes podem mudar de lugar sem muda
 ### Conferência à mão
 
 As metas do RNF-01 e do RNF-02, os 50 CSVs inéditos e os XLSX salvos pelo Excel, pelo LibreOffice e pelo Google Planilhas são conferidos fora da suíte. As notas de implementação registram só números.
+
+## Desvios
+
+1. **`falha-interna` também é motivo de recusa (RF-17).** A lista "Motivos de recusa" não a trazia, mas "Entrada" manda que a falha sem nenhuma tabela vire recusa. Dizer `corrompido` poria no arquivo a culpa de um erro do leitor.
+2. **A leitura interrompida ainda no começo entrega as linhas que chegaram (RF-15).** Se os bytes param durante a amostra do separador, antes de a tabela sair, as linhas já completas viram uma tabela incompleta. A recusa fica para quando não há nenhuma. A linha cortada pela interrupção não é entregue, porque um valor pela metade não é o do arquivo.
+3. **O separador só vale se a largura mais comum da amostra é maior que 1 (RF-07).** Sem isso, uma lista de um valor por linha com vírgula em alguns deles seria dividida. No empate com a largura 1, vale a maior: um título acima do cabeçalho não esconde a tabela.
+4. **O `limites.js` traz também o tamanho da amostra do separador e o dos lotes.** Eles não tiram nada do resultado, e por isso não têm aviso (RNF-05). Ficam ali para os testes os reduzirem pelo mesmo argumento.
+5. **O `csv/codificacao.js` existe desde a Etapa 1,** com a leitura do fluxo em UTF-8. A descoberta das outras codificações continua na Etapa 3.
+
+## Notas de implementação
+
+- **CSV em UTF-8, no Node (Etapa 1):** um arquivo inventado de 91 MB, com 1 milhão de linhas, 7 colunas e uma célula de duas linhas em cada uma, foi lido em 1,6 s, com pico de 185 MB no processo.
+- **Pedaços pequenos nos testes:** com a amostra de tamanho normal, um arquivo pequeno entregue byte a byte chegaria inteiro ao leitor de linhas. Por isso esses casos reduzem a amostra à primeira linha.
+- **Sabotagens da Etapa 1:** 57, uma por vez e desfeitas, todas vermelhas, e cada um dos 48 testes ficou vermelho em pelo menos uma. Na entrada (10), nos avisos (4), na leitura do fluxo (6), no separador (14), nas aspas e linhas (12) e na tabela (11). Uma guarda que nenhuma sabotagem derrubava, a do arquivo que acaba em quebra de linha, era redundante e saiu.

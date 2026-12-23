@@ -3,9 +3,10 @@
   "compilerOptions": {
     // --- Linguagem e módulos ---
     // Módulos ES nativos: o navegador carrega `public/js/` sem build, e o Node (ESM, por causa do
-    // "type": "module") roda os mesmos arquivos nos testes.
-    "target": "ES2024",
-    "lib": ["ES2024", "DOM"],
+    // "type": "module") roda os mesmos arquivos nos testes. ES2022 porque o Chrome 103, o mais
+    // antigo que o motor atende, não tem os métodos mais novos: o `tsc` recusa quem os usar.
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
     "module": "NodeNext",
     // Desde o TypeScript 6 a lista de tipos globais começa vazia: os do Node entram por nome.
     "types": ["node"],

@@ -2,7 +2,7 @@
 
 Cada tecnologia que sustenta o Rastrodado: o que faz, por que foi escolhida no lugar da alternativa e os poucos conceitos que valem estudar primeiro.
 
-Este mapa cobre o que existe hoje no repositório: a fundação e o primeiro módulo do motor. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
+Este mapa cobre o que existe hoje no repositório: a fundação, a conferência de dígitos verificadores e a leitura de CSV. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
 
 O projeto é JavaScript sem build, mais ferramentas que rodam só na máquina de quem desenvolve e no CI:
 
@@ -23,7 +23,7 @@ pre-commit · job `qualidade` do CI · hooks do Claude Code (Prettier, ESLint e 
 
 ## Linguagem e módulos
 
-### JavaScript (ES2024, módulos nativos)
+### JavaScript (ES2022, módulos nativos)
 
 O código do projeto. Os módulos ES (`import`/`export`) de `public/js/` são carregados como estão, sem empacotador. O `"type": "module"` do `package.json` faz o Node ler os mesmos arquivos do mesmo jeito.
 
@@ -35,7 +35,7 @@ O código do projeto. Os módulos ES (`import`/`export`) de `public/js/` são ca
 
 ### JSDoc com `// @ts-check` e TypeScript 7 como verificador
 
-Os tipos vivem em comentários JSDoc (`@param {string}`, `@returns`, `@typedef`) dentro dos próprios `.js`. O `tsc --noEmit` lê os comentários e confere o código em modo `strict`; nada é compilado. O `tsconfig.json` liga o `noUncheckedIndexedAccess`, que obriga a tratar o `undefined` de um índice fora do limite, e o `types: ["node"]`, sem o qual o `tsc` não conhece o `node:test`.
+Os tipos vivem em comentários JSDoc (`@param {string}`, `@returns`, `@typedef`) dentro dos próprios `.js`. O `tsc --noEmit` lê os comentários e confere o código em modo `strict`; nada é compilado. O `tsconfig.json` confere contra o ES2022, para recusar os métodos que o Chrome 103, o mais antigo que o motor atende, não tem. Liga também o `noUncheckedIndexedAccess`, que obriga a tratar o `undefined` de um índice fora do limite, e o `types: ["node"]`, sem o qual o `tsc` não conhece o `node:test`.
 
 **Por que este:** dá a verificação de tipos sem o passo de build. Alternativas descartadas: nenhuma verificação, e arquivos `.ts`, que o navegador não executa. Trade-off: JSDoc é mais verboso que a anotação em `.ts`.
 
