@@ -60,7 +60,7 @@ Entrega: o CSV exportado por sistemas antigos ou com aspas quebradas é lido sem
 ## Etapa 4 — Recusa explicada dos binários
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#8).
 
 Entrega: XLS antigo, XLSB, ODS e arquivo com senha são recusados, cada um com o seu motivo. Até a Etapa 5, o XLSX sai como `tipo-desconhecido`.
 
