@@ -137,11 +137,11 @@ PR: 1 de 1.
 
 Entrega: a leitura interrompida devolve o que leu, marcada como incompleta.
 
-- [ ] `xlsx/textos.js`, `xlsx/folha.js` e `tabela.js`: aba corrompida entre íntegras, lista de textos lida em parte e arquivo sem nenhuma tabela legível. — RF-15
-- [ ] `limites.js` ligado a todos os pontos que faltam: textos, texto entregue, colunas, célula e linha. — RF-15, RF-16, RNF-05, ADR-9
-- [ ] `test/planilha/incompleta.test.js` e `test/planilha/limites.test.js`: cada cenário, cada limite com o valor logo abaixo e logo acima, e os valores padrão. — RF-15, RF-16, RNF-05
-- [ ] `test/planilha/hostil.test.js`: arquivos cortados e com bytes trocados em muitos pontos, sorteados com semente fixa: nenhuma exceção escapa, nenhuma saída repete o texto plantado e nenhuma perda fica sem aviso. — RF-17, RNF-05
-- [ ] Portão.
+- [x] `xlsx/textos.js`, `xlsx/folha.js` e `tabela.js`: aba corrompida entre íntegras, lista de textos lida em parte e arquivo sem nenhuma tabela legível. — RF-15
+- [x] `limites.js` ligado a todos os pontos que faltam: textos, texto entregue, colunas, célula e linha. — RF-15, RF-16, RNF-05, ADR-9
+- [x] `test/planilha/incompleta.test.js` e `test/planilha/limites.test.js`: cada cenário, cada limite com o valor logo abaixo e logo acima, e os valores padrão. — RF-15, RF-16, RNF-05
+- [x] `test/planilha/hostil.test.js`: arquivos cortados e com bytes trocados em muitos pontos, sorteados com semente fixa: nenhuma exceção escapa, nenhuma saída repete o texto plantado e nenhuma perda fica sem aviso. — RF-17, RNF-05
+- [x] Portão. — 2026-12-23: 933 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 51 dos navegadores também.
 
 ## Etapa 11 — Aceite e fechamento
 
