@@ -48,7 +48,7 @@ export const PROCURADOS = Object.freeze(["cpf", "cpf-mascarado", "cnpj", "email"
  * @param {string} texto O documento.
  * @returns {string} Só os algarismos e as letras, em maiúsculas.
  */
-const semPontuacao = (texto) => texto.replace(/[ ./-]/g, "").toUpperCase();
+const semPontuacao = (texto) => texto.replace(/[ .,/-]/g, "").toUpperCase();
 
 // Os sinais que escondem um algarismo do CPF.
 const SINAIS_DA_MASCARA = "*xX•";
@@ -83,14 +83,22 @@ const TAMANHO_DO_CNPJ = 14;
 // célula menor nem chega aos padrões delas.
 const MENOR_FORMA = TAMANHO_DO_CPF - ZEROS_DO_CPF;
 
-// Marcado, com o hífen antes dos verificadores.
-const CPF_MARCADO = String.raw`\d{3}\.?\d{3}\.?\d{3}-\d{2}`;
+// Marcado, com o hífen antes dos verificadores. Digitado à mão, o ponto também vira espaço.
+const CPF_MARCADO = String.raw`\d{3}[. ]?\d{3}[. ]?\d{3}-\d{2}`;
 
 // Marcado, com a barra ou com o hífen antes dos verificadores. A pontuação já diz o que ele é, e
 // por isso a letra minúscula também vale.
 const POSICAO = "[0-9A-Za-z]";
 const RAIZ_DO_CNPJ = String.raw`${POSICAO}{2}\.?${POSICAO}{3}\.?${POSICAO}{3}`;
 const CNPJ_MARCADO = String.raw`${RAIZ_DO_CNPJ}(?:/${POSICAO}{4}-?|${POSICAO}{4}-)\d{2}`;
+
+// O CNPJ digitado à mão: a vírgula ou o espaço no lugar do ponto ou junto dele, e o mesmo no hífen.
+// Com três grupos antes da barra, a escrita ainda diz o que ele é.
+const CNPJ_MAL_DIGITADO = String.raw`\d{2}[., ]{1,2}\d{3}[., ]{1,2}\d{3}/\d{4} ?-? ?\d{2}`;
+
+// Com a pontuação completa, nem a palavra emendada deixa dúvida: falta o espaço depois de "CPF", ou
+// o sistema de origem cortou o nome da pessoa.
+const PONTUACAO_COMPLETA = String.raw`\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}`;
 
 // Um dado colado a um destes é pedaço de outra coisa. As letras são as do português, sem o "ª" e o
 // "º": o segundo vem colado ao número em "nº".
@@ -100,7 +108,8 @@ const COLADO = `[0-9${LETRAS}]`;
 // O ponto entre algarismos faz dos dois lados um número só. A vírgula não faz, porque um número com
 // hífen não tem casas decimais: ela separa os documentos de uma lista.
 const MARCADOS = new RegExp(
-  String.raw`(?<!${COLADO}|\d\.)(?:${CPF_MARCADO}|${CNPJ_MARCADO})(?!${COLADO}|\.\d)`,
+  String.raw`(?<!${COLADO}|\d\.)(?:${CPF_MARCADO}|${CNPJ_MARCADO}|${CNPJ_MAL_DIGITADO})(?!${COLADO}|\.\d)` +
+    String.raw`|(?<!\d|\d\.)(?:${PONTUACAO_COMPLETA})(?!\d|\.\d)`,
   "g",
 );
 
@@ -108,10 +117,21 @@ const MARCADOS = new RegExp(
 // algarismos ou mais de cada lado: uma planilha não guarda um número com tantos.
 const ANTES_DO_SOLTO = String.raw`(?<!${COLADO}|\d\.|(?<!\d{10})\d,)`;
 const DEPOIS_DO_SOLTO = String.raw`(?!${COLADO}|\.\d|,\d(?!\d{10}))`;
+
+// Só com espaços, o documento não tem nenhuma marca: também pode ser uma sequência de números.
+const COM_ESPACOS = String.raw`\d{3} \d{3} \d{3} {1,2}\d{2}|\d{2} \d{3} \d{3} \d{4} {1,2}\d{2}`;
+
+// Emendado a uma palavra ou a um nome, o número ainda é um documento. Uma ou duas letras são o
+// prefixo de um código, ou o pedaço de um identificador que as mistura com algarismos.
+const PALAVRA = `[${LETRAS}]{3}`;
 const SOLTOS = new RegExp(
-  String.raw`${ANTES_DO_SOLTO}(?:\d{11}|[0-9A-Z]{12}\d{2})${DEPOIS_DO_SOLTO}`,
+  String.raw`${ANTES_DO_SOLTO}[0-9A-Z]{12}\d{2}${DEPOIS_DO_SOLTO}` +
+    String.raw`|(?:${ANTES_DO_SOLTO}|(?<=${PALAVRA}))(?:\d{11}|\d{14}|${COM_ESPACOS})(?:${DEPOIS_DO_SOLTO}|(?=${PALAVRA}))`,
   "g",
 );
+
+// "CPF" e os 11 algarismos somam as 14 posições de um CNPJ com letras.
+const SIGLA_E_CPF = /^[A-Z]{3}\d{11}$/;
 
 // Um sinal da máscara está no lugar de um algarismo, e por isso também é fronteira.
 const COLADO_A_MASCARA = `${COLADO}|[${SINAIS_DA_MASCARA}]`;
@@ -146,9 +166,10 @@ const FIXO_OU_CELULAR_ANTIGO = String.raw`[2-9]\d{3}${ENTRE_PARTES}\d{4}`;
 const NUMERO = `(?:${CELULAR}|${FIXO_OU_CELULAR_ANTIGO})`;
 
 // Com o DDD, no meio de um texto ou não. O hífen junto de outro algarismo faz do trecho um pedaço
-// de um código maior: sem essa fronteira, os verificadores de um CPF passariam por DDD.
+// de um código maior: sem essa fronteira, os verificadores de um CPF passariam por DDD. O parêntese
+// do 55 só vale com o par: o que abre a lista de pontos de um mapa não é marca de telefone.
 const TELEFONES = new RegExp(
-  String.raw`(?<!${COLADO}|\d[.-])(?:\(?\+?55\)?${ENTRE_PARTES})?(?:\(0?${DDD}\)|0?${DDD})${ENTRE_PARTES}${NUMERO}(?!${COLADO}|[.-]\d)`,
+  String.raw`(?<!${COLADO}|\d[.-])(?:(?:\(\+?55\)|\+?55)${ENTRE_PARTES})?(?:\(0?${DDD}\)|0?${DDD})${ENTRE_PARTES}${NUMERO}(?!${COLADO}|[.-]\d)`,
   "g",
 );
 
@@ -231,12 +252,15 @@ const acharDocumentos = (texto) => {
   if (marcados === null && soltos === null) return mascarados;
 
   /**
-   * @param {string} trecho O que casou com uma das formas.
+   * @param {string} casado O que casou com uma das formas.
    * @param {boolean} solto Se ele está sem pontuação.
    * @returns {Dado} O documento.
    */
-  const descrever = (trecho, solto) => {
-    const valor = solto ? trecho : semPontuacao(trecho);
+  const descrever = (casado, solto) => {
+    // Se o CNPJ com letras confere, as três primeiras são dele, e não uma palavra.
+    const temPalavra = solto && SIGLA_E_CPF.test(casado) && !cnpjValido(casado);
+    const trecho = temPalavra ? casado.slice(-TAMANHO_DO_CPF) : casado;
+    const valor = semPontuacao(trecho);
     const ehCpf = valor.length === TAMANHO_DO_CPF;
     return {
       tipo: ehCpf ? "cpf" : "cnpj",
@@ -333,12 +357,12 @@ export const acharDados = (texto, semDddTambem) => {
 // --- No nome de uma coluna ou de uma aba ---
 
 // Dentro de um nome, a busca é mais larga: omitir um nome à toa custa menos do que mostrar um
-// documento. A pontuação pode faltar ou ser outra, porque o Excel não aceita a barra no nome de uma
-// aba, e o número pode estar colado a uma letra ("CPF123..."). Só o CNPJ com letras precisa da
-// fronteira: sem ela, qualquer palavra longa teria vários candidatos.
+// documento. A pontuação pode faltar, dobrar ou ser outra, porque o Excel não aceita a barra no
+// nome de uma aba, e o número pode estar colado a uma letra ("CPF123..."). Só o CNPJ com letras
+// precisa da fronteira: sem ela, qualquer palavra longa teria vários candidatos.
 const NO_NOME = [
-  /(?<!\d)\d{3}[ ./-]?\d{3}[ ./-]?\d{3}[ ./-]?\d{2}(?!\d)/g,
-  /(?<!\d)\d{2}[ ./-]?\d{3}[ ./-]?\d{3}[ ./-]?\d{4}[ ./-]?\d{2}(?!\d)/g,
+  /(?<!\d)\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{2}(?!\d)/g,
+  /(?<!\d)\d{2}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{4}[ .,/-]{0,3}\d{2}(?!\d)/g,
   /(?<![0-9A-Z])[0-9A-Z]{2}[ ./-]?[0-9A-Z]{3}[ ./-]?[0-9A-Z]{3}[ ./-]?[0-9A-Z]{4}[ ./-]?\d{2}(?![0-9A-Z])/gi,
 ];
 // O telefone vale com ou sem a marca, mas não sem o DDD: um ano e um lote no mesmo nome já teriam a

@@ -1,6 +1,6 @@
 /**
- * @file Testes do CPF e do CNPJ que perderam os zeros à esquerda: quando eles voltam, e quando um
- * número curto continua a ser só um número.
+ * @file Testes do CPF e do CNPJ que perderam os zeros à esquerda: quando eles voltam, com a ajuda
+ * do nome da coluna ou sem ela, e quando um número curto continua a ser só um número.
  *
  * As asserções comparam contagens, para a falha não mostrar um documento no log.
  */
@@ -197,11 +197,66 @@ describe("o mesmo documento com e sem o zero", () => {
 });
 
 // ---------------------------------------------------------------------------
+// COM A AJUDA DO NOME
+// Uma lista de bancos só tem CNPJs que começam por zero: nenhum deles chega inteiro.
+// ---------------------------------------------------------------------------
+
+describe("a coluna em que todos perderam os zeros", () => {
+  /** @type {{ tipo: TipoComZeros, nome: string }[]} */
+  const anunciados = [
+    { tipo: "cpf", nome: "CPF do titular" },
+    { tipo: "cnpj", nome: "cnpj_do_banco" },
+    { tipo: "cpf", nome: "CPF/CNPJ" },
+    { tipo: "cnpj", nome: "CPF/CNPJ" },
+  ];
+  for (const { tipo, nome } of anunciados) {
+    it(`é de ${tipo.toUpperCase()} se o nome dela é "${nome}"`, async () => {
+      const curtos = MONTAR[tipo](5, "03").map(semZeros);
+      const { achados, coincidencias } = await analisarColuna(curtos, nome);
+      assert.deepEqual(
+        { achados, coincidencias },
+        { achados: [coluna(tipo, { celulas: 5, recuperados: 5, distintos: 5 })], coincidencias: 0 },
+      );
+    });
+  }
+
+  it("não é do tipo se o nome anuncia outro", async () => {
+    const pessoas = await analisarColuna(montarCpfs(5, "03").map(semZeros), "CNPJ");
+    const empresas = await analisarColuna(montarCnpjs(5, "03").map(semZeros), "CPF");
+    assert.deepEqual([pessoas.achados, empresas.achados], [[], []]);
+  });
+
+  it("precisa que a maioria confira com os zeros de volta", async () => {
+    const curtos = montarCpfs(3, "03").map(semZeros);
+    const errados = montarCpfs(3, "04").map(semZeros).map(comVerificadorErrado);
+
+    const metade = await analisarColuna([...curtos, ...errados], "CPF");
+    assert.deepEqual([metade.achados, metade.preenchidas], [[], 6]);
+
+    const maioria = await analisarColuna([...curtos, ...errados.slice(1)], "CPF");
+    assert.deepEqual(maioria.achados, [
+      coluna("cpf", { celulas: 3, recuperados: 3, distintos: 3 }),
+    ]);
+  });
+
+  it("entra no total de pessoas", async () => {
+    const curtos = montarCpfs(4, "03").map(semZeros);
+    const linhas = curtos.map((cpf, indice) => `${indice + 1};${cpf}`);
+    const { pessoas } = await analisarUm(new Blob([`ordem;cpf\n${linhas.join("\n")}\n`]));
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 4, parcial: false },
+      linhasForaDaBase: 0,
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // FORA DA COLUNA DO TIPO
 // ---------------------------------------------------------------------------
 
 describe("o número curto fora de uma coluna do tipo", () => {
-  it("não conta como documento, nem como coincidência", async () => {
+  it("não conta como documento, nem como coincidência, se o nome não o anuncia", async () => {
     for (const tipo of /** @type {const} */ (["cpf", "cnpj"])) {
       const curtos = MONTAR[tipo](5, "03").map(semZeros);
       const { achados, coincidencias, preenchidas } = await analisarColuna(curtos);

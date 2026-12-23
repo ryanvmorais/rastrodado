@@ -77,7 +77,6 @@ describe("o nome da coluna", () => {
         "WhatsApp",
         "whats",
         "fone",
-        "DDD+Fone",
         "foneCliente",
         "tel",
         "Tel.",
@@ -85,6 +84,8 @@ describe("o nome da coluna", () => {
         "cel",
         "cel1",
         "nrCel",
+        "FAX",
+        "fax_resp",
       ],
     },
   ]) {
@@ -105,6 +106,7 @@ describe("o nome da coluna", () => {
     "interfone",
     "fonema",
     "mailing",
+    "faxina",
     "documento",
   ]) {
     it(`não anuncia nada em "${nome}"`, async () => {
@@ -169,6 +171,21 @@ describe("o aviso do nome desmentido", () => {
   it("sai se os poucos números que conferem são coincidência", async () => {
     const codigos = [CPF, comVerificadorErrado(OUTRO_CPF), comVerificadorErrado(TERCEIRO_CPF)];
     assert.deepEqual(await desmentidos("CPF", codigos), ["cpf"]);
+  });
+
+  for (const nome of ["DDD_TEL", "DDD+Fone", "dddTelefone"]) {
+    it(`não sai para o telefone em "${nome}", e o nome ainda ajuda a reconhecê-lo`, async () => {
+      assert.deepEqual(await desmentidos(nome, ["81", "11"]), []);
+      const { achados } = await analisarColuna(["3333-4444"], nome);
+      assert.deepEqual(
+        achados.map(({ tipo, veredito }) => ({ tipo, veredito })),
+        [{ tipo: "telefone", veredito: "coluna" }],
+      );
+    });
+  }
+
+  it("sai para o outro tipo de um nome com o DDD", async () => {
+    assert.deepEqual(await desmentidos("CPF, DDD e telefone", ["81", "11"]), ["cpf"]);
   });
 
   it("não sai numa coluna vazia, também com espaços", async () => {

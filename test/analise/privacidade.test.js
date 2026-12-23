@@ -27,6 +27,7 @@ import {
   montarCnpjs,
   montarCpfs,
   pontuarCnpj,
+  pontuarCpf,
 } from "../ajudas/montar-documentos.js";
 import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
 
@@ -165,6 +166,9 @@ describe("o nome da coluna", () => {
       caso: "um CNPJ com espaço no lugar da barra",
       nome: `loja ${pontuarCnpj(cnpj).replace("/", " ")}`,
     },
+    { caso: "um CNPJ com vírgulas", nome: `loja ${pontuarCnpj(cnpj).replaceAll(".", ",")}` },
+    { caso: "um CNPJ com um espaço a mais", nome: `loja ${pontuarCnpj(cnpj).replace("-", "- ")}` },
+    { caso: "um CPF com um espaço a mais", nome: `de ${pontuarCpf(cpf).replaceAll(".", ". ")}` },
     { caso: "um CNPJ com letras", nome: `contrato ${cnpjComLetras}` },
     {
       caso: "um CNPJ com letras minúsculas",

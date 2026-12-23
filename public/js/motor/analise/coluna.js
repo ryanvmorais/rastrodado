@@ -17,6 +17,7 @@ import { MARCAS } from "./pessoas.js";
 /** @import { Valor } from "../planilha/tabela.js" */
 /** @import { Contagem, Distintos, Reserva } from "./distintos.js" */
 /** @import { Dado, Tipo, TipoComDistintos } from "./formas.js" */
+/** @import { TipoAnunciado } from "./nomes.js" */
 
 /**
  * @typedef {object} Achado
@@ -63,6 +64,8 @@ import { MARCAS } from "./pessoas.js";
  * @property {number} preenchidas As células com algum valor.
  * @property {boolean} anunciaTelefone Se o nome da coluna anuncia telefone: aí o número sem DDD
  *   também pode ser um.
+ * @property {readonly Tipo[]} anunciados Os tipos que o nome dela anuncia: o documento deles sem os
+ *   zeros à esquerda ajuda a dizer de que tipo ela é.
  * @property {Record<Tipo, ContadoresDoTipo>} tipos O que há de cada tipo.
  */
 
@@ -104,12 +107,13 @@ const criarContadoresDoTipo = () => ({
 /**
  * Cria os contadores de uma coluna.
  *
- * @param {boolean} [anunciaTelefone=false] Se o nome dela anuncia telefone.
+ * @param {readonly TipoAnunciado[]} [anunciados=[]] Os tipos que o nome dela anuncia.
  * @returns {Contadores} Os contadores, zerados.
  */
-export const criarContadores = (anunciaTelefone = false) => ({
+export const criarContadores = (anunciados = []) => ({
   preenchidas: 0,
-  anunciaTelefone,
+  anunciaTelefone: anunciados.includes("telefone"),
+  anunciados,
   tipos: {
     cpf: criarContadoresDoTipo(),
     "cpf-mascarado": criarContadoresDoTipo(),
@@ -162,12 +166,16 @@ export const contarCelula = (contadores, valor) => {
  * @param {Contadores} contadores Os contadores, depois da última linha.
  * @returns {readonly Tipo[]} Os tipos; vazia se ela não é de nenhum.
  */
-const tiposDaColuna = ({ preenchidas, tipos }) => {
+const tiposDaColuna = ({ preenchidas, tipos, anunciados }) => {
   /**
    * @param {Tipo} tipo O tipo.
-   * @returns {number} Quantas células são, inteiras, dele.
+   * @returns {number} Quantas células são, inteiras, dele. As que perderam os zeros só entram se o
+   *   nome da coluna o anuncia: sem ele, seriam números curtos quaisquer.
    */
-  const celulas = (tipo) => tipos[tipo].celulasMarcadas + tipos[tipo].celulasSoltas;
+  const celulas = (tipo) =>
+    tipos[tipo].celulasMarcadas +
+    tipos[tipo].celulasSoltas +
+    (anunciados.includes(tipo) ? tipos[tipo].recuperaveis : 0);
   /**
    * @param {number} quantas Quantas células.
    * @returns {boolean} `true` se são mais da metade das preenchidas.
@@ -230,7 +238,7 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
       resposta.coincidencias += soltos - lidosComoTelefone;
     }
     // Completar qualquer número curto multiplicaria as coincidências: os zeros só voltam na coluna
-    // que já é do tipo sem contar com eles.
+    // que é do tipo.
     const recuperados = ehDaColuna ? doTipo.recuperaveis : 0;
     celulas += recuperados;
     if (ehDaColuna) ficaramComODocumento += doTipo.recuperaveisOuTelefone;
