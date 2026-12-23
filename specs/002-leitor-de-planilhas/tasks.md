@@ -122,7 +122,7 @@ Entrega: o XLSX gravado por outros programas dá o mesmo resultado do gravado pe
 ## Etapa 9 — O que não é lido
 
 Bloqueada por: Etapa 6.
-PR: 1 de 1.
+PR: 1 de 1 (#13).
 
 Entrega: comentário, imagem, gráfico e cópia escondida de dados viram aviso.
 
