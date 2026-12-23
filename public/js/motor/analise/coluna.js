@@ -10,7 +10,7 @@
 
 import { comoTexto } from "../planilha/cabecalho.js";
 import { comoNumero, criarDistintos } from "./distintos.js";
-import { acharDocumentos, PROCURADOS } from "./formas.js";
+import { acharDados, PROCURADOS } from "./formas.js";
 import { LINHAS_CITADAS } from "./limites.js";
 import { MARCAS } from "./pessoas.js";
 
@@ -45,9 +45,9 @@ import { MARCAS } from "./pessoas.js";
  * `recuperaveis` não está em nenhum dos outros.
  *
  * @typedef {object} ContadoresDoTipo
- * @property {number} celulasMarcadas As células inteiras com a pontuação que diz o que ele é.
+ * @property {number} celulasMarcadas As células inteiras em que a própria escrita diz o que ele é.
  * @property {number} celulasSoltas As células inteiras sem pontuação.
- * @property {number} textoMarcados Os com pontuação no meio de um texto.
+ * @property {number} textoMarcados Os que a escrita também diz, no meio de um texto.
  * @property {number} textoSoltos Os sem pontuação no meio de um texto.
  * @property {number} soltosErrados Os números sem pontuação do tamanho dele que não conferem.
  * @property {number} recuperaveis As células que só conferem com os zeros à esquerda de volta.
@@ -58,6 +58,13 @@ import { MARCAS } from "./pessoas.js";
  * @property {number} preenchidas As células com algum valor.
  * @property {Record<Tipo, ContadoresDoTipo>} tipos O que há de cada tipo.
  */
+
+/**
+ * Os tipos que uma coluna de clientes, pessoas e empresas, mistura no mesmo lugar.
+ *
+ * @type {readonly Tipo[]}
+ */
+const DOCUMENTOS = ["cpf", "cpf-mascarado", "cnpj"];
 
 /**
  * Escreve o valor de uma célula sem os espaços das pontas.
@@ -94,6 +101,7 @@ export const criarContadores = () => ({
     cpf: criarContadoresDoTipo(),
     "cpf-mascarado": criarContadoresDoTipo(),
     cnpj: criarContadoresDoTipo(),
+    email: criarContadoresDoTipo(),
   },
 });
 
@@ -110,7 +118,7 @@ export const contarCelula = (contadores, valor) => {
   // de uma coluna de documentos.
   if (texto === "") return;
   contadores.preenchidas += 1;
-  for (const { tipo, solto, inteiro, confere, recuperado } of acharDocumentos(texto)) {
+  for (const { tipo, solto, inteiro, confere, recuperado } of acharDados(texto)) {
     const doTipo = contadores.tipos[tipo];
     if (recuperado) {
       doTipo.recuperaveis += 1;
@@ -145,7 +153,7 @@ const tiposDaColuna = ({ preenchidas, tipos }) => {
   const sozinhos = PROCURADOS.filter((tipo) => saoMaioria(celulas(tipo)));
   if (sozinhos.length > 0) return sozinhos;
   // Nenhum é a maioria sozinho, mas uma coluna de clientes pode misturar pessoas e empresas.
-  const presentes = PROCURADOS.filter((tipo) => celulas(tipo) > 0);
+  const presentes = DOCUMENTOS.filter((tipo) => celulas(tipo) > 0);
   const soma = presentes.reduce((total, tipo) => total + celulas(tipo), 0);
   return saoMaioria(soma) ? presentes : [];
 };
@@ -221,8 +229,8 @@ export const abrirContagem = ({ achados, comSoltos }, doArquivo, sementes) => {
   /** @type {ContagemDaColuna["contar"]} */
   const contar = (valor, linha) => {
     let combinacao = 0;
-    for (const documento of acharDocumentos(textoDaCelula(valor))) {
-      const { tipo, numero, solto, confere, recuperado } = documento;
+    for (const dado of acharDados(textoDaCelula(valor))) {
+      const { tipo, solto, confere, recuperado } = dado;
       const doTipo = porTipo[tipo];
       if (!doTipo || !confere || (solto && !comSoltos.includes(tipo))) continue;
       const { veredito, linhas } = doTipo.achado;
@@ -230,7 +238,7 @@ export const abrirContagem = ({ achados, comSoltos }, doArquivo, sementes) => {
 
       combinacao |= MARCAS[tipo];
       if (tipo !== "cpf-mascarado") {
-        const guardado = comoNumero(numero, sementes);
+        const guardado = comoNumero(dado.valor, sementes);
         doTipo.distintos.guardar(guardado);
         doArquivo[tipo].guardar(guardado);
       }

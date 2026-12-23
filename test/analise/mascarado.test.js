@@ -180,7 +180,7 @@ describe("as linhas fora da base", () => {
     const { distintos, pessoas } = await analisarUm(
       new Blob([`ordem;documento\n1;${MASCARADO}\n2;${OUTRO_MASCARADO}\n3;\n4;${MASCARADO}\n`]),
     );
-    assert.deepEqual(distintos, { cpf: { total: 0 }, cnpj: { total: 0 } });
+    assert.deepEqual(distintos, { cpf: { total: 0 }, cnpj: { total: 0 }, email: { total: 0 } });
     assert.deepEqual(pessoas, { base: null, total: null, linhasForaDaBase: 3 });
   });
 

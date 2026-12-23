@@ -362,6 +362,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 2. **A célula só com espaços não conta como preenchida (RF-08, ADR-2).** Ela parece vazia para quem olha a planilha, e contá-la tiraria a maioria de uma coluna de documentos.
 3. **A vírgula também separa documentos (RF-09).** O achado não pode ser pedaço de um número com vírgula, mas uma lista escrita sem espaço, com um CPF colado à vírgula do outro, não é um número. Junto de um documento com pontuação, a vírgula nunca é a das casas decimais. Junto de um solto, ela separa uma lista só se tem 11 algarismos ou mais de cada lado.
 4. **O CPF só com os verificadores escondidos também é mascarado (RF-06, RF-18).** Em `123.456.789-**` há duas posições escondidas, menos do que as três da tabela das formas. Os verificadores se calculam com os outros nove dígitos, e por isso essa é a máscara que menos protege. O mínimo de três segue valendo para as outras: com dois, uma medida como `100x100x100` seria tomada por um CPF.
+5. **O número que faz parte de um e-mail não é documento (RF-03, RF-09).** Em `12345678909@example.com`, só o e-mail é achado. Um celular usado como endereço passa no cálculo do CPF 1 vez em 100, e um só bastaria para a base das pessoas deixar de ser o e-mail.
 
 ## Notas de implementação
 
@@ -369,6 +370,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 - **Etapa 2:** a `Contagem` só tem o `total`. O `parcial` entra na Etapa 6, com os limites e a tabela que sai incompleta de uma das leituras. O código de um CNPJ com letras é guardado como número negativo, e assim nunca coincide com um CNPJ numérico.
 - **Etapa 3:** numa coluna do tipo, os documentos no meio de um texto também contam, em `emTexto` e nos distintos, sem as linhas. Uma linha com dois achados é citada uma vez. As coincidências de `foraDosDados` não saem no resultado: elas são contadas por coluna.
 - **Etapa 4:** `celulas` inclui os `recuperados`. O CPF mascarado sem pontuação, sozinho na célula, é listado também fora da coluna do tipo: a máscara já diz o que ele é, e não há o que conferir para chamá-lo de coincidência. No meio de um texto, um sinal da máscara a mais é fronteira, como um algarismo. As combinações de tipos por linha são quatro, com o CPF e o CPF mascarado; o e-mail e o telefone completam as do design na Etapa 5.
+- **Etapa 5, e-mail:** o endereço aceita letras com acento, que um domínio `.br` pode ter, e segue os tamanhos máximos do padrão: 64 caracteres antes do arroba e 63 em cada nível do domínio. Esses máximos também limitam o tempo de uma célula enorme: com 1 milhão de caracteres, cerca de 0,1 s no Node. O e-mail não entra na soma da coluna de documentos misturados. A base passa para ele só quando não há nenhum CPF inteiro.
 - **Medida da Etapa 2 (RNF-01, RNF-02):** planilhas sintéticas de 7 colunas, duas delas de CPF, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba.
 
   | Linhas   | Medidas | Tempo         | Pico de memória | Meta     |

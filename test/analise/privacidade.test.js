@@ -34,6 +34,7 @@ const [CPF_DO_TITULO = "", CPF_DA_CELULA = ""] = FICTICIOS.CPF;
 const [CNPJ_DA_ABA = "", CNPJ_DO_NOME = ""] = FICTICIOS.CNPJ;
 const PESSOA = "Zuleica Quixabeira";
 const MASCARADO = "***.258.369-**";
+const EMAIL = "zuleica.quixabeira@example.com";
 
 const TAMANHO_DO_PEDACO = 5;
 
@@ -65,11 +66,11 @@ const aparece = (resultado, texto) => {
 describe("os valores da planilha", () => {
   it("não aparecem no resultado, estejam onde estiverem", async () => {
     const linhas = [
-      celulaDeTexto("A1", `${PESSOA} ${CPF_DO_TITULO}`),
+      celulaDeTexto("A1", `${PESSOA} ${CPF_DO_TITULO} ${EMAIL}`),
       celulaDeTexto("A2", "documento") +
         celulaDeTexto("B2", "idade") +
         celulaDeTexto("C2", `contrato ${CNPJ_DO_NOME}`),
-      `${celulaDeTexto("A3", CPF_DA_CELULA)}<c r="B3"><v>31</v></c>${celulaDeTexto("C3", `${PESSOA} ${MASCARADO}`)}`,
+      `${celulaDeTexto("A3", CPF_DA_CELULA)}<c r="B3"><v>31</v></c>${celulaDeTexto("C3", `${PESSOA} ${MASCARADO} ${EMAIL}`)}`,
     ].map((celulas, indice) => `<row r="${indice + 1}">${celulas}</row>`);
     const conteudo = montarFolha(linhas.join(""));
     const arquivo = new Blob([
@@ -83,6 +84,7 @@ describe("os valores da planilha", () => {
       ["o CPF do título", CPF_DO_TITULO],
       ["o CPF da célula", CPF_DA_CELULA],
       ["o CPF mascarado", MASCARADO],
+      ["o e-mail", EMAIL],
       ["o CNPJ da aba", CNPJ_DA_ABA],
       ["o CNPJ do nome da coluna", CNPJ_DO_NOME],
     ]) {
@@ -103,13 +105,17 @@ describe("os valores da planilha", () => {
     ]);
     assert.deepEqual(
       item.tabelas[0]?.colunas[2]?.achados.map(({ tipo, linhas }) => ({ tipo, linhas })),
-      [{ tipo: "cpf-mascarado", linhas: [3] }],
+      [
+        { tipo: "cpf-mascarado", linhas: [3] },
+        { tipo: "email", linhas: [3] },
+      ],
     );
     assert.deepEqual(
       item.tabelas[0]?.foraDosDados.map(({ tipo, linhas }) => ({ tipo, linhas })),
       [
         { tipo: "cpf", linhas: [1] },
         { tipo: "cnpj", linhas: [2] },
+        { tipo: "email", linhas: [1] },
       ],
     );
   });
@@ -165,6 +171,7 @@ describe("o nome da coluna", () => {
     { caso: "um CPF mascarado", nome: `contrato de ${MASCARADO}` },
     { caso: "um CPF mascarado sem pontuação", nome: "cpf***258369**" },
     { caso: "um CPF só com os verificadores escondidos", nome: "contrato de 123.456.789-**" },
+    { caso: "um e-mail", nome: `contato ${EMAIL}` },
   ]) {
     it(`é omitido se traz ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);
@@ -182,6 +189,7 @@ describe("o nome da coluna", () => {
     { caso: "traz um número que não confere", nome: `lote ${comVerificadorErrado(cpf)}` },
     { caso: "traz um CPF com um algarismo a mais", nome: `lote ${cpf}0` },
     { caso: "tem a máscara sem nenhum algarismo", nome: "CPF ***.***.***-**" },
+    { caso: "tem um arroba sem um endereço", nome: "usuário @ domínio" },
   ]) {
     it(`aparece se ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);

@@ -20,12 +20,13 @@ import {
 import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
 
 /** @import { Achado } from "../../public/js/motor/analise/coluna.js" */
-/** @import { TipoComDistintos } from "../../public/js/motor/analise/formas.js" */
+
+/** @typedef {"cpf" | "cnpj"} TipoComZeros */
 
 /**
  * Escreve o achado esperado numa coluna do tipo.
  *
- * @param {TipoComDistintos} tipo O tipo.
+ * @param {TipoComZeros} tipo O tipo.
  * @param {{ celulas: number, recuperados: number, distintos: number }} quantos As contagens.
  * @returns {Achado} O achado.
  */
@@ -42,7 +43,7 @@ const coluna = (tipo, { celulas, recuperados, distintos }) => ({
 /**
  * Monta um documento que começa por zeros e o entrega sem eles.
  *
- * @param {TipoComDistintos} tipo O tipo.
+ * @param {TipoComZeros} tipo O tipo.
  * @param {number} zeros Quantos zeros ele perde.
  * @returns {string} O número curto.
  */
@@ -61,7 +62,7 @@ const MONTAR = { cpf: montarCpfs, cnpj: montarCnpjs };
 // ---------------------------------------------------------------------------
 
 describe("os zeros à esquerda numa coluna do tipo", () => {
-  /** @type {{ tipo: TipoComDistintos, zeros: number }[]} */
+  /** @type {{ tipo: TipoComZeros, zeros: number }[]} */
   const devolvidos = [
     { tipo: "cpf", zeros: 1 },
     { tipo: "cpf", zeros: 2 },
@@ -82,7 +83,7 @@ describe("os zeros à esquerda numa coluna do tipo", () => {
     });
   }
 
-  /** @type {{ tipo: TipoComDistintos, zeros: number }[]} */
+  /** @type {{ tipo: TipoComZeros, zeros: number }[]} */
   const demais = [
     { tipo: "cpf", zeros: 4 },
     { tipo: "cnpj", zeros: 3 },
@@ -180,7 +181,7 @@ describe("o mesmo documento com e sem o zero", () => {
         [coluna("cnpj", { celulas: 3, recuperados: 1, distintos: 1 })],
       ],
     );
-    assert.deepEqual(distintos, { cpf: { total: 1 }, cnpj: { total: 1 } });
+    assert.deepEqual(distintos, { cpf: { total: 1 }, cnpj: { total: 1 }, email: { total: 0 } });
     // A linha que só tem o CPF recuperado também entra na base.
     assert.deepEqual(pessoas, { base: "cpf", total: { total: 1 }, linhasForaDaBase: 0 });
   });
