@@ -1,0 +1,357 @@
+---
+feature: Reconhecimento de dados pessoais nas colunas de uma planilha, com a contagem de pessoas
+status: aprovado
+date: 2026-12-23
+related:
+  - 003-reconhecimento-de-dados-pessoais/requirements.md
+  - 002-leitor-de-planilhas/design.md
+  - 001-fundacao/design.md
+origin: concepção
+---
+
+# 003 — Reconhecimento de dados pessoais — Design
+
+## Visão geral da abordagem
+
+A análise é uma função só, `analisarPlanilhas(arquivos)`, que recebe uma lista de `Blob` e devolve um gerador assíncrono: o resultado de cada arquivo assim que ele termina e, por último, o do conjunto. Ela lê cada arquivo pelo `lerPlanilha`, da spec 002, sem saber se é CSV ou XLSX.
+
+Cada arquivo é lido duas vezes (ADR-1). A primeira leitura só conta, por coluna, quantos valores têm a forma de cada tipo, e no fim dá o veredito. A segunda já sabe o que cada coluna é: guarda os valores distintos, anota as linhas e conta as que ficam fora da base. Entre as duas leituras, a memória guarda só contadores.
+
+Nenhum valor entra no resultado. Os distintos são guardados como números numa tabela que só responde "já vi este?" (ADR-4), e ela é descartada depois da contagem.
+
+## Layout de módulos / componentes
+
+```text
+public/js/motor/analise/
+  analisar-planilhas.js         analisarPlanilhas(arquivos): a entrada, e a única função para quem usa o motor
+  formas.js                     as formas de cada tipo, numa célula inteira e no meio de um texto
+  coluna.js                     os contadores de uma coluna e o veredito
+  nomes.js                      o que o nome anuncia, e quando ele é omitido
+  distintos.js                  a tabela de valores distintos e o limite dela
+  pessoas.js                    a base, o total e as linhas fora dela
+  limites.js                    os valores dos limites, com o motivo de cada um
+test/
+  ajudas/
+    montar-documentos.js        calcula, ao rodar, CPFs e CNPJs de verificador certo
+    juntar-analise.js           junta o que o gerador entrega num objeto só, para comparar
+  analise/
+    *.test.js                   um arquivo por tema dos requisitos
+  navegadores/
+    analise.navegador.js        as mesmas planilhas no Chromium, no Firefox e no WebKit
+```
+
+Mudam também `package.json`, `specs/README.md`, `docs/stack.md`, os dois README, o `CONTRIBUTING.md` e o `CLAUDE.md`.
+
+## Modelo de dados
+
+### O que o gerador entrega
+
+| Item       | Campos                                                                            | Quando                                        |
+| ---------- | --------------------------------------------------------------------------------- | --------------------------------------------- |
+| `planilha` | `arquivo`, `procurados`, `tabelas`, `distintos`, `pessoas`, `avisos`              | um por arquivo lido, na ordem da lista        |
+| `recusa`   | `arquivo`, `motivo`                                                               | no lugar da `planilha`, se o leitor o recusou |
+| `conjunto` | `arquivos` (quantos), `recusados`, `procurados`, `distintos`, `pessoas`, `avisos` | último, também com um arquivo só              |
+
+`arquivo` é a posição na lista, a partir de 1. O nome do arquivo não entra no resultado: quem chamou já o tem. `procurados` traz sempre os cinco tipos, também quando nada foi achado (RF-07). Os motivos de recusa são os da spec 002.
+
+### Tipos
+
+```js
+/** @typedef {"cpf" | "cpf-mascarado" | "cnpj" | "email" | "telefone"} Tipo */
+
+/**
+ * @typedef {object} Contagem
+ * @property {number} total Quantos.
+ * @property {boolean} parcial `true` se pode haver mais: os avisos dizem o porquê.
+ */
+
+/**
+ * @typedef {object} Achado
+ * @property {Tipo} tipo O que foi achado.
+ * @property {"coluna" | "no-meio"} veredito Se a coluna é do tipo, ou só o traz entre outros valores.
+ * @property {number} celulas As células que são, inteiras, do tipo.
+ * @property {number} emTexto Os achados no meio de um texto maior.
+ * @property {number} recuperados Quantas das `celulas` tiveram o zero à esquerda de volta.
+ * @property {Contagem | null} distintos `null` no CPF mascarado.
+ * @property {number[]} linhas As 100 primeiras, só no `"no-meio"`; vazia na coluna do tipo.
+ */
+
+/**
+ * @typedef {object} ColunaAnalisada
+ * @property {number} posicao A partir de 1.
+ * @property {string | null} nome `null` se não há nome ou se ele foi omitido.
+ * @property {"contem-dado" | "cabecalho-incerto" | null} nomeOmitido Por que o nome não veio.
+ * @property {boolean} oculta Como no leitor.
+ * @property {number} preenchidas As células com algum valor.
+ * @property {Achado[]} achados Vazia se a coluna não tem dado pessoal reconhecido.
+ * @property {number} coincidencias Os números que conferem, mas não foram tomados por documento.
+ */
+
+/**
+ * @typedef {object} TabelaAnalisada
+ * @property {number} aba A posição da aba no arquivo, a partir de 1.
+ * @property {string | null} nome `null` no CSV ou se ele foi omitido.
+ * @property {"contem-dado" | null} nomeOmitido Por que o nome não veio.
+ * @property {boolean} oculta Se a aba está oculta.
+ * @property {"achado" | "ausente" | "incerto"} cabecalho Como no leitor.
+ * @property {boolean} completa `false` se faltou algo em qualquer uma das duas leituras.
+ * @property {number} totalDeLinhas As linhas de dados.
+ * @property {ColunaAnalisada[]} colunas Todas, também as sem achado e as além do cabeçalho.
+ * @property {Achado[]} foraDosDados O que há nas linhas acima do cabeçalho e no próprio cabeçalho.
+ * @property {AvisoDaAnalise[]} avisos Os do leitor e os da análise.
+ */
+
+/**
+ * @typedef {object} Pessoas
+ * @property {"cpf" | "email" | "telefone" | null} base `null` se não há como contar pessoas.
+ * @property {Contagem | null} total `null` sem base: não é zero.
+ * @property {number} linhasForaDaBase As que têm dado pessoal e nenhum valor da base.
+ */
+```
+
+`distintos`, na `planilha` e no `conjunto`, traz uma `Contagem` para `cpf`, `cnpj`, `email` e `telefone`. Uma coluna está "listada", no sentido dos requisitos, quando `achados` não é vazia.
+
+### Avisos
+
+Os do leitor passam como vieram (RF-19). A análise acrescenta dois, também só com códigos e posições:
+
+| Código                | Campos                  | O que houve                                                              |
+| --------------------- | ----------------------- | ------------------------------------------------------------------------ |
+| `nome-contradito`     | `aba`, `coluna`, `tipo` | o nome anuncia o tipo, e nenhum valor da coluna foi reconhecido como tal |
+| `limite-de-distintos` |                         | a tabela de distintos encheu, e as contagens dali em diante são parciais |
+
+### Limites
+
+| Limite                      | Valor         | Motivo                                                                                                   |
+| --------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
+| Valores distintos guardados | 15 milhões    | cerca de 255 MB na ocupação medida (ADR-4), sobre os 706 MB a que o leitor chegou com 1 milhão de linhas |
+| Linhas citadas por achado   | 100           | serve para começar a revisão; `celulas` e `emTexto` contam todas                                         |
+| Zeros à esquerda devolvidos | CPF 3, CNPJ 2 | com 3 zeros a menos, um CNPJ tem os 11 dígitos de um CPF                                                 |
+
+O limite de distintos vale para a soma do que está guardado no momento: colunas da tabela aberta, arquivo e conjunto. Os da leitura são os da spec 002. Os valores e os motivos moram em `limites.js` (RNF-05).
+
+## Componentes
+
+### Entrada (`analisar-planilhas.js`)
+
+Percorre os arquivos em ordem, um por vez, e faz as duas leituras de cada um. A segunda não acontece se a primeira não achou nada para contar. É também a fronteira de erro da análise: uma falha dela vira `recusa` com `falha-interna`, sem a mensagem original (RF-17).
+
+Uma tabela só está completa se saiu completa das duas leituras. Se a segunda parar antes da primeira, como num arquivo apagado no meio, as tabelas que faltaram ficam incompletas. A tabela incompleta torna parciais as contagens dela, do arquivo e do conjunto; um arquivo recusado torna parcial a do conjunto (RF-16, RF-19).
+
+### Formas (`formas.js`)
+
+Recebe o valor de uma célula, como texto e sem espaços nas pontas, e diz o que ele pode ser. Um valor pode ter mais de uma leitura: um celular de 11 dígitos pode passar no cálculo do CPF. Quem escolhe é a coluna.
+
+Cada achado é **marcado**, quando a escrita já diz o que ele é, ou **solto**, quando são só os algarismos:
+
+| Tipo          | Marcado                                                                                                   | Solto                                                         |
+| ------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| CPF           | com o hífen antes dos verificadores, com ou sem pontos                                                    | 11 dígitos                                                    |
+| CNPJ          | com a barra ou com o hífen antes dos verificadores, com ou sem pontos                                     | 14 posições, numérico ou com letras maiúsculas                |
+| CPF mascarado | os quatro grupos do CPF, com `*`, `x`, `X` ou `•` em pelo menos 3 posições e pelo menos 3 dígitos à vista | as mesmas 11 posições sem pontuação, só na célula inteira     |
+| E-mail        | sempre                                                                                                    |                                                               |
+| Telefone      | DDD existente e parênteses, hífen ou `+55`                                                                | 10 ou 11 dígitos com DDD existente, com ou sem o 55 na frente |
+
+CPF e CNPJ só contam com os verificadores certos, conferidos pelo `digitos.js`. O telefone fixo solto começa por 2 a 5, e o celular, por 9; o marcado aceita também o celular antigo, de 8 dígitos. O telefone sem DDD, de 8 ou 9 dígitos, com ou sem hífen, é uma terceira forma, que só vale com a ajuda do nome (RF-04).
+
+No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado (RF-09).
+
+### Coluna e veredito (`coluna.js`)
+
+Na primeira leitura, cada coluna conta as células preenchidas e, por tipo, as inteiras e as em texto, marcadas e soltas. Conta também quantos números soltos de 11 e de 14 posições existem, conferindo ou não, e quantos números soltos, de qualquer tamanho, ocupam a célula inteira.
+
+O veredito sai nesta ordem. "Maioria" é sempre mais da metade.
+
+1. **Coluna de um documento** (RF-01, RF-02, RF-06): um só entre CPF, CNPJ e CPF mascarado é a maioria das células preenchidas.
+2. **Coluna de documentos misturados** (RF-08): nenhum deles é a maioria sozinho, mas a soma é. Todos os presentes saem com o veredito `"coluna"`.
+3. **Coluna de e-mail ou de telefone** (RF-03, RF-04): o tipo é a maioria das células preenchidas. O telefone sem DDD só entra nessa conta se o nome indica telefone.
+4. **No meio dos valores** (RF-09), para cada tipo que não levou `"coluna"`:
+   - o achado marcado entra sempre;
+   - o CPF ou o CNPJ solto entra se a maioria dos números soltos do tamanho dele, na coluna, confere (ADR-3);
+   - o telefone solto ou sem DDD entra se o nome indica telefone e a maioria dos números soltos que ocupam a célula inteira tem forma de telefone.
+5. **Coincidência** (RF-10): o CPF ou o CNPJ solto que não entrou em nenhum dos casos acima.
+
+Com o veredito dado, cada célula tem uma leitura só: a do tipo da coluna, se ela a admite; senão, documento antes de telefone. Numa coluna de telefones, o celular que passa no cálculo do CPF conta como telefone e não é coincidência.
+
+O zero à esquerda volta só na coluna com veredito `"coluna"` para CPF ou CNPJ, e só para a célula que é, inteira, um número curto que confere depois de completado (RF-05). A recuperação não entra na conta da maioria.
+
+### Fora dos dados
+
+As linhas acima do cabeçalho e o próprio cabeçalho passam pelas mesmas formas, juntos, como uma coluna que só pode ter achados `"no-meio"` (RF-12). Eles saem em `foraDosDados`, com as linhas, e entram na contagem de pessoas. Um dado no nome da aba faz o nome ser omitido, mas não entra na contagem.
+
+### Nomes (`nomes.js`)
+
+O nome é comparado sem acento e em minúsculas. Anuncia um tipo se contém `cpf`, `cnpj`, `email`, `e-mail`, `telefone`, `celular` ou `whats`, ou se uma das palavras dele é `mail`, `fone`, `tel` ou `cel`. "Contato" não está na lista, porque também é nome de pessoa. Um nome que anuncia CPF e CNPJ é atendido por qualquer um dos dois, e o CPF mascarado atende o de CPF.
+
+O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou se o cabeçalho é incerto (RF-18). O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
+
+### Distintos (`distintos.js`)
+
+Cada tabela guarda um número por valor, num `Float64Array` com endereçamento aberto. Começa com 16 lugares, porque uma aba pode ter 16.384 colunas, e dobra quando passa de 70% de ocupação.
+
+| Tipo            | O número guardado                                                  |
+| --------------- | ------------------------------------------------------------------ |
+| CPF             | os 11 dígitos, exato                                               |
+| CNPJ numérico   | os 14 dígitos, exato                                               |
+| Telefone        | DDD e número, sem o 55, exato; sem DDD, os 8 ou 9 dígitos, à parte |
+| CNPJ com letras | um código de 53 bits do texto em maiúsculas                        |
+| E-mail          | um código de 53 bits do texto em minúsculas                        |
+
+Há uma tabela por coluna e tipo, descartada no fim da tabela da planilha; uma por tipo para o arquivo, descartada no fim dele; e uma por tipo para o conjunto. O valor é distinto em cada nível (RF-13, RF-16).
+
+### Pessoas (`pessoas.js`)
+
+Cada linha com dado pessoal cai numa de 15 combinações: quais entre CPF, e-mail, telefone e CPF mascarado ela tem. O arquivo guarda só quantas linhas há em cada combinação, e o conjunto soma as dos arquivos. No fim, a base é o primeiro tipo com algum distinto, na ordem CPF, e-mail e telefone, e as linhas fora dela saem das combinações que não a têm (RF-14, RF-15). O CNPJ não participa.
+
+A base do conjunto é escolhida do mesmo jeito, sobre a soma. Por isso ela pode ser diferente da base de um arquivo.
+
+## Interfaces
+
+```js
+import { analisarPlanilhas } from "./motor/analise/analisar-planilhas.js";
+
+for await (const item of analisarPlanilhas([clientes, fornecedores])) {
+  if (item.tipo === "conjunto") mostrarTotal(item.pessoas);
+}
+```
+
+O item de uma planilha inventada, com uma coluna de CPF e outra de observações:
+
+```js
+{
+  tipo: "planilha",
+  arquivo: 1,
+  procurados: ["cpf", "cpf-mascarado", "cnpj", "email", "telefone"],
+  tabelas: [{
+    aba: 1, nome: "Clientes", nomeOmitido: null, oculta: false,
+    cabecalho: "achado", completa: true, totalDeLinhas: 500,
+    colunas: [
+      { posicao: 1, nome: "documento", nomeOmitido: null, oculta: false, preenchidas: 500,
+        achados: [{ tipo: "cpf", veredito: "coluna", celulas: 498, emTexto: 0, recuperados: 41,
+                    distintos: { total: 312, parcial: false }, linhas: [] }],
+        coincidencias: 0 },
+      { posicao: 2, nome: "observações", nomeOmitido: null, oculta: true, preenchidas: 120,
+        achados: [{ tipo: "email", veredito: "no-meio", celulas: 0, emTexto: 2, recuperados: 0,
+                    distintos: { total: 2, parcial: false }, linhas: [17, 233] }],
+        coincidencias: 0 },
+    ],
+    foraDosDados: [],
+    avisos: [],
+  }],
+  distintos: {
+    cpf: { total: 312, parcial: false }, cnpj: { total: 0, parcial: false },
+    email: { total: 2, parcial: false }, telefone: { total: 0, parcial: false },
+  },
+  pessoas: { base: "cpf", total: { total: 312, parcial: false }, linhasForaDaBase: 0 },
+  avisos: [],
+}
+```
+
+| Interface                     | Contrato                                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `analisarPlanilhas(arquivos)` | gerador assíncrono dos itens acima; não lança exceção por causa do conteúdo de um arquivo                 |
+| `pnpm test:navegadores`       | passa a rodar os dois arquivos de `test/navegadores/`, um por vez, para não abrir dois navegadores juntos |
+
+O próximo arquivo só é lido quando o próximo item é pedido.
+
+## ADRs
+
+### ADR-1 — O arquivo é lido duas vezes
+
+**Decisão.** Uma leitura para julgar as colunas e outra para contar.
+**Alternativas.** Uma leitura só, guardando o que ainda é dúvida: os distintos de cada leitura possível de cada célula e, por linha, a combinação de colunas com candidato.
+**Porquê.** Só no fim da coluna se sabe se um número era CPF, telefone ou coincidência, e disso dependem os distintos, as coincidências e as linhas fora da base. Guardar a dúvida gastaria memória com valores que serão descartados, e o número de combinações por linha cresce com o de colunas, sem teto num arquivo hostil.
+**Trade-off.** O tempo de leitura dobra. A estimativa é de cerca de 3 s para a planilha de 100 mil linhas do RNF-01 e de 25 s para a de 1 milhão, contra uns 13 s com uma leitura só. Ela soma o tempo do leitor no Chrome (1,1 s e 9,5 s) ao do reconhecimento, medido num protótipo no Node (0,2 s por 100 mil linhas).
+
+### ADR-2 — A maioria é das células preenchidas
+
+**Decisão.** A coluna é de um tipo quando mais da metade das células preenchidas é dele.
+**Alternativas.** (a) A proporção entre os valores distintos; (b) um corte mais alto, como 80%.
+**Porquê.** Contar células dispensa guardar valores na primeira leitura. Uma sequência qualquer passa no cálculo do CPF cerca de 1 vez em 100, e metade já está muito longe disso. Um corte mais alto deixaria de fora a coluna mal preenchida, que é comum.
+**Trade-off.** Um valor repetido muitas vezes, como "não informado", pesa por cada célula, e a coluna pode sair como `"no-meio"`. Ela continua listada.
+
+### ADR-3 — O número solto é julgado entre os do mesmo tamanho
+
+**Decisão.** O CPF ou o CNPJ sem pontuação, fora de uma coluna do tipo, só é listado se a maioria dos números soltos do mesmo tamanho, naquela coluna, confere.
+**Alternativas.** (a) Listar todo número que confere; (b) nunca listar o solto fora da coluna do tipo.
+**Porquê.** Em (a), uma coluna de códigos de 11 dígitos teria um "CPF" a cada 100 linhas. Em (b), uma coluna com 60% de "não informado" e 40% de CPFs sem pontuação passaria por limpa. Comparar com os do mesmo tamanho separa os dois casos.
+**Trade-off.** Um número solto, sozinho na coluna, que confere por acaso é listado, 1 vez em cada 100. E poucos CPFs soltos no meio de muitos celulares sem pontuação saem como coincidência: não são listados, mas a contagem aparece.
+
+### ADR-4 — Os distintos são números, não textos
+
+**Decisão.** Cada valor vira um número num `Float64Array`; e-mail e CNPJ com letras, um código de 53 bits. O código parte de uma semente sorteada em cada análise.
+**Alternativas.** (a) Um `Set` com os textos; (b) uma estimativa estatística, que gasta poucos KB.
+**Porquê.** Três milhões de valores ocuparam 51 MB na tabela e 175 MB no `Set`, medidos no Node, e o mesmo valor entra em até três níveis. Em (b), a contagem de pessoas sairia aproximada, e ela é a resposta principal. A semente impede que um arquivo montado de propósito force colisões.
+**Trade-off.** Dois e-mails podem ter o mesmo código: com 1 milhão deles, a chance de a contagem sair errada em um é de cerca de 1 em 18 mil. CPF, telefone e CNPJ numérico são exatos.
+
+### ADR-5 — No limite, a contagem vira "pelo menos"
+
+**Decisão.** Com 15 milhões de valores guardados, nenhum novo entra, as contagens abertas ficam `parcial` e sai o aviso `limite-de-distintos`. O veredito e a leitura seguem.
+**Alternativas.** (a) Sem limite; (b) parar a análise.
+**Porquê.** Sem limite, a aba do navegador fecha por falta de memória e a pessoa perde tudo. Parar esconderia o que já se sabe.
+**Trade-off.** Num conjunto muito grande, o total é um piso, não o número.
+
+### ADR-6 — Um item por arquivo, sem andamento
+
+**Decisão.** O gerador entrega um item por arquivo e um do conjunto. Não há item de andamento.
+**Alternativas.** (a) Um resultado só, no fim; (b) itens a cada lote de linhas.
+**Porquê.** Com vários arquivos, quem chama já mostra os primeiros enquanto os outros são lidos. O andamento dentro de um arquivo só interessa a uma tela, e o formato dele depende dela.
+**Trade-off.** Quem para de percorrer o gerador no meio de um arquivo espera ele terminar. Para interromper na hora, é preciso encerrar o worker em que a análise roda.
+
+### ADR-7 — O nome da coluna confirma, nunca decide
+
+**Decisão.** O nome serve a duas coisas: aceitar a forma fraca do telefone e apontar a contradição do RF-11.
+**Alternativas.** (a) Ignorar o nome; (b) listar a coluna pelo nome.
+**Porquê.** Em 8 ou 9 dígitos sem DDD, só o nome distingue telefone de código. Em (b), uma coluna "CPF" com outra coisa dentro seria afirmada como dado pessoal, e a lista de nomes nunca estaria completa.
+**Trade-off.** Uma coluna de telefones sem DDD e com um nome incomum não é listada.
+
+### ADR-8 — Todas as colunas saem no resultado
+
+**Decisão.** A coluna sem achado também sai, com `achados` vazia e as coincidências dela.
+**Alternativas.** Só as colunas com achado.
+**Porquê.** Quem lê o resultado precisa ver que a coluna foi olhada, e as coincidências do RF-10 estão justamente nas que não são listadas.
+**Trade-off.** O resultado cresce com o número de colunas, que o leitor limita a 16.384 por aba.
+
+## Impacto no código existente
+
+- **O leitor e o `digitos.js` não mudam.** Os padrões do `cabecalho.js` continuam à parte: eles respondem "isto parece dado?", e juntá-los às formas mudaria o cabeçalho a cada ajuste do reconhecimento.
+- **`package.json`:** o `test:navegadores` roda os dois arquivos, com `--test-concurrency=1`. Nenhuma dependência nova.
+- **`ci.yml`:** não muda; o job `navegadores` já chama o script.
+- **Guarda de dado pessoal:** não muda. Os testes que precisam de muitos documentos calculam os verificadores ao rodar, e nenhum fica escrito num arquivo (RNF-06).
+- **Documentação:** `docs/stack.md`, `CLAUDE.md`, `CONTRIBUTING.md` e os dois README passam a citar a análise, e o roadmap de `specs/README.md` ganha a linha da spec.
+
+## Riscos
+
+| Risco                                                                                              | Mitigação                                                                                      |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| As duas leituras passarem dos 5 s ou do 1 GB no Chrome                                             | medir na primeira etapa que lê e conta de ponta a ponta, antes dos outros tipos                |
+| Uma tabela de distintos que acabou de dobrar ocupar mais do que a média (até uns 340 MB no limite) | a medida no Chrome é feita com a ocupação do pior caso, e o limite baixa se for preciso        |
+| Uma coluna de códigos de 10 ou 11 dígitos ter forma de telefone na maioria das linhas              | os 50 CSVs inéditos do aceite; o ajuste é feito com os arquivos já usados, nunca com esses     |
+| Uma expressão regular ficar lenta numa célula de 1 milhão de caracteres                            | repetições com tamanho máximo, e uma célula enorme de cada forma difícil entre os casos hostis |
+| Um valor escapar para o resultado por um campo novo                                                | o teste do valor plantado percorre o resultado inteiro, sem lista de campos                    |
+
+## Estratégia de testes
+
+### Pontos de encaixe
+
+| Onde o teste observa                                | O que pega                                            | O que deixa passar                        |
+| --------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------- |
+| `analisarPlanilhas(arquivos)`, no Node              | todo o comportamento dos RF-01 a RF-19                | planilha real com uma forma não imaginada |
+| `analisarPlanilhas(arquivos)`, nos três navegadores | diferença de expressão regular, de texto e de leitura | as versões mínimas do RNF-04              |
+
+Nenhum teste chama os módulos internos. As partes podem mudar de lugar sem mudar um teste.
+
+### Como os testes são montados
+
+- **Entrada:** quase todos usam um CSV escrito no próprio teste. Os que dependem do tipo da célula, de aba ou de coluna oculta usam o `montar-xlsx.js`.
+- **Documentos:** um ou dois vêm do `ficticios.js`. Uma coluna inteira vem do `montar-documentos.js`, com números em sequência e os verificadores calculados. As asserções comparam contagens, e a falha não mostra o documento (ADR-8 da fundação).
+- **Fronteiras:** a maioria é testada nos dois lados, com exatamente a metade e com uma célula a mais.
+- **Limites:** `analisarPlanilhas` aceita um segundo argumento, só para os testes, que reduz os limites da análise e os da leitura. Um teste à parte confere os valores padrão.
+- **Nenhum valor na saída:** um valor é plantado na célula, no cabeçalho, no nome da aba e no título, e o teste procura no resultado inteiro o valor, os algarismos dele e pedaços de 5 caracteres. O controle positivo é a mesma busca achá-lo no que o leitor entrega.
+- **Testes de "não acontece":** cada coluna que não deve ser listada tem ao lado a que deve, mudando só o que decide.
+- **Segunda leitura interrompida:** um `Blob` de teste que falha só na segunda vez confere que o resultado sai incompleto, e não com as contagens da primeira.
+- **Sabotagem:** cada teste é visto falhando uma vez, com a linha que ele guarda alterada.
+
+### Conferência à mão
+
+As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do RNF-03 são conferidos coluna a coluna, fora da suíte. As notas de implementação registram só números.
