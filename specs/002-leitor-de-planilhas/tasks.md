@@ -17,7 +17,7 @@ Os caminhos sem pasta são de `public/js/motor/planilha/`. Toda tarefa de teste 
 ## Etapa 1 — Um CSV de ponta a ponta
 
 Bloqueada por: nenhuma.
-PR: 1 de 1.
+PR: 1 de 1 (#4).
 
 Entrega: `lerPlanilha` lê um CSV em UTF-8 e devolve os eventos. Até a Etapa 2, toda tabela sai com o cabeçalho `"ausente"`.
 
