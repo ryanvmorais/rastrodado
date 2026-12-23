@@ -1,0 +1,343 @@
+---
+feature: Leitor de planilhas, de CSV e XLSX para tabelas, com aviso de tudo o que não foi lido
+status: aprovado
+date: 2026-12-22
+related:
+  - 002-leitor-de-planilhas/requirements.md
+  - 001-fundacao/design.md
+origin: concepção
+---
+
+# 002 — Leitor de planilhas — Design
+
+## Visão geral da abordagem
+
+O leitor é uma função só, `lerPlanilha(blob)`, que devolve um gerador assíncrono de eventos: o formato do arquivo, cada tabela, as linhas dela em lotes, o fim de cada tabela com os avisos e o fim do arquivo. Quem usa o motor percorre os eventos sem saber de qual formato vieram, e a memória não cresce com o número de linhas.
+
+O caminho tem três partes. A primeira olha os bytes e decide o formato, ou recusa. A segunda é própria de cada formato e transforma bytes em linhas: a do CSV descobre codificação e separador e trata as aspas; a do XLSX abre o ZIP, descompacta com o `DecompressionStream` e percorre o XML aos poucos. A terceira é comum: recebe linhas, acha o cabeçalho, monta os lotes e junta os avisos. Assim, CSV e XLSX só diferem até virarem linhas (RF-03).
+
+Tudo é escrito em `public/js/motor/planilha/`, sem dependência, com o que existe no navegador e no Node.
+
+## Layout de módulos / componentes
+
+```text
+public/js/motor/planilha/
+  ler-planilha.js               lerPlanilha(blob): a entrada, e a única função para quem usa o motor
+  formato.js                    decide o formato pelos bytes, ou o motivo da recusa
+  tabela.js                     de linhas para eventos: lotes, larguras e fim da tabela
+  cabecalho.js                  acha o cabeçalho na amostra do começo
+  avisos.js                     os códigos de aviso e de recusa, e a contagem deles
+  limites.js                    os valores dos limites, com o motivo de cada um
+  csv/
+    codificacao.js              UTF-8, UTF-16 ou Windows-1252
+    separador.js                sep=, ou o separador que melhor divide a amostra
+    linhas.js                   aspas, células e linhas
+  xlsx/
+    zip.js                      diretório do ZIP, descompactação com limite e CRC-32
+    xml.js                      leitor de XML aos poucos
+    pasta.js                    abas, relações e conteúdo fora das células
+    textos.js                   lista de textos do arquivo
+    folha.js                    células e linhas de uma aba
+test/
+  ajudas/
+    montar-xlsx.js              monta os bytes de um XLSX, certo ou defeituoso
+    juntar-eventos.js           junta os eventos de uma leitura num resultado só, para comparar
+  planilha/
+    *.test.js                   um arquivo por tema dos requisitos
+    segundo-leitor.test.js      compara com o @xlsxflow/core
+  navegadores/
+    leitor.navegador.js         as mesmas planilhas no Chromium, no Firefox e no WebKit
+```
+
+Mudam também `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, `.github/workflows/ci.yml`, `docs/stack.md`, os dois README, o `CONTRIBUTING.md` e o `CLAUDE.md`.
+
+## Modelo de dados
+
+### Eventos
+
+Todo evento traz em `tipo` o nome da primeira coluna.
+
+| Evento          | Campos                                                                                                              | Quando                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `arquivo`       | `formato` (`"csv"` ou `"xlsx"`), `codificacao` e `separador` (`null` no XLSX; `separador` também com uma coluna só) | primeiro, se o formato é aceito        |
+| `tabela`        | `aba`, `nome`, `oculta`, `cabecalho`, `linhaDoCabecalho`, `colunas`, `anteriores`                                   | uma por aba com células; uma no CSV    |
+| `linhas`        | `linhas`                                                                                                            | zero ou mais, depois da `tabela` delas |
+| `fim-da-tabela` | `completa`, `totalDeLinhas`, `totalDeColunas`, `ultimaLinha`, `avisos`                                              | um por `tabela`                        |
+| `fim`           | `avisos` que não pertencem a uma tabela                                                                             | último, na leitura aceita              |
+| `recusa`        | `motivo`                                                                                                            | último, no lugar de tudo o que falta   |
+
+Uma recusa nunca vem depois de uma `tabela`. O `formato` do XLSM é `"xlsx"`. No CSV, `aba` é 1 e `nome` é `null`.
+
+### Tipos
+
+```js
+/** @typedef {string | number | boolean | { erro: string }} Valor */
+
+/**
+ * @typedef {object} Linha
+ * @property {number} numero A linha no arquivo, a partir de 1.
+ * @property {number[]} posicoes As colunas preenchidas, a partir de 1, em ordem crescente.
+ * @property {Valor[]} valores O valor de cada posição, na mesma ordem.
+ */
+
+/**
+ * @typedef {object} Coluna
+ * @property {number} posicao A partir de 1.
+ * @property {string | null} nome O texto do cabeçalho; `null` se não há cabeçalho ou ele é vazio.
+ * @property {boolean} oculta Sempre `false` no CSV.
+ */
+```
+
+O tipo do valor é o próprio tipo do JavaScript (ADR-5). No CSV, todo valor é texto. Célula vazia não aparece na linha (ADR-4), e linha sem célula preenchida não é entregue.
+
+`cabecalho` é `"achado"`, `"ausente"` ou `"incerto"` (ADR-6). Com `"incerto"`, as colunas trazem o nome, e quem mostra decide se confia nele.
+
+### Motivos de recusa
+
+`vazio`, `tipo-desconhecido`, `xls-antigo`, `xlsb`, `ods`, `com-senha`, `html`, `corrompido` e `leitura-interrompida` (o sistema deixou de entregar os bytes, como num arquivo apagado durante a leitura).
+
+### Avisos
+
+Cada aviso é `{ codigo, aba, ... }`, com contagens e posições e nunca um texto da planilha (RF-17). Os que marcam a tabela como incompleta:
+
+| Código                 | Campos       | O que houve                                                      |
+| ---------------------- | ------------ | ---------------------------------------------------------------- |
+| `limite`               | `limite`     | a leitura parou num dos limites abaixo; o campo traz o nome dele |
+| `parte-corrompida`     |              | os bytes, o XML ou o CRC-32 não conferem                         |
+| `leitura-interrompida` |              | o sistema deixou de entregar os bytes                            |
+| `texto-ausente`        | `quantidade` | células apontam para um texto que não pôde ser lido              |
+| `celula-cortada`       | `quantidade` | células passaram do limite de caracteres e foram cortadas        |
+| `falha-interna`        |              | um erro do próprio leitor; a mensagem original não sai           |
+
+A última linha lida está em `ultimaLinha`, no `fim-da-tabela`. Os que não tiram a tabela de completa:
+
+| Código                     | Campos                                 | O que houve                                                                        |
+| -------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------- |
+| `aspa-sem-par`             | `quantidade`, `linhas` (100 primeiras) | a aspa foi tratada como texto                                                      |
+| `aspas-ignoradas`          | `linha`                                | dali em diante, toda aspa é texto (ADR-7)                                          |
+| `linhas-tortas`            | `quantidade`                           | linhas com largura diferente da do cabeçalho                                       |
+| `caracteres-ilegiveis`     | `quantidade`                           | bytes que a codificação declarada pelo BOM não explica                             |
+| `formula-sem-resultado`    | `quantidade`                           | fórmulas sem resultado salvo                                                       |
+| `conteudo-nao-lido`        | `conteudos`                            | a aba tem `"comentarios"`, `"caixas-de-texto"`, `"imagens"` ou `"graficos"`        |
+| `aba-nao-lida`, no `fim`   | `motivo`                               | a aba é só um gráfico, é de macro ou de diálogo, ou está corrompida desde o começo |
+| `copia-de-dados`, no `fim` | `origens`                              | o arquivo guarda dados de `"tabela-dinamica"` ou de `"outra-planilha"`             |
+
+### Limites
+
+| Limite                                                      | Valor                    | Motivo                                                                                       |
+| ----------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
+| XLSX descompactado, no total                                | 2 GB                     | 5 vezes a planilha de 1 milhão de linhas e 7 colunas, que tem 390 MB                         |
+| Texto entregue por XLSX                                     | 2 bilhões de caracteres  | uma célula repetida aponta para o mesmo texto: poucos bytes poderiam render trabalho sem fim |
+| Lista de textos do XLSX, descompactada                      | 256 MB                   | fica inteira na memória; a mesma planilha usa 100 MB                                         |
+| Diretório do ZIP e cada parte de estrutura (abas, relações) | 16 MB                    | ficam inteiros na memória e, numa planilha comum, têm poucos KB                              |
+| Colunas por tabela                                          | 16.384                   | o máximo do Excel                                                                            |
+| Caracteres por célula                                       | 1 milhão                 | o Excel para em 32.767; a folga é para o CSV                                                 |
+| Caracteres por linha                                        | 16 milhões               | a linha fica inteira na memória                                                              |
+| Releitura por causa de aspas no CSV                         | 64 milhões de caracteres | sem ele, um arquivo só de aspas faria o leitor reler o mesmo trecho sem fim                  |
+
+Os valores e os motivos moram em `limites.js` (RNF-05). O CSV não tem limite de tamanho nem de linhas. Passar do limite de caracteres por célula corta a célula, e a leitura segue; passar do de releitura gera `aspas-ignoradas`; nos outros, a leitura da tabela para e ela fica incompleta.
+
+## Componentes
+
+### Entrada (`ler-planilha.js`)
+
+Recebe um `Blob` (ou `File`, que é um `Blob`), pede o formato e chama o leitor certo. É a única fronteira de erro: uma falha prevista já chega como código, e qualquer outra vira `falha-interna`, sem a mensagem original (RF-17). Se nenhuma tabela saiu, a falha vira recusa. Quem para de percorrer os eventos no meio cancela a leitura e libera o arquivo.
+
+### Formato (`formato.js`)
+
+Decide nesta ordem (RF-01, RF-02):
+
+1. **Sem bytes:** `vazio`.
+2. **ZIP** (`PK`): lê o diretório. Com a parte principal de uma planilha do Office, é XLSX; com `workbook.bin`, `xlsb`; com o `mimetype` do OpenDocument de planilha, `ods`; com uma entrada cifrada, `com-senha`; com outra coisa, como um DOCX, `tipo-desconhecido`. Sem diretório legível, `corrompido`.
+3. **Contêiner OLE** (`D0 CF 11 E0`): percorre a lista de nomes internos. `EncryptedPackage` é `com-senha`; `Workbook` ou `Book`, `xls-antigo`; o resto, `tipo-desconhecido`.
+4. **Texto:** descoberta a codificação, um começo de documento HTML ou uma `<table>` é `html`; `%PDF-`, `{\rtf` e `<?xml` são `tipo-desconhecido`. Bytes de controle que um texto não tem também são.
+5. **O que sobra** é CSV.
+
+### CSV (`csv/`)
+
+**Codificação** (RF-06). O BOM decide, quando existe. Sem ele, bytes zero alternados no começo indicam UTF-16 e a ordem dos bytes. Senão, o arquivo inteiro é conferido como UTF-8 estrito antes da primeira linha; se falhar, é Windows-1252 (ADR-8).
+
+**Separador** (RF-07). Uma primeira linha `sep=X` decide e é descartada. Senão, os quatro candidatos leem as primeiras 300 linhas, até 1 MB, e vence o que dá a mesma largura, maior que 1, à maior parte delas; no empate, o que dá mais colunas. Se nenhum divide, a tabela tem uma coluna.
+
+**Linhas** (RF-08, RF-09). Uma máquina de estados percorre o texto aos poucos. A aspa só abre célula no começo dela. O trecho desde a aspa aberta fica guardado, para a releitura do ADR-7. O número da linha é o da linha do texto em que ela começa.
+
+### XLSX (`xlsx/`)
+
+**ZIP** (`zip.js`). Lê o diretório central, no fim do arquivo, inclusive no formato ZIP64, e cada parte com `Blob.slice`, sem carregar o arquivo. Aceita os métodos 0 e 8. O limite conta os bytes que saem da descompactação, nunca o tamanho declarado (RF-16). No fim de cada parte, o tamanho e o CRC-32 têm de conferir, porque o `DecompressionStream` não os verifica em `deflate-raw` (ADR-10).
+
+**XML** (`xml.js`). Percorre o texto e avisa a abertura, o texto e o fechamento de cada elemento, com o nome sem o prefixo. Respeita aspas simples e duplas nos atributos, CDATA, comentários e referências numéricas (RF-14). Não aceita `DOCTYPE`: planilha não usa, e é por ele que se declaram entidades que se multiplicam ou apontam para fora.
+
+**Pasta** (`pasta.js`). Chega às abas pelas relações, nunca por nome de arquivo presumido, e aceita os tipos de relação das duas variantes do padrão, a comum e a estrita. O estado `hidden` ou `veryHidden` marca a aba (RF-10). As relações de cada aba dizem se há comentário e desenho; o desenho é aberto só para distinguir imagem, caixa de texto e gráfico (RF-13). As relações da pasta dizem se há registros guardados de tabela dinâmica ou valores de outra planilha; eles não são abertos.
+
+**Textos** (`textos.js`). Lê a lista de textos inteira antes das abas, juntando os trechos de formatação diferente e deixando de fora a anotação fonética. Desfaz o escape `_xHHHH_`, com que o Excel grava caracteres de controle. Se a leitura parar no meio, vale o que foi lido (RF-15).
+
+**Folha** (`folha.js`). Lê as colunas ocultas, que vêm antes dos dados, e depois as linhas. Célula ou linha sem endereço fica na posição seguinte à anterior. O tipo gravado decide o valor (RF-11, RF-12); um número que não se lê como número sai como texto.
+
+### Tabela e cabeçalho (`tabela.js`, `cabecalho.js`)
+
+Guarda as primeiras 30 linhas com células, ou menos se passarem de 1 milhão de caracteres, acha o cabeçalho e emite a `tabela`. Depois repassa as linhas em lotes de até 1.000, fechados antes se chegarem a 1 milhão de caracteres.
+
+O cabeçalho sai em três passos (RF-04, RF-05):
+
+1. **Candidata:** a primeira linha com pelo menos metade das células preenchidas da linha mais cheia da amostra. As anteriores vão para `anteriores`.
+2. **Ausente:** a candidata tem, sozinho numa célula, um número, uma data, um e-mail, um telefone, um CPF ou um CNPJ. Ela passa a contar como dado.
+3. **Achado ou incerto:** é `"achado"` se, em pelo menos uma coluna, a maioria das células de baixo é de um desses tipos, que a candidata não tem. Senão, é `"incerto"`.
+
+Os padrões de data, e-mail e telefone daqui só respondem "isto parece dado?". Eles não reconhecem dado pessoal nas colunas.
+
+## Interfaces
+
+```js
+import { lerPlanilha } from "./motor/planilha/ler-planilha.js";
+
+for await (const evento of lerPlanilha(blob)) {
+  if (evento.tipo === "linhas") for (const linha of evento.linhas) contar(linha);
+}
+```
+
+| Interface               | Contrato                                                                                 |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `lerPlanilha(blob)`     | gerador assíncrono dos eventos acima; não lança exceção por causa do conteúdo do arquivo |
+| `pnpm test:navegadores` | `node --test test/navegadores/leitor.navegador.js`; pede os navegadores do Playwright    |
+| Job `navegadores` do CI | instala os três navegadores e roda o comando acima; informa, sem ser exigido na `main`   |
+
+Uma linha nova não espera quem lê: o gerador só avança quando o próximo evento é pedido.
+
+## ADRs
+
+### ADR-1 — Leitor de CSV próprio
+
+**Decisão.** O CSV é lido por código do repositório.
+**Alternativas.** Uma biblioteca copiada para `public/`, já que o RNF-04 proíbe dependência na página.
+**Porquê.** O que dá trabalho num CSV real é a codificação, o cabeçalho fora do lugar e a aspa perdida, e isso teria de ser escrito de qualquer jeito. Uma cópia de biblioteca não recebe correção pelo Dependabot.
+**Trade-off.** As regras das aspas são nossas para manter e testar.
+
+### ADR-2 — Leitor de XLSX próprio, comparado com outro nos testes
+
+**Decisão.** O XLSX é lido por código do repositório, sobre o `DecompressionStream`. O `@xlsxflow/core` entra em `devDependencies`, e um teste compara os valores dos dois.
+**Alternativas.** `@xlsxflow/core`, `read-excel-file`, `hucre` ou SheetJS copiado para `public/`.
+**Porquê.** Medido em 2026-12-22, no Chrome, num notebook com 8 GB de memória, com planilha sintética de 7 colunas:
+
+| Leitor                   | 100 mil linhas | 1 milhão de linhas           |
+| ------------------------ | -------------- | ---------------------------- |
+| protótipo próprio        | 0,8 s, 170 MB  | 6,6 s, 767 MB                |
+| `@xlsxflow/core` 1.2.1   | 2,0 s, 290 MB  | 23,7 s, 1.088 MB             |
+| `read-excel-file` 9.3.28 | 1,4 s, 204 MB  | 17,1 s, 1.242 MB             |
+| `hucre` 1.4.0            | 1,3 s, 314 MB  | interrompido acima de 1,8 GB |
+| SheetJS 0.20.3           | 2,2 s, 345 MB  | interrompido acima de 1,8 GB |
+
+Só o protótipo ficou dentro do RNF-02.
+**Trade-off.** O protótipo errou 2 de 8 variações do formato, uma delas em silêncio. Por isso o RF-14 e o segundo leitor nos testes. Os tempos acima são de antes desse tratamento, e as metas são medidas de novo no leitor final.
+
+### ADR-3 — O resultado sai em lotes, por um gerador assíncrono
+
+**Decisão.** `lerPlanilha` devolve eventos à medida que lê.
+**Alternativas.** (a) A planilha inteira num objeto; (b) funções de retorno, uma por tipo de evento.
+**Porquê.** Um milhão de linhas em objetos não cabe na meta de memória. O gerador dá a quem consome o controle do ritmo e o cancelamento, o que as funções de retorno não dão.
+**Trade-off.** Só no fim da tabela se sabe se ela está completa: quem mostra um resultado precisa esperar o `fim-da-tabela`.
+
+### ADR-4 — A linha traz só as células preenchidas
+
+**Decisão.** Posições e valores em duas listas paralelas, sem as vazias.
+**Alternativas.** Uma lista com um lugar para cada coluna.
+**Porquê.** Num XLSX, uma linha pode ter só a célula da coluna 16.384, em poucos bytes. Com um lugar por coluna, um arquivo pequeno renderia bilhões de posições vazias.
+**Trade-off.** Achar uma coluna numa linha pede uma busca, em vez de um índice direto.
+
+### ADR-5 — O tipo do valor é o tipo do JavaScript
+
+**Decisão.** Texto é `string`, número é `number`, lógico é `boolean` e erro é `{ erro }`.
+**Alternativas.** Um objeto `{ tipo, valor }` por célula.
+**Porquê.** São milhões de células, e o objeto só repetiria o que o `typeof` já diz. `String(12345678901)` sai por extenso, como pede o RF-11, e todo inteiro de até 15 dígitos é exato em `number`.
+**Trade-off.** A forma como o número foi escrito no arquivo (`1.50` ou `1.5`) se perde; o valor, não.
+
+### ADR-6 — O cabeçalho tem três respostas
+
+**Decisão.** `"achado"`, `"ausente"` ou `"incerto"`, pela regra descrita em "Tabela e cabeçalho".
+**Alternativas.** (a) Só achado ou ausente; (b) uma lista de nomes comuns de coluna, como "nome" e "cpf".
+**Porquê.** Uma lista de nomes de pessoas sem cabeçalho é igual a uma tabela de textos com cabeçalho. Responder "achado" poria o nome de alguém como título de coluna sem que ninguém soubesse da dúvida. A lista de nomes comuns só acertaria o que está nela.
+**Trade-off.** Uma tabela só de textos, como nome, cidade e situação, sai como incerta mesmo com cabeçalho. Um cabeçalho com um ano sozinho ("2025") é tomado por dado. Numa tabela de até duas colunas, um título acima do cabeçalho pode ser tomado por ele. Nos três casos, nenhuma linha se perde.
+
+### ADR-7 — A aspa fora de lugar volta a leitura
+
+**Decisão.** Dentro de uma célula entre aspas, a aspa que não é dupla nem termina a célula é tratada assim: se a célula ainda está na linha em que começou, a aspa é texto; se já passou de uma linha, a leitura volta à linha de abertura e trata aquela primeira aspa como texto. O mesmo vale se o arquivo acaba, ou se a célula chega ao limite de caracteres, com a aspa aberta. As releituras têm um limite somado; depois dele, toda aspa é texto.
+**Alternativas.** (a) Voltar só quando a aspa nunca fecha; (b) nunca voltar e avisar.
+**Porquê.** A aspa perdida quase sempre encontra outra adiante. Em (a), as linhas entre as duas virariam uma célula só, em silêncio.
+**Trade-off.** Uma célula de várias linhas que tenha aspas soltas no meio, sem duplicá-las, é separada em linhas. O aviso `aspa-sem-par` diz onde.
+
+### ADR-8 — O CSV é conferido inteiro como UTF-8 antes da primeira linha
+
+**Decisão.** Uma passada só para a codificação, e outra para ler.
+**Alternativas.** Decidir por uma amostra do começo.
+**Porquê.** O primeiro acento pode estar na última linha, depois de as outras já terem sido entregues. A conferência de 110 MB levou 0,2 s.
+**Trade-off.** O arquivo é lido duas vezes do disco.
+
+### ADR-9 — Limites altos, com aviso, em vez de recusa pelo tamanho
+
+**Decisão.** Os valores da tabela "Limites", num módulo só.
+**Alternativas.** (a) Sem limite; (b) um limite pelo tamanho do arquivo.
+**Porquê.** O tamanho do arquivo não diz quanto trabalho ele dá: num teste, 1,2 MB viraram 198 MB. Na velocidade do protótipo, os 2 GB seriam lidos em cerca de 35 s, o que ainda termina.
+**Trade-off.** Perto dos 256 MB de textos, a memória pode passar de 1 GB. O valor é medido na implementação, e baixa se for preciso.
+
+### ADR-10 — O CRC-32 de cada parte é conferido
+
+**Decisão.** O leitor calcula o CRC-32 do que descompacta e o compara com o do ZIP.
+**Alternativas.** Confiar no formato: um erro de compressão costuma interromper a leitura.
+**Porquê.** Nem todo byte trocado interrompe. O valor de uma célula mudaria sem aviso. O cálculo passou de 1 GB/s no teste, menos de meio segundo para a planilha de 1 milhão de linhas.
+**Trade-off.** A diferença só aparece no fim da parte, quando as linhas já foram entregues; a tabela sai como incompleta.
+
+### ADR-11 — Um job do CI lê as planilhas nos três motores de navegador
+
+**Decisão.** O job `navegadores` usa a biblioteca `playwright` com o `node:test`. Os módulos do motor são entregues à página por interceptação, sem servidor nem rede, e o resultado é comparado com o do Node. Não é check exigido nem parte do pre-commit.
+**Alternativas.** (a) Testar só no Node; (b) o `@playwright/test`, com o executor dele.
+**Porquê.** A descompactação, os decodificadores de texto e o `Blob` são de cada navegador, e o RNF-03 promete o mesmo resultado em todos. Um executor só mantém os testes de um jeito.
+**Trade-off.** O Playwright traz versões atuais, não as mínimas do RNF-03. Para essas, a barreira é o ADR-12.
+
+### ADR-12 — O `tsc` confere contra o ES2022
+
+**Decisão.** O `lib` do `tsconfig.json` desce de ES2024 para ES2022.
+**Alternativas.** (a) Um `tsconfig` só para o motor; (b) um plugin de compatibilidade no ESLint.
+**Porquê.** O Chrome 103, o mínimo do RNF-03, não tem `toSorted`, `Object.groupBy` nem `Promise.withResolvers`. Com ES2022, o portão recusa os três, e o código que existe hoje passa sem mudança.
+**Trade-off.** Os testes e os scripts, que rodam no Node 26, também ficam sem esses métodos. O `lib` não vigia as APIs do navegador, como o `ReadableStream`.
+
+## Impacto no código existente
+
+- **`tsconfig.json`:** `lib` e `target` passam a ES2022.
+- **`package.json`:** `@xlsxflow/core` e `playwright` em `devDependencies`, e o script `test:navegadores`. O `pnpm test` não muda: o arquivo dos navegadores não termina em `.test.js`.
+- **`ci.yml`:** o job `navegadores`. Os nomes `qualidade` e `seguranca` ficam.
+- **Guarda de dado pessoal:** não muda. Os testes montam os bytes, e nenhuma planilha é versionada (RNF-06).
+- **`digitos.js`:** não muda; o cabeçalho o usa.
+- **Documentação:** `docs/stack.md`, `CLAUDE.md` e os dois README passam a citar o leitor, e o `CONTRIBUTING.md`, o teste nos navegadores.
+
+## Riscos
+
+| Risco                                                                        | Mitigação                                                                                                    |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| O tratamento dos casos difíceis deixar o leitor lento demais                 | medir as metas logo que a leitura do XLSX estiver de pé, antes dos casos restantes                           |
+| Um erro igual no leitor e no montador de XLSX dos testes passar despercebido | o segundo leitor lê os mesmos bytes, e os arquivos do Excel, do LibreOffice e do Google são conferidos à mão |
+| O WebKit ou o Firefox entregarem a descompactação de outro jeito             | o job `navegadores` lê planilhas grandes o bastante para virem em vários pedaços                             |
+| A regra do cabeçalho errar em planilhas reais                                | os 50 CSVs inéditos do aceite; o ajuste da regra é feito com outros arquivos, nunca com esses                |
+
+## Estratégia de testes
+
+### Pontos de encaixe
+
+| Onde o teste observa                      | O que pega                                                  | O que deixa passar                                                    |
+| ----------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
+| `lerPlanilha(blob)`, no Node              | todo o comportamento dos RF-01 a RF-17                      | diferença entre navegadores; arquivo real com uma forma não imaginada |
+| `lerPlanilha(blob)`, nos três navegadores | diferença de descompactação, de decodificação e de `Blob`   | as versões mínimas do RNF-03                                          |
+| Valores do `@xlsxflow/core`               | célula lida errado, ou perdida em silêncio, num XLSX válido | cabeçalho, avisos e limites, que ele não tem                          |
+
+Nenhum teste chama os módulos internos. As partes podem mudar de lugar sem mudar um teste.
+
+### Como os testes são montados
+
+- **Bytes:** o CSV é escrito no próprio teste, em cada codificação. O XLSX sai do `montar-xlsx.js`, que usa o `node:zlib` e aceita trocar qualquer parte, para montar o defeituoso.
+- **Limites:** `lerPlanilha` aceita um segundo argumento, só para os testes, que reduz os limites: nenhum teste precisa de 2 GB. Um teste à parte confere os valores padrão.
+- **Pedaços:** os casos de aspas, de codificação e de XML são lidos também de um `Blob` que entrega um byte por vez (no XLSX, com as partes sem compressão), para pegar o erro que só aparece quando um caractere ou uma marcação fica dividido.
+- **Avisos sem conteúdo:** cada caso hostil planta um texto único na célula, no cabeçalho, no nome da aba e no do arquivo, e confere que ele não aparece em nenhum aviso nem recusa. O controle positivo é o mesmo texto aparecer nas linhas da planilha íntegra.
+- **Testes de "não acontece":** o teste do aviso que não deve sair tem ao lado o caso em que sai.
+- **Sabotagem:** cada teste é visto falhando uma vez, com a linha que ele guarda alterada; nas guardas de limite, a condição é retirada.
+
+### Conferência à mão
+
+As metas do RNF-01 e do RNF-02, os 50 CSVs inéditos e os XLSX salvos pelo Excel, pelo LibreOffice e pelo Google Planilhas são conferidos fora da suíte. As notas de implementação registram só números.
