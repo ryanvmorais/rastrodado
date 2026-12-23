@@ -11,9 +11,11 @@
 /** @import { Contagem } from "./distintos.js" */
 /** @import { Tipo, TipoComDistintos } from "./formas.js" */
 
+/** @typedef {Exclude<TipoComDistintos, "cnpj">} Base */
+
 /**
  * @typedef {object} Pessoas
- * @property {"cpf" | null} base O dado que as conta; `null` se não há como contar pessoas.
+ * @property {Base | null} base O dado que as conta; `null` se não há como contar pessoas.
  * @property {Contagem | null} total `null` sem base: não é zero.
  * @property {number} linhasForaDaBase As que têm dado pessoal e nenhum valor da base.
  */
@@ -23,7 +25,15 @@
  *
  * @type {Readonly<Record<Tipo, number>>}
  */
-export const MARCAS = Object.freeze({ cpf: 1, "cpf-mascarado": 2, cnpj: 0 });
+export const MARCAS = Object.freeze({ cpf: 1, "cpf-mascarado": 2, cnpj: 0, email: 4 });
+
+/**
+ * As bases, da melhor para a pior. O CPF é de uma pessoa só e não muda. Já o e-mail, uma pessoa
+ * pode ter dois, e um setor inteiro pode usar o mesmo.
+ *
+ * @type {readonly Base[]}
+ */
+const BASES = ["cpf", "email"];
 
 /**
  * Cria a conta das linhas por combinação de tipos.
@@ -45,14 +55,14 @@ export const criarCombinacoes = () => {
  * @param {number[]} combinacoes Quantas linhas há em cada combinação de tipos.
  * @returns {Pessoas} A base, o total e as linhas fora dela.
  */
-export const contarPessoas = ({ cpf }, combinacoes) => {
-  // Sem nenhum CPF, "zero pessoas" afirmaria o que não se sabe.
-  const base = cpf.total > 0 ? "cpf" : null;
+export const contarPessoas = (distintos, combinacoes) => {
+  // Sem nenhuma base, "zero pessoas" afirmaria o que não se sabe.
+  const base = BASES.find((tipo) => distintos[tipo].total > 0) ?? null;
   const marcaDaBase = base === null ? 0 : MARCAS[base];
   const linhasForaDaBase = combinacoes.reduce(
     (total, linhas, combinacao) =>
       combinacao !== 0 && (combinacao & marcaDaBase) === 0 ? total + linhas : total,
     0,
   );
-  return { base, total: base === null ? null : cpf, linhasForaDaBase };
+  return { base, total: base === null ? null : distintos[base], linhasForaDaBase };
 };

@@ -345,7 +345,11 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
 
   /** @type {ContagemDoArquivo} */
   const doArquivo = {
-    distintos: { cpf: criarDistintos(sementes), cnpj: criarDistintos(sementes) },
+    distintos: {
+      cpf: criarDistintos(sementes),
+      cnpj: criarDistintos(sementes),
+      email: criarDistintos(sementes),
+    },
     combinacoes: criarCombinacoes(),
   };
   const haOQueContar = julgadas.some(
@@ -359,6 +363,7 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
   const distintos = {
     cpf: doArquivo.distintos.cpf.contar(),
     cnpj: doArquivo.distintos.cnpj.contar(),
+    email: doArquivo.distintos.email.contar(),
   };
   return {
     tipo: "planilha",

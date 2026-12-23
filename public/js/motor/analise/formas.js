@@ -13,7 +13,7 @@
 import { cnpjValido, cpfValido } from "../digitos.js";
 import { ZEROS_DO_CNPJ, ZEROS_DO_CPF } from "./limites.js";
 
-/** @typedef {"cpf" | "cpf-mascarado" | "cnpj"} Tipo */
+/** @typedef {"cpf" | "cpf-mascarado" | "cnpj" | "email"} Tipo */
 
 /**
  * Os tipos em que dois valores podem ser comparados. No CPF mascarado, os algarismos à vista podem
@@ -23,14 +23,15 @@ import { ZEROS_DO_CNPJ, ZEROS_DO_CPF } from "./limites.js";
  */
 
 /**
- * @typedef {object} Documento
+ * @typedef {object} Dado
  * @property {Tipo} tipo O tipo que tem esta forma.
- * @property {string} numero O documento sem pontuação e com as letras em maiúsculas.
+ * @property {string} valor O documento sem pontuação e com as letras em maiúsculas, ou o e-mail em
+ *   minúsculas: duas escritas do mesmo dado dão o mesmo valor.
  * @property {boolean} solto `true` se está sem pontuação: só os verificadores dizem o que ele é. O
- *   CPF mascarado nunca é solto, porque a máscara já o diz.
+ *   CPF mascarado e o e-mail nunca são soltos, porque a escrita já o diz.
  * @property {boolean} inteiro `true` se ocupa a célula inteira.
  * @property {boolean} confere Se os dígitos verificadores são os certos; sempre `true` no CPF
- *   mascarado, que não tem como ser conferido.
+ *   mascarado e no e-mail, que não têm como ser conferidos.
  * @property {boolean} recuperado `true` se só confere com os zeros à esquerda de volta.
  */
 
@@ -39,7 +40,7 @@ import { ZEROS_DO_CNPJ, ZEROS_DO_CPF } from "./limites.js";
  *
  * @type {readonly Tipo[]}
  */
-export const PROCURADOS = Object.freeze(["cpf", "cpf-mascarado", "cnpj"]);
+export const PROCURADOS = Object.freeze(["cpf", "cpf-mascarado", "cnpj", "email"]);
 
 /**
  * Tira a pontuação de um documento.
@@ -90,9 +91,10 @@ const POSICAO = "[0-9A-Za-z]";
 const RAIZ_DO_CNPJ = String.raw`${POSICAO}{2}\.?${POSICAO}{3}\.?${POSICAO}{3}`;
 const CNPJ_MARCADO = String.raw`${RAIZ_DO_CNPJ}(?:/${POSICAO}{4}-?|${POSICAO}{4}-)\d{2}`;
 
-// Um documento colado a um destes é pedaço de outra coisa. As letras são as do português, sem o "ª"
-// e o "º": o segundo vem colado ao número em "nº".
-const COLADO = "[0-9A-Za-zÀ-ÖØ-öø-ÿ]";
+// Um dado colado a um destes é pedaço de outra coisa. As letras são as do português, sem o "ª" e o
+// "º": o segundo vem colado ao número em "nº".
+const LETRAS = "A-Za-zÀ-ÖØ-öø-ÿ";
+const COLADO = `[0-9${LETRAS}]`;
 
 // O ponto entre algarismos faz dos dois lados um número só. A vírgula não faz, porque um número com
 // hífen não tem casas decimais: ela separa os documentos de uma lista.
@@ -122,16 +124,25 @@ const MASCARADOS = new RegExp(
 // Sem pontuação, só na célula inteira: no meio de um texto, pode ser parte de um código.
 const MASCARADO_SEM_PONTUACAO = new RegExp(`^${POSICAO_MASCARADA}{${TAMANHO_DO_CPF}}$`);
 
+// Cada parte do endereço tem o tamanho máximo que o padrão do e-mail lhe dá, e oito níveis de
+// domínio são mais do que se usa: sem um máximo, uma célula de milhões de caracteres travaria a
+// busca. As letras com acento valem, porque um domínio ".br" pode tê-las.
+const PARTE_DO_DOMINIO = String.raw`${COLADO}(?:[0-9${LETRAS}-]{0,61}${COLADO})?`;
+const EMAILS = new RegExp(
+  String.raw`(?<!${COLADO}|_)(?:${COLADO}|_)[0-9${LETRAS}._%+-]{0,63}@(?:${PARTE_DO_DOMINIO}\.){1,8}[A-Za-z]{2,63}(?!${COLADO})`,
+  "g",
+);
+
 const SO_ALGARISMOS = /^\d+$/;
 
-/** @type {readonly Documento[]} */
+/** @type {readonly Dado[]} */
 const NENHUM = Object.freeze([]);
 
 /**
  * Devolve a um número curto os zeros à esquerda que a planilha apagou.
  *
  * @param {string} texto A célula inteira.
- * @returns {Documento | null} O documento; `null` se o número não confere nem com os zeros.
+ * @returns {Dado | null} O documento; `null` se o número não confere nem com os zeros.
  */
 const devolverZeros = (texto) => {
   const ehCpf = texto.length < TAMANHO_DO_CPF;
@@ -139,11 +150,11 @@ const devolverZeros = (texto) => {
   const faltam = tamanho - texto.length;
   if (faltam < 1 || faltam > (ehCpf ? ZEROS_DO_CPF : ZEROS_DO_CNPJ)) return null;
   if (!SO_ALGARISMOS.test(texto)) return null;
-  const numero = texto.padStart(tamanho, "0");
-  if (!(ehCpf ? cpfValido(numero) : cnpjValido(numero))) return null;
+  const valor = texto.padStart(tamanho, "0");
+  if (!(ehCpf ? cpfValido(valor) : cnpjValido(valor))) return null;
   return {
     tipo: ehCpf ? "cpf" : "cnpj",
-    numero,
+    valor,
     solto: true,
     inteiro: true,
     confere: true,
@@ -155,13 +166,13 @@ const devolverZeros = (texto) => {
  * Acha os CPFs mascarados de uma célula.
  *
  * @param {string} texto A célula inteira.
- * @returns {Documento[]} Os CPFs, com a máscara.
+ * @returns {Dado[]} Os CPFs, com a máscara.
  */
 const acharMascarados = (texto) => {
   const trechos = MASCARADO_SEM_PONTUACAO.test(texto) ? [texto] : (texto.match(MASCARADOS) ?? []);
   return trechos.filter(estaMascarado).map((trecho) => ({
     tipo: "cpf-mascarado",
-    numero: semPontuacao(trecho),
+    valor: semPontuacao(trecho),
     solto: false,
     inteiro: trecho.length === texto.length,
     confere: true,
@@ -173,10 +184,10 @@ const acharMascarados = (texto) => {
  * Acha tudo o que tem a forma de um documento numa célula.
  *
  * @param {string} texto O valor, sem espaços nas pontas.
- * @returns {readonly Documento[]} Os documentos, também os que não conferem: é a proporção deles
+ * @returns {readonly Dado[]} Os documentos, também os que não conferem: é a proporção deles
  *   que diz se os outros são coincidência. O que perdeu os zeros só vem se confere.
  */
-export const acharDocumentos = (texto) => {
+const acharDocumentos = (texto) => {
   if (texto.length < MENOR_FORMA) return NENHUM;
   const recuperado = devolverZeros(texto);
   if (recuperado) return [recuperado];
@@ -189,17 +200,17 @@ export const acharDocumentos = (texto) => {
   /**
    * @param {string} trecho O que casou com uma das formas.
    * @param {boolean} solto Se ele está sem pontuação.
-   * @returns {Documento} O documento.
+   * @returns {Dado} O documento.
    */
   const descrever = (trecho, solto) => {
-    const numero = solto ? trecho : semPontuacao(trecho);
-    const ehCpf = numero.length === TAMANHO_DO_CPF;
+    const valor = solto ? trecho : semPontuacao(trecho);
+    const ehCpf = valor.length === TAMANHO_DO_CPF;
     return {
       tipo: ehCpf ? "cpf" : "cnpj",
-      numero,
+      valor,
       solto,
       inteiro: trecho.length === texto.length,
-      confere: ehCpf ? cpfValido(numero) : cnpjValido(numero),
+      confere: ehCpf ? cpfValido(valor) : cnpjValido(valor),
       recuperado: false,
     };
   };
@@ -207,6 +218,34 @@ export const acharDocumentos = (texto) => {
     ...(marcados ?? []).map((trecho) => descrever(trecho, false)),
     ...(soltos ?? []).map((trecho) => descrever(trecho, true)),
     ...mascarados,
+  ];
+};
+
+/**
+ * Acha tudo o que tem a forma de um dos tipos procurados numa célula.
+ *
+ * @param {string} texto O valor, sem espaços nas pontas.
+ * @returns {readonly Dado[]} Os documentos, também os que não conferem, e os e-mails.
+ */
+export const acharDados = (texto) => {
+  // Quase nenhuma célula tem um "@", e procurá-lo custa muito menos do que o padrão inteiro.
+  const enderecos = texto.includes("@") ? texto.match(EMAILS) : null;
+  if (enderecos === null) return acharDocumentos(texto);
+  return [
+    // O número de um endereço é parte dele: um celular ali passaria por CPF 1 vez em 100. O espaço
+    // que fica no lugar também diz que nenhum documento ocupa a célula inteira.
+    ...acharDocumentos(texto.replace(EMAILS, " ")),
+    ...enderecos.map(
+      (endereco) =>
+        /** @type {const} */ ({
+          tipo: "email",
+          valor: endereco.toLowerCase(),
+          solto: false,
+          inteiro: endereco.length === texto.length,
+          confere: true,
+          recuperado: false,
+        }),
+    ),
   ];
 };
 
@@ -230,6 +269,7 @@ const MASCARADO_NO_NOME = new RegExp(`(?:${TRES_POSICOES}[ ./-]?){3}${POSICAO_MA
  * @returns {boolean} `true` se há pelo menos um, sozinho ou no meio de outras palavras.
  */
 export const temDado = (nome) =>
+  nome.search(EMAILS) !== -1 ||
   (nome.match(MASCARADO_NO_NOME) ?? []).some(estaMascarado) ||
   NO_NOME.some((padrao) =>
     Array.from(nome.matchAll(padrao), ([trecho]) => semPontuacao(trecho)).some(

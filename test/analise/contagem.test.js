@@ -203,7 +203,11 @@ describe("os valores distintos de um arquivo", () => {
       [[2], [2]],
       [[2], [2]],
     ]);
-    assert.deepEqual(item.distintos, { cpf: { total: 4 }, cnpj: { total: 2 } });
+    assert.deepEqual(item.distintos, {
+      cpf: { total: 4 },
+      cnpj: { total: 2 },
+      email: { total: 0 },
+    });
   });
 });
 
@@ -227,7 +231,7 @@ describe("o total de pessoas", () => {
     const { distintos, pessoas } = await analisarUm(
       new Blob([`empresa\n${montarCnpjs(3).join("\n")}\n`]),
     );
-    assert.deepEqual(distintos, { cpf: { total: 0 }, cnpj: { total: 3 } });
+    assert.deepEqual(distintos, { cpf: { total: 0 }, cnpj: { total: 3 }, email: { total: 0 } });
     assert.deepEqual(pessoas, { base: null, total: null, linhasForaDaBase: 0 });
   });
 });

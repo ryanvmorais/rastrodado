@@ -67,15 +67,16 @@ const resumir = (texto, sementes) => {
 };
 
 /**
- * Transforma um documento num número.
+ * Transforma um documento ou um e-mail num número.
  *
- * @param {string} documento O CPF ou o CNPJ, sem pontuação e com as letras em maiúsculas.
+ * @param {string} valor O documento sem pontuação e com as letras em maiúsculas, ou o e-mail em
+ *   minúsculas.
  * @param {Uint32Array} sementes As da análise.
- * @returns {number} Os próprios algarismos, exatos, ou o código de um CNPJ com letras. O código sai
+ * @returns {number} Os próprios algarismos, exatos, ou o código do que tem letras. O código sai
  *   negativo, e por isso nunca é igual a um CNPJ só de algarismos.
  */
-export const comoNumero = (documento, sementes) =>
-  SO_ALGARISMOS.test(documento) ? Number(documento) : -1 - resumir(documento, sementes);
+export const comoNumero = (valor, sementes) =>
+  SO_ALGARISMOS.test(valor) ? Number(valor) : -1 - resumir(valor, sementes);
 
 /**
  * Cria uma tabela de valores distintos.
