@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
+import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { ler, linha, unicaTabela } from "../ajudas/ler-csv.js";
 
 /** @import { Evento } from "../../public/js/motor/planilha/ler-planilha.js" */
@@ -104,6 +105,15 @@ describe("o arquivo que não é planilha", () => {
 });
 
 describe("o CSV que só parece outra coisa", () => {
+  it("é lido em UTF-16 mesmo com caracteres nulos nas células", async () => {
+    const texto = "nome;cidade\nAna\0\0;Recife\n";
+    // Em UTF-8, o mesmo texto é recusado: ali o nulo é sinal de arquivo binário.
+    assert.equal((await ler(texto)).recusa, "tipo-desconhecido");
+    const bytes = Uint8Array.from([0xff, 0xfe, ...Buffer.from(texto, "utf16le")]);
+    const { todas } = unicaTabela(await juntarEventos(lerPlanilha(new Blob([bytes]))));
+    assert.deepEqual(todas, [linha(1, ["nome", "cidade"]), linha(2, ["Ana\0\0", "Recife"])]);
+  });
+
   for (const { caso, celula } of [
     { caso: "um elemento de formatação", celula: "<b>nome</b>" },
     { caso: "um elemento sem tabela no arquivo", celula: "<div>" },

@@ -2,9 +2,10 @@
  * @file Os limites do leitor de planilhas, com o motivo de cada um.
  *
  * A lista tem dois grupos. Os limites de leitura são os valores que a spec 002 define; a leitura de
- * CSV não consulta nenhum deles. Os tamanhos de trabalho dizem quanto se lê ou se entrega por vez:
- * não tiram nada do resultado, e por isso não têm aviso. Os testes reduzem os valores pelo segundo
- * argumento de `lerPlanilha`, para não montar arquivos enormes.
+ * CSV só consulta os que decidem o que fazer com uma aspa aberta. Os tamanhos de trabalho dizem
+ * quanto se lê ou se entrega por vez: não tiram nada do resultado, e por isso não têm aviso. Os
+ * testes reduzem os valores pelo segundo argumento de `lerPlanilha`, para não montar arquivos
+ * enormes.
  */
 
 // @ts-check
@@ -28,6 +29,7 @@ const GB = 1024 ** 3;
  * @property {number} caracteresDoCabecalho O texto que basta para decidi-lo antes de elas chegarem.
  * @property {number} linhasPorLote As linhas de um evento `linhas`.
  * @property {number} caracteresPorLote O texto que fecha um lote antes de ele encher.
+ * @property {number} linhasPorAviso As linhas que um aviso cita; a quantidade dele conta todas.
  */
 
 /**
@@ -67,4 +69,6 @@ export const LIMITES = Object.freeze({
   // Quantas linhas saem juntas num evento: uma por evento seria lento, e todas, memória demais.
   linhasPorLote: 1_000,
   caracteresPorLote: 1_000_000,
+  // Bastam para a pessoa achar o problema no arquivo; num arquivo todo assim, seriam milhões.
+  linhasPorAviso: 100,
 });

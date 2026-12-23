@@ -7,6 +7,8 @@
 
 // @ts-check
 
+/** @import { Limites } from "./limites.js" */
+
 /**
  * Por que o arquivo não foi lido.
  *
@@ -84,6 +86,8 @@ export const codigoDaFalha = (erro) =>
  * @typedef {object} Avisos
  * @property {(codigo: CodigoContado, quantidade?: number) => void} contar Soma uma ocorrência, ou
  *   quantas forem informadas.
+ * @property {(linha: number) => void} apontarAspa Anota a linha de uma aspa lida como texto. As
+ *   linhas chegam em ordem crescente, e a repetida conta uma vez.
  * @property {(aviso: Aviso) => void} registrar Guarda um aviso já pronto.
  * @property {() => Aviso[]} listar Os avisos, um por código contado.
  * @property {() => boolean} completa `false` se algum aviso diz que falta algo na tabela.
@@ -93,23 +97,45 @@ export const codigoDaFalha = (erro) =>
  * Junta os avisos de uma tabela.
  *
  * @param {number} aba A posição da aba no arquivo, a partir de 1.
+ * @param {Limites} limites Os limites da leitura.
  * @returns {Avisos} A contagem, ainda vazia.
  */
-export const criarAvisos = (aba) => {
+export const criarAvisos = (aba, limites) => {
   /** @type {Map<CodigoContado, number>} */
   const contagens = new Map();
   /** @type {Aviso[]} */
   const prontos = [];
 
-  /** @returns {Aviso[]} Os contados e, depois deles, os prontos. */
-  const listar = () => [
-    ...Array.from(contagens, ([codigo, quantidade]) => ({ codigo, aba, quantidade })),
-    ...prontos,
-  ];
+  // Só as primeiras linhas ficam na lista; a quantidade é a de todas.
+  /** @type {number[]} */
+  const linhasComAspa = [];
+  let quantasComAspa = 0;
+  let ultimaComAspa = 0;
+
+  /** @returns {Aviso[]} Os contados, o das aspas e, depois deles, os prontos. */
+  const listar = () => {
+    /** @type {Aviso[]} */
+    const lista = Array.from(contagens, ([codigo, quantidade]) => ({ codigo, aba, quantidade }));
+    if (quantasComAspa > 0) {
+      lista.push({
+        codigo: "aspa-sem-par",
+        aba,
+        quantidade: quantasComAspa,
+        linhas: [...linhasComAspa],
+      });
+    }
+    return [...lista, ...prontos];
+  };
 
   return {
     contar: (codigo, quantidade = 1) => {
       contagens.set(codigo, (contagens.get(codigo) ?? 0) + quantidade);
+    },
+    apontarAspa: (linha) => {
+      if (linha === ultimaComAspa) return;
+      ultimaComAspa = linha;
+      quantasComAspa += 1;
+      if (linhasComAspa.length < limites.linhasPorAviso) linhasComAspa.push(linha);
     },
     registrar: (aviso) => {
       prontos.push(aviso);

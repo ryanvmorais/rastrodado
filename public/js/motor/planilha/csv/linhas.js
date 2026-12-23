@@ -5,11 +5,16 @@
  * se completaram. A aspa só abre uma célula no começo dela; no meio, é texto. Dentro das aspas, o
  * separador e a quebra de linha são texto, e a aspa duplicada vale uma.
  *
+ * Uma aspa perdida abriria uma célula que engole as linhas seguintes. Quando a célula aberta não se
+ * explica, a leitura volta à aspa que a abriu e a lê como texto. Por isso o trecho desde ela fica
+ * guardado até a célula fechar.
+ *
  * Achar o cabeçalho e juntar as linhas em lotes ficam no `tabela.js`.
  */
 
 // @ts-check
 
+/** @import { Limites } from "../limites.js" */
 /** @import { LinhaLida } from "../tabela.js" */
 
 const ASPA = '"'.charCodeAt(0);
@@ -19,7 +24,7 @@ const CR = "\r".charCodeAt(0);
 // Nenhum caractere tem este código: sem separador, a linha inteira é uma célula.
 const SEM_SEPARADOR = -1;
 
-// Onde a leitura está dentro da célula.
+// Onde a leitura está dentro da célula. Nos dois últimos, a aspa que a abriu ainda não fechou.
 const NO_COMECO = 0;
 const SEM_ASPAS = 1;
 const ENTRE_ASPAS = 2;
@@ -27,20 +32,31 @@ const ENTRE_ASPAS = 2;
 const DEPOIS_DA_ASPA = 3;
 
 /**
+ * Recebe o que a leitura decidiu sobre as aspas. As linhas são as do arquivo, em ordem crescente.
+ *
+ * @typedef {object} OuvinteDeAspas
+ * @property {(linha: number) => void} aoAcharSemPar Uma aspa foi lida como texto; a mesma linha
+ *   pode vir mais de uma vez.
+ * @property {(linha: number) => void} aoIgnorar Daquela linha em diante, toda aspa é texto.
+ */
+
+/**
  * @typedef {object} LeitorDeLinhas
  * @property {(texto: string) => LinhaLida[]} ler Recebe o próximo pedaço e devolve as linhas que
  *   terminaram nele.
- * @property {() => LinhaLida} terminar Devolve a última linha, em branco se o arquivo acaba
- *   em quebra.
+ * @property {() => LinhaLida[]} terminar Devolve as que faltam: a última, em branco se o arquivo
+ *   acaba em quebra, e as que uma aspa ainda aberta segurava.
  */
 
 /**
  * Cria o leitor de linhas de um CSV.
  *
  * @param {string | null} separador O caractere entre as células; `null` se há uma coluna só.
+ * @param {Limites} limites Os limites da leitura.
+ * @param {OuvinteDeAspas} ouvinte Quem recebe os avisos sobre as aspas.
  * @returns {LeitorDeLinhas} O leitor, no começo da linha 1.
  */
-export const criarLeitorDeLinhas = (separador) => {
+export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
   const codigoDoSeparador = separador === null ? SEM_SEPARADOR : separador.charCodeAt(0);
 
   let estado = NO_COMECO;
@@ -58,7 +74,19 @@ export const criarLeitorDeLinhas = (separador) => {
   // O par CR LF é uma quebra só, mesmo dividido entre dois pedaços.
   let anteriorEraCr = false;
 
+  // O texto desde a aspa aberta, sem ela, se a célula continua no próximo pedaço.
+  let guardado = "";
+  let linhaDaAspa = 1;
+  // `true` se a célula aberta tem uma aspa que não é dupla nem a fechou.
+  let temAspaSolta = false;
+  let relidos = 0;
+  let ignorarAspas = false;
+
+  const estaAberta = () => estado === ENTRE_ASPAS || estado === DEPOIS_DA_ASPA;
+
   const fecharCelula = () => {
+    if (temAspaSolta) ouvinte.aoAcharSemPar(linhaDaAspa);
+    temAspaSolta = false;
     if (celula !== "") {
       posicoes.push(posicao);
       valores.push(celula);
@@ -79,61 +107,119 @@ export const criarLeitorDeLinhas = (separador) => {
     return lida;
   };
 
-  /** @type {LeitorDeLinhas["ler"]} */
-  const ler = (texto) => {
+  /**
+   * Desfaz a célula aberta: a leitura fica logo depois da aspa que a abriu, agora texto.
+   *
+   * @param {number} caracteres Quantos serão relidos.
+   */
+  const desfazerAspa = (caracteres) => {
+    estado = SEM_ASPAS;
+    celula = '"';
+    linhaDoTexto = linhaDaAspa;
+    anteriorEraCr = false;
+    temAspaSolta = false;
+
+    // Passado o limite, esta volta ainda acontece, senão as linhas seguintes virariam uma célula.
+    relidos += caracteres;
+    if (relidos > limites.caracteresRelidos) {
+      ignorarAspas = true;
+      ouvinte.aoIgnorar(linhaDaAspa);
+    } else {
+      ouvinte.aoAcharSemPar(linhaDaAspa);
+    }
+  };
+
+  /**
+   * Lê um pedaço, com o que ficou guardado do anterior.
+   *
+   * @param {string} pedaco O próximo texto.
+   * @param {boolean} acabou `true` se não há mais nenhum: a aspa ainda aberta não vai fechar.
+   * @returns {LinhaLida[]} As linhas que terminaram.
+   */
+  const percorrer = (pedaco, acabou) => {
     /** @type {LinhaLida[]} */
     const prontas = [];
+    const texto = guardado + pedaco;
+    let i = guardado.length;
     // O trecho da célula que ainda não foi copiado começa aqui.
-    let inicio = 0;
+    let inicio = i;
+    // Onde o texto da célula aberta começa: se ela vem do pedaço anterior, no do guardado.
+    let abertura = 0;
 
-    for (let i = 0; i < texto.length; i += 1) {
+    const voltar = () => {
+      desfazerAspa(i - abertura);
+      i = abertura;
+      inicio = abertura;
+    };
+
+    for (;;) {
+      if (i === texto.length) {
+        if (!acabou || estado !== ENTRE_ASPAS) break;
+        voltar();
+        continue;
+      }
+
       const codigo = texto.charCodeAt(i);
       const fimDoPar = codigo === LF && anteriorEraCr;
       const quebra = (codigo === LF || codigo === CR) && !fimDoPar;
       anteriorEraCr = codigo === CR;
-      if (quebra) linhaDoTexto += 1;
+
+      if (estaAberta() && celula.length + i - inicio > limites.caracteresPorCelula) {
+        voltar();
+        continue;
+      }
 
       if (estado === DEPOIS_DA_ASPA && codigo !== codigoDoSeparador && !quebra) {
-        // Aspa duplicada vale uma. A que vem seguida de outra coisa não fechou a célula: é texto,
-        // e o caractere depois dela também.
+        // Aspa duplicada vale uma, menos na célula que já tem uma solta: quem a gravou não duplica
+        // as de dentro, e em `"Loja "Um""` a última é a que fecha.
+        const dupla = codigo === ASPA && !temAspaSolta;
+        // A que não é dupla nem fecha a célula é texto, na linha em que ela abriu. Numa linha
+        // adiante, já é a aspa de outra célula, e a que estava aberta é que não tem par.
+        if (!dupla && linhaDoTexto > linhaDaAspa) {
+          voltar();
+          continue;
+        }
         celula += '"';
         inicio = codigo === ASPA ? i + 1 : i;
-        estado = ENTRE_ASPAS;
+        if (!dupla) temAspaSolta = true;
+        if (dupla || codigo !== ASPA) estado = ENTRE_ASPAS;
       } else if (estado === ENTRE_ASPAS) {
         if (codigo === ASPA) {
           celula += texto.slice(inicio, i);
           inicio = i + 1;
           estado = DEPOIS_DA_ASPA;
         }
+        if (quebra) linhaDoTexto += 1;
       } else if (codigo === codigoDoSeparador) {
         celula += texto.slice(inicio, i);
         inicio = i + 1;
         fecharCelula();
       } else if (quebra) {
+        linhaDoTexto += 1;
         celula += texto.slice(inicio, i);
         inicio = i + 1;
         prontas.push(fecharLinha());
       } else if (fimDoPar) {
         // O CR já fechou a linha.
         inicio = i + 1;
-      } else if (codigo === ASPA && estado === NO_COMECO) {
+      } else if (codigo === ASPA && estado === NO_COMECO && !ignorarAspas) {
         inicio = i + 1;
+        abertura = i + 1;
+        linhaDaAspa = linhaDoTexto;
         estado = ENTRE_ASPAS;
       } else {
         estado = SEM_ASPAS;
       }
+      i += 1;
     }
 
     celula += texto.slice(inicio);
+    guardado = estaAberta() ? texto.slice(abertura) : "";
     return prontas;
   };
 
-  /** @type {LeitorDeLinhas["terminar"]} */
-  const terminar = () => {
-    // A aspa que nunca fechou volta ao texto, para nenhum caractere se perder.
-    if (estado === ENTRE_ASPAS) celula = `"${celula}`;
-    return fecharLinha();
+  return {
+    ler: (texto) => percorrer(texto, false),
+    terminar: () => [...percorrer("", true), fecharLinha()],
   };
-
-  return { ler, terminar };
 };

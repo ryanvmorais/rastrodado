@@ -8,6 +8,7 @@
 // @ts-check
 
 /** @import { MotivoDeRecusa } from "./avisos.js" */
+/** @import { Codificacao } from "./csv/codificacao.js" */
 
 // Onde procurar um caractere de controle: um arquivo binário o tem logo no começo. Depois disso, um
 // deles perdido no meio de uma tabela é sujeira da exportação, e não motivo para recusá-la.
@@ -78,11 +79,17 @@ const temControle = (texto) => {
  * Diz por que um texto não pode ser lido como CSV.
  *
  * @param {string} comeco O começo do arquivo, já decodificado.
+ * @param {Codificacao} codificacao A codificação dele.
  * @returns {MotivoDeRecusa | null} O motivo; `null` se ele pode ser um CSV.
  */
-export const recusaDoTexto = (comeco) => {
+export const recusaDoTexto = (comeco, codificacao) => {
   const texto = comeco.trimStart();
   // Antes dos outros tipos: um HTML pode começar pela declaração de XML.
   if (eHtml(texto)) return "html";
-  return OUTRO_TIPO.test(texto) || temControle(comeco) ? "tipo-desconhecido" : null;
+  // O BOM ou os zeros alternados do UTF-16 já mostraram que é texto. Há exportações assim com
+  // caracteres nulos dentro das células.
+  const podeSerBinario = !codificacao.startsWith("utf-16");
+  return OUTRO_TIPO.test(texto) || (podeSerBinario && temControle(comeco))
+    ? "tipo-desconhecido"
+    : null;
 };
