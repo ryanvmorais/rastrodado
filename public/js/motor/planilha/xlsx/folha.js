@@ -45,6 +45,7 @@ const ANTES_DO_A = "A".charCodeAt(0) - 1;
 // minutos.
 const NUMERO = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
+// Sem ponto nem expoente: só nele cada algarismo escrito tem de voltar igual.
 const INTEIRO = /^[+-]?\d+$/;
 
 // As duas formas que o padrão aceita. O Excel grava a primeira.

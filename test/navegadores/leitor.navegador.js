@@ -151,8 +151,8 @@ const montarXlsx = (nome, mudar = (parte) => parte) => {
  * @property {Uint8Array<ArrayBuffer>} bytes O conteúdo.
  * @property {Partial<Evento>} [arquivo] O evento `arquivo` esperado; sem ele, a leitura é recusada.
  * @property {number[]} linhas Quantas linhas de dados tem cada tabela.
- * @property {"nada" | "conferência" | "linhas"} [falta="nada"] O que falta na primeira tabela: nada,
- *   só a conferência do que foi lido, ou as linhas depois do dano.
+ * @property {"nada" | "conferência" | "linhas"} [falta="nada"] O que falta na primeira tabela:
+ *   nada, só a conferência do que foi lido, ou as linhas depois do dano.
  */
 
 /** @type {Planilha[]} */
