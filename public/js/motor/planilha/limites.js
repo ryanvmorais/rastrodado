@@ -24,6 +24,8 @@ const GB = 1024 ** 3;
  * @property {number} caracteresRelidos O que o CSV relê por causa de aspas, no total.
  * @property {number} linhasDaAmostra As linhas que decidem o separador.
  * @property {number} caracteresDaAmostra O texto lido antes de decidir o separador.
+ * @property {number} linhasDoCabecalho As linhas preenchidas que decidem o cabeçalho.
+ * @property {number} caracteresDoCabecalho O texto que basta para decidi-lo antes de elas chegarem.
  * @property {number} linhasPorLote As linhas de um evento `linhas`.
  * @property {number} caracteresPorLote O texto que fecha um lote antes de ele encher.
  */
@@ -59,6 +61,9 @@ export const LIMITES = Object.freeze({
   // O começo do CSV que decide o separador.
   linhasDaAmostra: 300,
   caracteresDaAmostra: 1_000_000,
+  // O começo da tabela que decide o cabeçalho: fica na memória até o evento `tabela` sair.
+  linhasDoCabecalho: 30,
+  caracteresDoCabecalho: 1_000_000,
   // Quantas linhas saem juntas num evento: uma por evento seria lento, e todas, memória demais.
   linhasPorLote: 1_000,
   caracteresPorLote: 1_000_000,

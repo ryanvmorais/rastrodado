@@ -2,7 +2,8 @@
  * @file Testes da leitura de um CSV, do arquivo aos eventos.
  *
  * Tudo é observado por `lerPlanilha`: as partes internas podem mudar de lugar sem mudar um teste.
- * As planilhas são escritas aqui, com dados inventados.
+ * As planilhas são escritas aqui, com dados inventados. O papel da primeira linha é tema do
+ * `cabecalho.test.js`: aqui se confere `todas`, que não depende dele.
  */
 
 // @ts-check
@@ -12,73 +13,15 @@ import { describe, it } from "node:test";
 import { inspect } from "node:util";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
-import { BlobControlado, byteAByte } from "../ajudas/blob-controlado.js";
+import { BlobControlado } from "../ajudas/blob-controlado.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
+import { ler, lerDosDoisJeitos, linha, unicaTabela } from "../ajudas/ler-csv.js";
 
-/** @import { Limites } from "../../public/js/motor/planilha/limites.js" */
 /** @import { Evento } from "../../public/js/motor/planilha/ler-planilha.js" */
-/** @import { Linha } from "../../public/js/motor/planilha/tabela.js" */
-/** @import { Leitura, TabelaJunta } from "../ajudas/juntar-eventos.js" */
 
 // Um texto que não aparece em nenhum código nem mensagem do leitor: se sair num aviso, veio da
 // planilha.
 const PLANTADO = "Zuleica Plantada";
-
-/**
- * Lê um texto como arquivo.
- *
- * @param {string} texto O conteúdo.
- * @param {Partial<Limites>} [reducoes] Limites menores.
- * @returns {Promise<Leitura>} O resultado.
- */
-const ler = (texto, reducoes) => juntarEventos(lerPlanilha(new Blob([texto]), reducoes));
-
-/**
- * Lê o texto de uma vez e um byte por vez, e confere que dá no mesmo.
- *
- * A amostra vai só até a primeira quebra. Com a de sempre, o texto inteiro caberia nela e chegaria
- * às células de uma vez, mesmo entregue byte a byte. A primeira linha precisa ter o separador.
- *
- * @param {string} texto O conteúdo.
- * @returns {Promise<Leitura>} O resultado.
- */
-const lerDosDoisJeitos = async (texto) => {
-  const inteiro = await ler(texto);
-  const caracteresDaAmostra = texto.search(/[\r\n]/);
-  assert.ok(caracteresDaAmostra > 0, "o texto precisa de uma primeira linha com quebra");
-  const aosPoucos = await juntarEventos(lerPlanilha(byteAByte(texto), { caracteresDaAmostra }));
-  assert.deepEqual(aosPoucos, inteiro);
-  return inteiro;
-};
-
-/**
- * Pega a única tabela de uma leitura.
- *
- * @param {Leitura} leitura O resultado.
- * @returns {TabelaJunta} A tabela.
- */
-const unicaTabela = ({ tabelas }) => {
-  assert.equal(tabelas.length, 1);
-  return /** @type {TabelaJunta} */ (tabelas[0]);
-};
-
-/**
- * Escreve a linha esperada a partir das células, com as vazias no lugar.
- *
- * @param {number} numero A linha no arquivo.
- * @param {string[]} celulas As células, na ordem.
- * @returns {Linha} A linha, só com as preenchidas.
- */
-const linha = (numero, celulas) => {
-  const preenchidas = celulas
-    .map((valor, indice) => ({ posicao: indice + 1, valor }))
-    .filter(({ valor }) => valor !== "");
-  return {
-    numero,
-    posicoes: preenchidas.map(({ posicao }) => posicao),
-    valores: preenchidas.map(({ valor }) => valor),
-  };
-};
 
 /**
  * Junta os eventos numa lista.
@@ -94,7 +37,7 @@ const listar = async (eventos) => {
 
 describe("os eventos de um CSV", () => {
   it("saem na ordem e com todos os campos", async () => {
-    const eventos = await listar(lerPlanilha(new Blob(["nome;cidade\nAna;Recife\n;Natal\n"])));
+    const eventos = await listar(lerPlanilha(new Blob(["nome;idade\nAna;31\n;45\n"])));
     assert.deepEqual(eventos, [
       { tipo: "arquivo", formato: "csv", codificacao: "utf-8", separador: ";" },
       {
@@ -102,26 +45,25 @@ describe("os eventos de um CSV", () => {
         aba: 1,
         nome: null,
         oculta: false,
-        cabecalho: "ausente",
-        linhaDoCabecalho: null,
+        cabecalho: "achado",
+        linhaDoCabecalho: 1,
         colunas: [
-          { posicao: 1, nome: null, oculta: false },
-          { posicao: 2, nome: null, oculta: false },
+          { posicao: 1, nome: "nome", oculta: false },
+          { posicao: 2, nome: "idade", oculta: false },
         ],
         anteriores: [],
       },
       {
         tipo: "linhas",
         linhas: [
-          { numero: 1, posicoes: [1, 2], valores: ["nome", "cidade"] },
-          { numero: 2, posicoes: [1, 2], valores: ["Ana", "Recife"] },
-          { numero: 3, posicoes: [2], valores: ["Natal"] },
+          { numero: 2, posicoes: [1, 2], valores: ["Ana", "31"] },
+          { numero: 3, posicoes: [2], valores: ["45"] },
         ],
       },
       {
         tipo: "fim-da-tabela",
         completa: true,
-        totalDeLinhas: 3,
+        totalDeLinhas: 2,
         totalDeColunas: 2,
         ultimaLinha: 3,
         avisos: [],
@@ -154,23 +96,23 @@ describe("os eventos de um CSV", () => {
     const texto = "ação;país\nJosé;Pará\n";
     const comBom = new Blob([Uint8Array.of(0xef, 0xbb, 0xbf), texto]);
     const esperadas = [linha(1, ["ação", "país"]), linha(2, ["José", "Pará"])];
-    assert.deepEqual(unicaTabela(await lerDosDoisJeitos(texto)).linhas, esperadas);
-    assert.deepEqual(unicaTabela(await juntarEventos(lerPlanilha(comBom))).linhas, esperadas);
+    assert.deepEqual(unicaTabela(await lerDosDoisJeitos(texto)).todas, esperadas);
+    assert.deepEqual(unicaTabela(await juntarEventos(lerPlanilha(comBom))).todas, esperadas);
   });
 });
 
 describe("os lotes", () => {
   it("têm até 1.000 linhas", async () => {
-    const texto = Array.from({ length: 2_001 }, (_, i) => `pessoa ${i + 1};x\n`).join("");
+    const texto = Array.from({ length: 2_001 }, (_, i) => `${i + 1};pessoa\n`).join("");
     const { linhas, lotes, fim } = unicaTabela(await ler(texto));
     assert.deepEqual(lotes, [1_000, 1_000, 1]);
-    assert.deepEqual(linhas[2_000], linha(2_001, ["pessoa 2001", "x"]));
+    assert.deepEqual(linhas[2_000], linha(2_001, ["2001", "pessoa"]));
     assert.equal(fim.totalDeLinhas, 2_001);
   });
 
   it("fecham antes se chegam ao limite de caracteres", async () => {
     // Quatro caracteres por linha: o segundo lote só fecha se a contagem recomeça do zero.
-    const texto = "aa;bb\n".repeat(5);
+    const texto = "11;bb\n".repeat(5);
     const { lotes } = unicaTabela(await ler(texto, { caracteresPorLote: 8 }));
     assert.deepEqual(lotes, [2, 2, 1]);
   });
@@ -196,7 +138,7 @@ describe("o separador", () => {
       const leitura = await ler(texto);
       assert.equal(leitura.arquivo?.separador, separador);
       assert.deepEqual(
-        unicaTabela(leitura).linhas,
+        unicaTabela(leitura).todas,
         celulas.map((linhaDeCelulas, indice) => linha(indice + 1, linhaDeCelulas)),
       );
     });
@@ -232,16 +174,16 @@ describe("o separador", () => {
   it("não existe numa lista de um valor por linha", async () => {
     const leitura = await ler("Ana\nBeto\n\nLima, Caio\n");
     assert.equal(leitura.arquivo?.separador, null);
-    const { inicio, linhas } = unicaTabela(leitura);
+    const { inicio, todas } = unicaTabela(leitura);
     assert.equal(inicio.colunas.length, 1);
-    assert.deepEqual(linhas, [linha(1, ["Ana"]), linha(2, ["Beto"]), linha(4, ["Lima, Caio"])]);
+    assert.deepEqual(todas, [linha(1, ["Ana"]), linha(2, ["Beto"]), linha(4, ["Lima, Caio"])]);
   });
 
   it("é o indicado por `sep=`, e a indicação fica fora da tabela", async () => {
     // Sem a indicação, a vírgula venceria: divide todas as linhas em mais colunas.
     const { arquivo, ...leitura } = await lerDosDoisJeitos("sep=;\n1,5,0;Ana\n2,5,0;Beto\n");
     assert.equal(arquivo?.separador, ";");
-    assert.deepEqual(unicaTabela({ arquivo, ...leitura }).linhas, [
+    assert.deepEqual(unicaTabela({ arquivo, ...leitura }).todas, [
       linha(2, ["1,5,0", "Ana"]),
       linha(3, ["2,5,0", "Beto"]),
     ]);
@@ -251,12 +193,12 @@ describe("o separador", () => {
   it("aceita na indicação um caractere que não é dos quatro, e as maiúsculas", async () => {
     const leitura = await ler("SEP=#\r\nAna#Recife\r\n");
     assert.equal(leitura.arquivo?.separador, "#");
-    assert.deepEqual(unicaTabela(leitura).linhas, [linha(2, ["Ana", "Recife"])]);
+    assert.deepEqual(unicaTabela(leitura).todas, [linha(2, ["Ana", "Recife"])]);
   });
 
   it("não toma por indicação uma linha que só começa como ela", async () => {
     const leitura = await ler("sep=;cidade\nAna;Recife\n");
-    assert.deepEqual(unicaTabela(leitura).linhas, [
+    assert.deepEqual(unicaTabela(leitura).todas, [
       linha(1, ["sep=", "cidade"]),
       linha(2, ["Ana", "Recife"]),
     ]);
@@ -278,9 +220,9 @@ describe("as aspas", () => {
     it(`mantêm numa célula só o conteúdo original: ${caso}`, async () => {
       // No meio e no fim da linha: o que fecha a célula é o separador num caso e a quebra no outro.
       const leitura = await lerDosDoisJeitos(`a;b;c\nx;${celula};y\nx;y;${celula}\nfim;;z\n`);
-      const { linhas, fim } = unicaTabela(leitura);
+      const { todas, fim } = unicaTabela(leitura);
       assert.deepEqual(
-        linhas.map(({ posicoes, valores }) => ({ posicoes, valores })),
+        todas.map(({ posicoes, valores }) => ({ posicoes, valores })),
         [
           { posicoes: [1, 2, 3], valores: ["a", "b", "c"] },
           { posicoes: [1, 2, 3], valores: ["x", valor, "y"] },
@@ -293,21 +235,21 @@ describe("as aspas", () => {
   }
 
   it("vazias são uma célula vazia, que conta na largura", async () => {
-    const { linhas, fim } = unicaTabela(await lerDosDoisJeitos('a;b\n"";x\ny;""\n""'));
-    assert.deepEqual(linhas, [linha(1, ["a", "b"]), linha(2, ["", "x"]), linha(3, ["y", ""])]);
+    const { todas, fim } = unicaTabela(await lerDosDoisJeitos('a;b\n"";x\ny;""\n""'));
+    assert.deepEqual(todas, [linha(1, ["a", "b"]), linha(2, ["", "x"]), linha(3, ["y", ""])]);
     assert.deepEqual(fim.avisos, []);
   });
 
   it("soltas ou sem par não fazem sumir nenhum caractere", async () => {
     const solta = unicaTabela(await lerDosDoisJeitos('a;b\n"TV 32" nova";x\n'));
-    assert.deepEqual(solta.linhas, [linha(1, ["a", "b"]), linha(2, ['TV 32" nova', "x"])]);
+    assert.deepEqual(solta.todas, [linha(1, ["a", "b"]), linha(2, ['TV 32" nova', "x"])]);
     const semPar = unicaTabela(await lerDosDoisJeitos('a;b\ny;"x;z\nw'));
-    assert.deepEqual(semPar.linhas, [linha(1, ["a", "b"]), linha(2, ["y", '"x;z\nw'])]);
+    assert.deepEqual(semPar.todas, [linha(1, ["a", "b"]), linha(2, ["y", '"x;z\nw'])]);
   });
 
   it("fecham a última célula de um arquivo sem quebra no fim", async () => {
-    const { linhas } = unicaTabela(await lerDosDoisJeitos('a;b\nx;"y;z"'));
-    assert.deepEqual(linhas, [linha(1, ["a", "b"]), linha(2, ["x", "y;z"])]);
+    const { todas } = unicaTabela(await lerDosDoisJeitos('a;b\nx;"y;z"'));
+    assert.deepEqual(todas, [linha(1, ["a", "b"]), linha(2, ["x", "y;z"])]);
   });
 });
 
@@ -319,15 +261,15 @@ describe("as linhas", () => {
   ]) {
     it(`trazem o número do arquivo e não contam as em branco, com ${nome}`, async () => {
       const texto = ["a;b", "", '"c', 'd";e', ";", "f;g", "h;i"].join(quebra);
-      const { linhas, fim } = unicaTabela(await lerDosDoisJeitos(texto));
+      const { todas, fim } = unicaTabela(await lerDosDoisJeitos(texto));
       // A célula da linha 3 ocupa duas linhas do texto: a tabela segue na 6.
-      assert.deepEqual(linhas, [
+      assert.deepEqual(todas, [
         linha(1, ["a", "b"]),
         linha(3, [`c${quebra}d`, "e"]),
         linha(6, ["f", "g"]),
         linha(7, ["h", "i"]),
       ]);
-      assert.equal(fim.totalDeLinhas, 4);
+      assert.equal(fim.totalDeLinhas, 3);
       assert.equal(fim.ultimaLinha, 7);
       assert.deepEqual(fim.avisos, []);
     });
@@ -335,9 +277,9 @@ describe("as linhas", () => {
 
   it("de largura diferente entram inteiras, com um aviso de quantas são", async () => {
     const leitura = await lerDosDoisJeitos("a;b;c\n1;2;3\n4;5\n6;7;8;9;10\n11;12;13\n");
-    const { inicio, linhas, fim } = unicaTabela(leitura);
+    const { inicio, todas, fim } = unicaTabela(leitura);
     assert.equal(inicio.colunas.length, 3);
-    assert.deepEqual(linhas, [
+    assert.deepEqual(todas, [
       linha(1, ["a", "b", "c"]),
       linha(2, ["1", "2", "3"]),
       linha(3, ["4", "5"]),
@@ -366,13 +308,14 @@ describe("a leitura que não chega ao fim", () => {
   for (const { momento, reducoes } of [
     { momento: "durante a amostra", reducoes: {} },
     { momento: "depois da amostra", reducoes: AMOSTRA_CURTA },
+    { momento: "depois da tabela", reducoes: { ...AMOSTRA_CURTA, linhasDoCabecalho: 1 } },
   ]) {
     it(`devolve as linhas já lidas, marcadas como incompletas: ${momento}`, async () => {
       const blob = new BlobControlado(pedacos("a;b\n", "c;d\ne;", "f\ng;cort"), erroDoSistema());
       const leitura = await juntarEventos(lerPlanilha(blob, reducoes));
-      const { linhas, fim } = unicaTabela(leitura);
+      const { todas, fim } = unicaTabela(leitura);
       // A linha cortada fica de fora: "cort" não é o valor do arquivo.
-      assert.deepEqual(linhas, [linha(1, ["a", "b"]), linha(2, ["c", "d"]), linha(3, ["e", "f"])]);
+      assert.deepEqual(todas, [linha(1, ["a", "b"]), linha(2, ["c", "d"]), linha(3, ["e", "f"])]);
       assert.equal(fim.completa, false);
       assert.equal(fim.ultimaLinha, 3);
       assert.deepEqual(fim.avisos, [{ codigo: "leitura-interrompida", aba: 1 }]);
@@ -394,8 +337,8 @@ describe("a leitura que não chega ao fim", () => {
     assert.equal((await juntarEventos(lerPlanilha(semTabela))).recusa, "falha-interna");
 
     const comTabela = new BlobControlado([...pedacos("a;b\n"), PLANTADO]);
-    const { linhas, fim } = unicaTabela(await juntarEventos(lerPlanilha(comTabela, AMOSTRA_CURTA)));
-    assert.deepEqual(linhas, [linha(1, ["a", "b"])]);
+    const { todas, fim } = unicaTabela(await juntarEventos(lerPlanilha(comTabela, AMOSTRA_CURTA)));
+    assert.deepEqual(todas, [linha(1, ["a", "b"])]);
     assert.equal(fim.completa, false);
     assert.deepEqual(fim.avisos, [{ codigo: "falha-interna", aba: 1 }]);
   });
@@ -411,7 +354,8 @@ describe("a leitura que não chega ao fim", () => {
   for (const ultimo of /** @type {const} */ (["arquivo", "tabela", "linhas"])) {
     it(`libera o arquivo se quem lê para no evento "${ultimo}"`, async () => {
       const blob = new BlobControlado(pedacos("a;b\n", "c;d\n", "e;f\n", "g;h\n"));
-      const eventos = lerPlanilha(blob, { ...AMOSTRA_CURTA, linhasPorLote: 2 });
+      const reducoes = { ...AMOSTRA_CURTA, linhasDoCabecalho: 1, linhasPorLote: 2 };
+      const eventos = lerPlanilha(blob, reducoes);
       let parou = false;
       for await (const { tipo } of eventos) {
         if (tipo !== ultimo) continue;
@@ -468,7 +412,7 @@ describe("os avisos e as recusas", () => {
   }
 
   it("são a única parte sem o conteúdo: o texto plantado sai nas linhas", async () => {
-    const { linhas } = unicaTabela(await juntarEventos(lerPlanilha(nomeado)));
-    assert.deepEqual(linhas, [linha(1, [PLANTADO, "b"]), linha(2, [PLANTADO])]);
+    const { todas } = unicaTabela(await juntarEventos(lerPlanilha(nomeado)));
+    assert.deepEqual(todas, [linha(1, [PLANTADO, "b"]), linha(2, [PLANTADO])]);
   });
 });

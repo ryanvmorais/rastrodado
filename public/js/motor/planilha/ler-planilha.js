@@ -121,7 +121,7 @@ export async function* lerPlanilha(blob, reducoes = {}) {
     yield* lerCsv(blob, tabela, limites);
   } catch (erro) {
     const codigo = codigoDaFalha(erro);
-    if (!tabela.aberta()) {
+    if (!tabela.temLinhas()) {
       yield { tipo: "recusa", motivo: codigo };
       return;
     }

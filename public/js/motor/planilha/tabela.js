@@ -2,15 +2,17 @@
  * @file De linhas para eventos: a abertura da tabela, os lotes e o fim com os avisos.
  *
  * É a parte comum aos formatos: recebe linhas já divididas em células e não sabe de onde vieram.
- * Não procura cabeçalho: toda tabela sai com `cabecalho: "ausente"`, e a primeira linha preenchida
- * é dado e dá a largura esperada das outras.
+ * Guarda as primeiras até poder dizer se há cabeçalho; dali em diante, só o lote em montagem fica
+ * na memória.
  */
 
 // @ts-check
 
 import { criarAvisos } from "./avisos.js";
+import { acharCabecalho, comoTexto } from "./cabecalho.js";
 
 /** @import { Aviso, CodigoDeFalha } from "./avisos.js" */
+/** @import { Cabecalho } from "./cabecalho.js" */
 /** @import { Limites } from "./limites.js" */
 
 /**
@@ -45,10 +47,11 @@ import { criarAvisos } from "./avisos.js";
  * @property {number} aba A posição da aba no arquivo, a partir de 1.
  * @property {string | null} nome O nome da aba; `null` no CSV.
  * @property {boolean} oculta `true` se a aba está oculta no arquivo.
- * @property {"achado" | "ausente" | "incerto"} cabecalho Se a tabela tem cabeçalho.
- * @property {number | null} linhaDoCabecalho O número dela no arquivo; `null` se não há.
+ * @property {Cabecalho} cabecalho Se a tabela tem cabeçalho. Com `"incerto"`, as colunas trazem o
+ *   nome, e quem o mostra decide se confia nele.
+ * @property {number | null} linhaDoCabecalho O número dela no arquivo; `null` se está ausente.
  * @property {Coluna[]} colunas As colunas, na ordem.
- * @property {Linha[]} anteriores As linhas acima do cabeçalho.
+ * @property {Linha[]} anteriores As linhas acima da tabela, como um título; não saem nos lotes.
  */
 
 /**
@@ -76,7 +79,7 @@ import { criarAvisos } from "./avisos.js";
  * @property {() => Generator<EventoDaTabela, void, undefined>} fechar Entrega o que falta e o fim.
  * @property {(codigo: CodigoDeFalha) => Generator<EventoDaTabela, void, undefined>} interromper
  *   Fecha a tabela como incompleta, com o que já foi lido.
- * @property {() => boolean} aberta `true` se o evento `tabela` já saiu.
+ * @property {() => boolean} temLinhas `true` se já chegou alguma linha preenchida.
  */
 
 /**
@@ -100,8 +103,15 @@ const contarCaracteres = ({ valores }) =>
  */
 export const criarTabela = (aba, nome, limites) => {
   const avisos = criarAvisos(aba);
-  let aberta = false;
   let larguraEsperada = 0;
+
+  /**
+   * As primeiras linhas, até o cabeçalho ser decidido; `null` depois que o evento `tabela` sai.
+   *
+   * @type {LinhaLida[] | null}
+   */
+  let amostra = [];
+  let caracteresNaAmostra = 0;
 
   /** @type {Linha[]} */
   let lote = [];
@@ -112,32 +122,6 @@ export const criarTabela = (aba, nome, limites) => {
   /** @type {number | null} */
   let ultimaLinha = null;
 
-  /**
-   * Abre a tabela.
-   *
-   * @param {number} largura A largura da primeira linha preenchida.
-   * @returns {EventoTabela} O evento.
-   */
-  const abrir = (largura) => {
-    aberta = true;
-    larguraEsperada = largura;
-    totalDeColunas = largura;
-    return {
-      tipo: "tabela",
-      aba,
-      nome,
-      oculta: false,
-      cabecalho: "ausente",
-      linhaDoCabecalho: null,
-      colunas: Array.from({ length: largura }, (_, indice) => ({
-        posicao: indice + 1,
-        nome: null,
-        oculta: false,
-      })),
-      anteriores: [],
-    };
-  };
-
   /** @returns {EventoLinhas} O lote cheio; o seguinte começa vazio. */
   const fecharLote = () => {
     const linhas = lote;
@@ -146,31 +130,90 @@ export const criarTabela = (aba, nome, limites) => {
     return { tipo: "linhas", linhas };
   };
 
+  /**
+   * Põe uma linha de dados no lote.
+   *
+   * @param {LinhaLida} lida A linha, com pelo menos uma célula preenchida.
+   * @returns {EventoLinhas | null} O lote, se a linha o encheu.
+   */
+  const guardar = ({ linha, largura }) => {
+    if (largura !== larguraEsperada) avisos.contar("linhas-tortas");
+    totalDeLinhas += 1;
+    totalDeColunas = Math.max(totalDeColunas, linha.posicoes.at(-1) ?? 0);
+
+    lote.push(linha);
+    caracteresNoLote += contarCaracteres(linha);
+    const cheio =
+      lote.length >= limites.linhasPorLote || caracteresNoLote >= limites.caracteresPorLote;
+    return cheio ? fecharLote() : null;
+  };
+
+  /**
+   * Abre a tabela com o que há na amostra e põe nos lotes as linhas de dados dela.
+   *
+   * @param {LinhaLida[]} lidas A amostra.
+   * @returns {Generator<EventoTabela | EventoLinhas, void, undefined>} O evento da tabela e os
+   *   lotes que se completaram.
+   */
+  const abrir = function* (lidas) {
+    amostra = null;
+    const linhas = lidas.map(({ linha }) => linha);
+    const { cabecalho, indice } = acharCabecalho(linhas);
+    const primeira = lidas[indice];
+    larguraEsperada = primeira?.largura ?? 0;
+    totalDeColunas = larguraEsperada;
+
+    const doCabecalho = cabecalho === "ausente" ? undefined : primeira?.linha;
+    /** @type {Map<number | undefined, string>} */
+    const nomes = new Map(
+      doCabecalho?.valores.map((valor, i) => [doCabecalho.posicoes[i], comoTexto(valor)]),
+    );
+    yield {
+      tipo: "tabela",
+      aba,
+      nome,
+      oculta: false,
+      cabecalho,
+      linhaDoCabecalho: doCabecalho?.numero ?? null,
+      colunas: Array.from({ length: larguraEsperada }, (_, i) => ({
+        posicao: i + 1,
+        nome: nomes.get(i + 1) ?? null,
+        oculta: false,
+      })),
+      anteriores: linhas.slice(0, indice),
+    };
+
+    for (const lida of lidas.slice(doCabecalho ? indice + 1 : indice)) {
+      const cheio = guardar(lida);
+      if (cheio) yield cheio;
+    }
+  };
+
   /** @type {Tabela["receber"]} */
   const receber = function* (lidas) {
-    for (const { linha, largura } of lidas) {
-      const ultimaPosicao = linha.posicoes.at(-1);
+    for (const lida of lidas) {
+      const { linha } = lida;
       // Sem célula preenchida, a linha está em branco: não é dado nem conta como torta.
-      if (ultimaPosicao === undefined) continue;
-
-      if (!aberta) yield abrir(largura);
-      if (largura !== larguraEsperada) avisos.contar("linhas-tortas");
-
-      totalDeLinhas += 1;
-      totalDeColunas = Math.max(totalDeColunas, ultimaPosicao);
+      if (linha.posicoes.length === 0) continue;
       ultimaLinha = linha.numero;
 
-      lote.push(linha);
-      caracteresNoLote += contarCaracteres(linha);
-      if (lote.length >= limites.linhasPorLote || caracteresNoLote >= limites.caracteresPorLote) {
-        yield fecharLote();
+      if (amostra === null) {
+        const cheio = guardar(lida);
+        if (cheio) yield cheio;
+        continue;
       }
+      amostra.push(lida);
+      caracteresNaAmostra += contarCaracteres(linha);
+      const basta =
+        amostra.length >= limites.linhasDoCabecalho ||
+        caracteresNaAmostra >= limites.caracteresDoCabecalho;
+      if (basta) yield* abrir(amostra);
     }
   };
 
   /** @type {Tabela["fechar"]} */
   const fechar = function* () {
-    if (!aberta) yield abrir(0);
+    if (amostra !== null) yield* abrir(amostra);
     if (lote.length > 0) yield fecharLote();
     yield {
       tipo: "fim-da-tabela",
@@ -188,5 +231,5 @@ export const criarTabela = (aba, nome, limites) => {
     yield* fechar();
   };
 
-  return { receber, fechar, interromper, aberta: () => aberta };
+  return { receber, fechar, interromper, temLinhas: () => ultimaLinha !== null };
 };
