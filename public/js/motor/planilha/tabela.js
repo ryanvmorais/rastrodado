@@ -13,7 +13,7 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
 
 /** @import { Aviso, CodigoContado, Conteudo } from "./avisos.js" */
 /** @import { Cabecalho } from "./cabecalho.js" */
-/** @import { OuvinteDeAspas } from "./csv/linhas.js" */
+/** @import { OuvinteDoCsv } from "./csv/linhas.js" */
 /** @import { Limites } from "./limites.js" */
 
 /**
@@ -88,7 +88,7 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  * @property {(primeira: number, ultima: number) => void} ocultar Marca uma faixa de colunas como
  *   oculta, antes de as linhas chegarem.
  * @property {(conteudo: Conteudo) => void} apontarConteudo Anota o que a aba tem fora das células.
- * @property {OuvinteDeAspas} aspas Recebe o que só quem divide o texto em células vê.
+ * @property {OuvinteDoCsv} doCsv Recebe o que só quem divide o texto em células vê.
  * @property {() => boolean} temLinhas `true` se já chegou alguma linha preenchida.
  * @property {() => boolean} temAvisos `true` se há algum aviso a dar sobre ela.
  */
@@ -103,15 +103,25 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  */
 
 /**
- * Soma os caracteres dos textos de uma linha.
+ * Conta os caracteres de um valor.
+ *
+ * @param {Valor} valor O valor.
+ * @returns {number} Os do texto ou do erro, que num arquivo estragado pode ter qualquer tamanho. O
+ *   número e o lógico não contam: ocupam sempre o mesmo na memória.
+ */
+export const contarCaracteres = (valor) => {
+  if (typeof valor === "string") return valor.length;
+  return typeof valor === "object" ? valor.erro.length : 0;
+};
+
+/**
+ * Soma os caracteres de uma linha.
  *
  * @param {Linha} linha A linha.
- * @returns {number} O total, sem contar número, lógico e erro, que são sempre curtos.
+ * @returns {number} O total.
  */
-const contarCaracteres = ({ valores }) =>
-  valores.reduce((/** @type {number} */ total, valor) => {
-    return typeof valor === "string" ? total + valor.length : total;
-  }, 0);
+const somarCaracteres = ({ valores }) =>
+  valores.reduce((/** @type {number} */ total, valor) => total + contarCaracteres(valor), 0);
 
 /**
  * Cria a tabela de um CSV ou de uma aba.
@@ -184,7 +194,7 @@ export const criarTabela = ({ posicao: aba, nome, oculta }, limites) => {
     anotarOcultas(linha);
 
     lote.push(linha);
-    caracteresNoLote += contarCaracteres(linha);
+    caracteresNoLote += somarCaracteres(linha);
     const cheio =
       lote.length >= limites.linhasPorLote || caracteresNoLote >= limites.caracteresPorLote;
     return cheio ? fecharLote() : null;
@@ -247,7 +257,7 @@ export const criarTabela = ({ posicao: aba, nome, oculta }, limites) => {
         continue;
       }
       amostra.push(lida);
-      caracteresNaAmostra += contarCaracteres(linha);
+      caracteresNaAmostra += somarCaracteres(linha);
       const basta =
         amostra.length >= limites.linhasDoCabecalho ||
         caracteresNaAmostra >= limites.caracteresDoCabecalho;
@@ -286,10 +296,13 @@ export const criarTabela = ({ posicao: aba, nome, oculta }, limites) => {
       ocultas ??= new Uint8Array(limites.colunas);
       ocultas.fill(1, primeira - 1, ultima);
     },
-    aspas: {
+    doCsv: {
       aoAcharSemPar: avisos.apontarAspa,
       aoIgnorar: (linha) => {
         avisos.registrar({ codigo: "aspas-ignoradas", aba, linha });
+      },
+      aoCortar: () => {
+        avisos.contar("celula-cortada");
       },
     },
     temLinhas: () => ultimaLinha !== null,

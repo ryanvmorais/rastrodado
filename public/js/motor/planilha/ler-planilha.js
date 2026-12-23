@@ -8,7 +8,13 @@
 
 // @ts-check
 
-import { ArquivoRecusado, avisoDaFalha, FalhaDeLeitura, motivoDaRecusa } from "./avisos.js";
+import {
+  ArquivoRecusado,
+  avisoDaFalha,
+  FalhaDeLeitura,
+  LimiteAtingido,
+  motivoDaRecusa,
+} from "./avisos.js";
 import { descobrirCodificacao, lerTexto } from "./csv/codificacao.js";
 import { criarLeitorDeLinhas } from "./csv/linhas.js";
 import { descobrirSeparador } from "./csv/separador.js";
@@ -21,7 +27,7 @@ import { lerTextos } from "./xlsx/textos.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "./avisos.js" */
 /** @import { Codificacao } from "./csv/codificacao.js" */
-/** @import { LeitorDeLinhas } from "./csv/linhas.js" */
+/** @import { LeitorDeLinhas, LinhasLidas } from "./csv/linhas.js" */
 /** @import { Limites } from "./limites.js" */
 /** @import { EventoDaTabela, LinhaLida, Tabela } from "./tabela.js" */
 /** @import { Aba, Pasta } from "./xlsx/pasta.js" */
@@ -96,6 +102,18 @@ const lerAmostra = async (textos, limites) => {
 };
 
 /**
+ * Entrega as linhas de um passo da leitura e, depois delas, a falha que o parou.
+ *
+ * @param {LinhasLidas} lidas As linhas e a falha.
+ * @returns {Generator<LinhaLida[], void, undefined>} As linhas.
+ * @throws {unknown} A falha, se há uma.
+ */
+function* entregar({ linhas, falha }) {
+  yield linhas;
+  if (falha !== null) throw falha;
+}
+
+/**
  * Lê as linhas de um CSV.
  *
  * @param {{ texto: string, falha: unknown }} amostra O começo do arquivo, que já foi lido.
@@ -105,11 +123,11 @@ const lerAmostra = async (textos, limites) => {
  *   pedaço.
  */
 async function* lerLinhas(amostra, textos, leitor) {
-  yield leitor.ler(amostra.texto);
+  yield* entregar(leitor.ler(amostra.texto));
   // A linha cortada pela falha fica de fora: um valor pela metade não é o do arquivo.
   if (amostra.falha !== null) throw amostra.falha;
-  for await (const texto of textos) yield leitor.ler(texto);
-  yield leitor.terminar();
+  for await (const texto of textos) yield* entregar(leitor.ler(texto));
+  yield* entregar(leitor.terminar());
 }
 
 /**
@@ -145,7 +163,7 @@ async function* lerCsv(blob, limites) {
     const { separador, indicado } = descobrirSeparador(amostra.texto, limites);
     yield { tipo: "arquivo", formato: "csv", codificacao, separador };
 
-    const leitor = criarLeitorDeLinhas(separador, limites, tabela.aspas);
+    const leitor = criarLeitorDeLinhas(separador, limites, tabela.doCsv);
     const linhas = lerLinhas(amostra, textos, leitor);
     const chegaram = yield* encherTabela(tabela, indicado ? semIndicacao(linhas) : linhas);
     if (chegaram) yield* tabela.fechar();
@@ -159,18 +177,27 @@ async function* lerCsv(blob, limites) {
 // --- XLSX ---
 
 /**
+ * O que todas as abas de um XLSX dividem.
+ *
+ * @typedef {object} XlsxAberto
+ * @property {Zip} zip O arquivo.
+ * @property {Pasta} pasta A pasta em que as abas estão.
+ * @property {ListaDeTextos} lista Os textos que as células apontam.
+ * @property {number} caracteresEntregues Quantos já saíram, na soma das abas.
+ */
+
+/**
  * Lê uma aba.
  *
- * @param {Zip} zip O arquivo aberto.
+ * @param {XlsxAberto} aberto O arquivo.
  * @param {Aba} aba A aba.
- * @param {Pasta} pasta A pasta em que ela está.
- * @param {ListaDeTextos} lista Os textos que as células apontam.
  * @param {Limites} limites Os limites da leitura.
  * @returns {AsyncGenerator<EventoDaTabela, boolean, undefined>} Os eventos da tabela. Devolve
  *   `false` se a aba não tem células, e por isso não virou uma.
  * @throws {unknown} O que interrompeu a leitura, se não chegou nenhuma linha.
  */
-async function* lerAba(zip, aba, pasta, lista, limites) {
+async function* lerAba(aberto, aba, limites) {
+  const { zip, pasta, lista } = aberto;
   if (!aba.entrada) throw new FalhaDeLeitura("parte-corrompida");
   const tabela = criarTabela(aba, limites);
   // Antes das linhas: se a leitura delas parar no meio, o aviso do resto da aba já está dado.
@@ -188,7 +215,16 @@ async function* lerAba(zip, aba, pasta, lista, limites) {
       usouLista = true;
       const texto = lista.textos[indice];
       if (texto === undefined) tabela.contar("texto-ausente", 1);
+      if (lista.cortados.has(indice)) tabela.contar("celula-cortada", 1);
       return texto;
+    },
+    aoCortarCelula: () => {
+      tabela.contar("celula-cortada", 1);
+    },
+    aoLerValor: (caracteres) => {
+      const total = aberto.caracteresEntregues + caracteres;
+      if (total > limites.caracteresEntregues) throw new LimiteAtingido("caracteresEntregues");
+      aberto.caracteresEntregues = total;
     },
     aoFaltarResultado: () => {
       tabela.contar("formula-sem-resultado", 1);
@@ -227,6 +263,8 @@ async function* lerXlsx(zip, limites) {
   const pasta = await lerPasta(zip, limites);
   yield { tipo: "arquivo", formato: "xlsx", codificacao: null, separador: null };
   const lista = await lerTextos(zip, pasta.textos, limites);
+  /** @type {XlsxAberto} */
+  const aberto = { zip, pasta, lista, caracteresEntregues: 0 };
 
   /** @type {Aviso[]} */
   const avisos = [];
@@ -239,7 +277,7 @@ async function* lerXlsx(zip, limites) {
       continue;
     }
     try {
-      const virouTabela = yield* lerAba(zip, aba, pasta, lista, limites);
+      const virouTabela = yield* lerAba(aberto, aba, limites);
       saiuTabela ||= virouTabela;
     } catch (erro) {
       falhas.push(erro);

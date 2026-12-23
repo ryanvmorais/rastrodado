@@ -9,6 +9,7 @@
 // @ts-check
 
 import { FalhaDeLeitura, LimiteAtingido } from "../avisos.js";
+import { contarCaracteres } from "../tabela.js";
 import { criarTextoFormatado, desfazerEscape } from "./textos.js";
 import { criarLeitorDeXml, lerAtributo } from "./xml.js";
 
@@ -25,6 +26,10 @@ import { criarLeitorDeXml, lerAtributo } from "./xml.js";
  * @property {() => void} aoFaltarResultado Chamado em cada fórmula sem resultado salvo.
  * @property {() => void} aoAcharObjeto Chamado em cada célula que guarda mais do que mostra a quem
  *   não a conhece, como uma imagem: o valor dela no arquivo é um erro, e o resto está noutra parte.
+ * @property {() => void} aoCortarCelula Chamado em cada célula que passa do limite de caracteres, e
+ *   de que só sai o começo.
+ * @property {(caracteres: number) => void} aoLerValor Recebe quantos caracteres tem cada valor. Se
+ *   lança um erro, a leitura para antes dele.
  * @property {(primeira: number, ultima: number) => void} aoOcultarColunas Chamado em cada faixa de
  *   colunas ocultas, antes das linhas.
  */
@@ -35,8 +40,10 @@ const CELULA = /^([a-z]+)\d+$/i;
 const LETRAS_DO_ALFABETO = 26;
 const ANTES_DO_A = "A".charCodeAt(0) - 1;
 
-// Mais estrito que o `Number`, que aceita também "0x10", "Infinity" e o texto vazio.
-const NUMERO = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+// Mais estrito que o `Number`, que aceita também "0x10", "Infinity" e o texto vazio. Só há um jeito
+// de dividir os algarismos entre os trechos: com dois, um texto longo quase numérico levaria
+// minutos.
+const NUMERO = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
 // As duas formas que o padrão aceita. O Excel grava a primeira.
 const VERDADEIROS = ["1", "true"];
@@ -129,6 +136,7 @@ const criarMontagem = (limites, daFolha) => {
   let posicoes = [];
   /** @type {Valor[]} */
   let valores = [];
+  let caracteresDaLinha = 0;
 
   // A célula aberta. O texto escrito nela vem em `is`; o resto, em `v`.
   /** @type {string | null} */
@@ -138,7 +146,10 @@ const criarMontagem = (limites, daFolha) => {
   let temValor = false;
   let temFormula = false;
   let lendoValor = false;
-  const escrito = criarTextoFormatado();
+  let cortada = false;
+  const escrito = criarTextoFormatado(limites.caracteresPorCelula, () => {
+    cortada = true;
+  });
 
   /**
    * Começa uma linha.
@@ -156,6 +167,7 @@ const criarMontagem = (limites, daFolha) => {
     coluna = 0;
     posicoes = [];
     valores = [];
+    caracteresDaLinha = 0;
   };
 
   /**
@@ -177,6 +189,7 @@ const criarMontagem = (limites, daFolha) => {
     valor = "";
     temValor = false;
     temFormula = false;
+    cortada = false;
   };
 
   /**
@@ -188,6 +201,8 @@ const criarMontagem = (limites, daFolha) => {
     const texto = escrito.retirar();
     if (texto !== "") return texto;
     if (valor !== "") {
+      // Um número sem o resto dos algarismos seria outro número.
+      if (cortada) return desfazerEscape(valor);
       // Só nas de erro: procurar o atributo em toda célula deixaria a leitura mais lenta.
       if (tipo === "e" && lerAtributo(daCelula, "vm") !== null) daFolha.aoAcharObjeto();
       return tipo === "s" ? daFolha.acharTexto(Number(valor)) : lerValor(tipo, valor);
@@ -197,10 +212,21 @@ const criarMontagem = (limites, daFolha) => {
     return undefined;
   };
 
-  /** Põe na linha o valor da célula que terminou, se ela tem um. */
+  /**
+   * Põe na linha o valor da célula que terminou, se ela tem um.
+   *
+   * @throws {LimiteAtingido} Se a linha ou o arquivo passam do limite de caracteres.
+   */
   const fecharCelula = () => {
     const lido = lerCelula();
     if (lido === undefined || lido === "") return;
+    const caracteres = contarCaracteres(lido);
+    caracteresDaLinha += caracteres;
+    if (caracteresDaLinha > limites.caracteresPorLinha) {
+      throw new LimiteAtingido("caracteresPorLinha");
+    }
+    daFolha.aoLerValor(caracteres);
+    if (cortada) daFolha.aoCortarCelula();
     posicoes.push(coluna);
     valores.push(lido);
   };
@@ -234,8 +260,13 @@ const criarMontagem = (limites, daFolha) => {
       else escrito.abrir(nome);
     },
     aoLerTexto: (texto) => {
-      if (lendoValor) valor += texto;
-      else escrito.ler(texto);
+      if (!lendoValor) {
+        escrito.ler(texto);
+        return;
+      }
+      const cabem = limites.caracteresPorCelula - valor.length;
+      if (texto.length > cabem) cortada = true;
+      valor += texto.slice(0, cabem);
     },
     aoFechar: (nome) => {
       if (!nosDados) return;

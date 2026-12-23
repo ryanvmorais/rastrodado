@@ -447,6 +447,8 @@ describe("a parte malformada", () => {
   for (const { caso, conteudo } of [
     { caso: "um byte que não é de um texto", conteudo: [0xff] },
     { caso: "um sinal de menor", conteudo: [0x3c] },
+    { caso: "uma parte sem nenhum byte", conteudo: [] },
+    { caso: "um comentário", conteudo: Buffer.from("<!-- a -->") },
     { caso: "a marca do UTF-16 e meio caractere", conteudo: [0xff, 0xfe, 0x3c] },
   ]) {
     it(`recusa o arquivo como corrompido se a única aba é só ${caso}`, async () => {

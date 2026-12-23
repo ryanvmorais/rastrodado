@@ -280,7 +280,10 @@ describe("a amostra do cabeçalho", () => {
 
   it("aceita uma célula de milhões de caracteres que começa como um número", async () => {
     const enorme = `${"1.".repeat(4_000_000)}x`;
-    const { inicio, linhas } = unicaTabela(await ler(`nome;idade\n${enorme};31\n`));
+    // Com o limite de sempre, ela seria cortada antes de chegar aos padrões.
+    const { inicio, linhas } = unicaTabela(
+      await ler(`nome;idade\n${enorme};31\n`, { caracteresPorCelula: enorme.length }),
+    );
     assert.equal(inicio.cabecalho, "achado");
     // Sem `deepEqual`: a mensagem de falha traria a célula inteira.
     assert.equal(linhas[0]?.valores[0] === enorme, true);

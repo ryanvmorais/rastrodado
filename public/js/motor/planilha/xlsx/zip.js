@@ -26,6 +26,8 @@ import { somarCrc32 } from "./crc32.js";
  * @property {number} inicio A posição do cabeçalho dela no arquivo.
  */
 
+/** @typedef {"bytesPorParteDeEstrutura" | "bytesDaListaDeTextos"} LimiteDaParte */
+
 /**
  * @typedef {object} Zip
  * @property {Entrada[]} entradas As partes, na ordem do diretório.
@@ -35,6 +37,8 @@ import { somarCrc32 } from "./crc32.js";
  *   texto de uma parte, aos poucos.
  * @property {(entrada: Entrada) => AsyncGenerator<string, void, undefined>} lerEstrutura Faz o
  *   mesmo com uma parte de estrutura, que tem um limite só dela.
+ * @property {(entrada: Entrada) => AsyncGenerator<string, void, undefined>} lerListaDeTextos Faz o
+ *   mesmo com a lista de textos, que também tem o seu.
  */
 
 // Os dois métodos que o Excel grava e abre: a parte guardada como é e a compactada.
@@ -308,11 +312,11 @@ export const abrirZip = async (blob, limites) => {
    * Entrega o conteúdo de uma parte e, no fim, confere se é o que o ZIP diz.
    *
    * @param {Entrada} entrada A parte.
-   * @param {number} maximo Os bytes que ela pode ter.
+   * @param {LimiteDaParte} [limite] O limite só dela, além do de todas.
    * @returns {AsyncGenerator<Uint8Array, void, undefined>} O conteúdo, até o limite que chegar
    *   primeiro.
    */
-  const lerParte = async function* (entrada, maximo) {
+  const lerParte = async function* (entrada, limite) {
     if (entrada.metodo !== SEM_COMPACTAR && entrada.metodo !== COMPACTADA) {
       throw new FalhaDeLeitura("parte-corrompida");
     }
@@ -320,6 +324,7 @@ export const abrirZip = async (blob, limites) => {
     const pedacos =
       entrada.metodo === COMPACTADA ? descompactar(dados, limites.bytesPorFatia) : lerBytes(dados);
 
+    const maximo = limite === undefined ? Infinity : limites[limite];
     let tamanho = 0;
     let crc32 = 0;
     for await (const pedaco of pedacos) {
@@ -331,9 +336,8 @@ export const abrirZip = async (blob, limites) => {
       crc32 = somarCrc32(crc32, bytes);
       yield bytes;
       if (bytes.length < pedaco.length) {
-        throw new LimiteAtingido(
-          tamanho === maximo ? "bytesPorParteDeEstrutura" : "bytesDescompactados",
-        );
+        const eODela = limite !== undefined && tamanho === maximo;
+        throw new LimiteAtingido(eODela ? limite : "bytesDescompactados");
       }
     }
     if (tamanho !== entrada.tamanhoOriginal || crc32 !== entrada.crc32) {
@@ -346,13 +350,13 @@ export const abrirZip = async (blob, limites) => {
    * padrão aceita e que sempre tem BOM.
    *
    * @param {Entrada} entrada A parte.
-   * @param {number} [maximo=Infinity] Os bytes que ela pode ter.
+   * @param {LimiteDaParte} [limite] O limite só dela, além do de todas.
    * @returns {AsyncGenerator<string, void, undefined>} Os pedaços do texto, sem o BOM.
    * @throws {FalhaDeLeitura} `parte-corrompida`, se os bytes não são os que o ZIP diz ou não são de
    *   um texto; `leitura-interrompida`, se o sistema deixa de entregá-los.
    * @throws {LimiteAtingido} Se a parte passa do limite dela ou do de todas.
    */
-  const lerTexto = async function* (entrada, maximo = Infinity) {
+  const lerTexto = async function* (entrada, limite) {
     /** @type {TextDecoder | null} */
     let decodificador = null;
     // O começo da parte, enquanto não chegam os bytes que dizem a codificação.
@@ -371,7 +375,7 @@ export const abrirZip = async (blob, limites) => {
         throw new FalhaDeLeitura("parte-corrompida");
       }
     };
-    for await (const bytes of lerParte(entrada, maximo)) {
+    for await (const bytes of lerParte(entrada, limite)) {
       if (decodificador) {
         yield decodificar(bytes, true);
         continue;
@@ -387,6 +391,7 @@ export const abrirZip = async (blob, limites) => {
     entradas,
     achar: (nome) => porNome.get(nome.toLowerCase()),
     lerTexto: (entrada) => lerTexto(entrada),
-    lerEstrutura: (entrada) => lerTexto(entrada, limites.bytesPorParteDeEstrutura),
+    lerEstrutura: (entrada) => lerTexto(entrada, "bytesPorParteDeEstrutura"),
+    lerListaDeTextos: (entrada) => lerTexto(entrada, "bytesDaListaDeTextos"),
   };
 };

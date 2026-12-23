@@ -230,10 +230,10 @@ describe("o limite de caracteres da célula", () => {
   }
 
   it("vale também para uma sequência de aspas soltas", async () => {
-    // Relida como texto, a célula é a mesma, com a aspa que a abriu e a que a fecharia.
+    // Relida como texto, ela começa pela aspa que a abriu, e o que passa do limite é cortado.
     const { todas, fim } = unicaTabela(await lerDosDoisJeitos('a;b\n"1"2"""""";x\n', LIMITE));
-    assert.deepEqual(todas, [linha(1, ["a", "b"]), linha(2, ['"1"2""""""', "x"])]);
-    assert.deepEqual(fim.avisos, [semPar(2)]);
+    assert.deepEqual(todas, [linha(1, ["a", "b"]), linha(2, ['"1"2"', "x"])]);
+    assert.deepEqual(fim.avisos, [{ codigo: "celula-cortada", aba: 1, quantidade: 1 }, semPar(2)]);
   });
 
   it("desfaz a que passa dele, sem esperar o fim do arquivo", async () => {

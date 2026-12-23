@@ -29,7 +29,8 @@ import { FalhaDeLeitura, LimiteAtingido } from "../avisos.js";
 /**
  * @typedef {object} LeitorDeXml
  * @property {(texto: string) => void} ler Recebe o próximo pedaço.
- * @property {() => void} terminar Confere, no fim da parte, se nada ficou aberto.
+ * @property {() => void} terminar Confere, no fim da parte, se ela tinha algum elemento e se nenhum
+ *   ficou aberto.
  */
 
 const ESPACO = " ".charCodeAt(0);
@@ -155,6 +156,7 @@ export const criarLeitorDeXml = (ouvinte, limites) => {
   let vistos = 0;
   /** @type {string[]} */
   const abertos = [];
+  let temRaiz = false;
 
   /**
    * Acha o fim de uma marcação que tem um fecho próprio.
@@ -213,6 +215,7 @@ export const criarLeitorDeXml = (ouvinte, limites) => {
     if (fimDoNome === inicio) throw malformado();
 
     const nome = texto.slice(inicio, fimDoNome);
+    temRaiz = true;
     ouvinte.aoAbrir(semPrefixo(nome), texto.slice(fimDoNome, fimDosAtributos));
     if (fechaLogo) {
       ouvinte.aoFechar(semPrefixo(nome));
@@ -317,7 +320,9 @@ export const criarLeitorDeXml = (ouvinte, limites) => {
       }
     },
     terminar: () => {
-      if (resto !== "" || abertos.length > 0) throw malformado();
+      // Sem nenhum elemento, o conteúdo se perdeu: num diretório estragado, a parte pode constar
+      // com zero bytes, e o resto do que o ZIP diz dela confere.
+      if (resto !== "" || abertos.length > 0 || !temRaiz) throw malformado();
     },
   };
 };
