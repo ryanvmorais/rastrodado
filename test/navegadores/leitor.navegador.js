@@ -21,11 +21,16 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
-
-import { chromium, firefox, webkit } from "playwright";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
+import {
+  abrirPagina,
+  escolherArquivos,
+  JEITOS_DE_LER,
+  MOTOR,
+  NAVEGADORES,
+  PAGINA,
+} from "../ajudas/abrir-navegador.js";
 import {
   BOM_BE,
   BOM_LE,
@@ -47,23 +52,13 @@ import {
   partesComAbas,
 } from "../ajudas/montar-xlsx.js";
 
-/** @import { Browser, Page } from "playwright" */
+/** @import { Page } from "playwright" */
 /** @import { Evento } from "../../public/js/motor/planilha/ler-planilha.js" */
 /** @import { Linha } from "../../public/js/motor/planilha/tabela.js" */
+/** @import { PaginaAberta } from "../ajudas/abrir-navegador.js" */
 /** @import { Parte } from "../ajudas/montar-xlsx.js" */
 
-const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url));
-const AJUDAS = fileURLToPath(new URL("../ajudas", import.meta.url));
-
-// O endereço não existe: toda requisição é respondida aqui ou recusada.
-const PAGINA = "http://rastrodado.test/";
-const MOTOR = "/js/motor/";
 const LEITOR = `${MOTOR}planilha/ler-planilha.js`;
-// A única ajuda dos testes que a página recebe: corta o arquivo.
-const CORTE = "/blob-controlado.js";
-
-// Ímpar, para dividir também os pares de bytes do UTF-16.
-const BYTES_POR_PEDACO = 4_099;
 
 // ---------------------------------------------------------------------------
 // AS PLANILHAS
@@ -272,27 +267,18 @@ const lerNoNode = async ({ bytes, arquivo, linhas, falta = "nada" }) => {
  * @returns {Promise<Evento[]>} Os eventos.
  */
 const lerNoNavegador = async (pagina, caminho, porPedaco) => {
-  const campo = pagina.locator("input");
-  await campo.setInputFiles(caminho);
-  // A função roda dentro da página, e não enxerga nada deste arquivo.
-  return campo.evaluate(
-    async (elemento, { leitor, corte, tamanho }) => {
-      const escolhido = /** @type {HTMLInputElement} */ (elemento).files?.[0];
-      if (!escolhido) throw new Error("a página não recebeu o arquivo");
-
-      let arquivo = escolhido;
-      if (tamanho !== null) {
-        const { ArquivoAosPoucos } = await import(corte);
-        const bytes = new Uint8Array(await escolhido.arrayBuffer());
-        arquivo = new ArquivoAosPoucos(bytes, { porPedaco: tamanho });
-      }
+  const arquivos = await escolherArquivos(pagina, [caminho], porPedaco);
+  try {
+    // A função roda dentro da página, e não enxerga nada deste arquivo.
+    return await arquivos.evaluate(async ([arquivo], leitor) => {
       const { lerPlanilha } = await import(leitor);
       const eventos = [];
       for await (const evento of lerPlanilha(arquivo)) eventos.push(evento);
       return eventos;
-    },
-    { leitor: LEITOR, corte: CORTE, tamanho: porPedaco },
-  );
+    }, LEITOR);
+  } finally {
+    await arquivos.dispose();
+  }
 };
 
 /**
@@ -347,45 +333,26 @@ after(async () => {
   await rm(pasta, { recursive: true, force: true });
 });
 
-for (const { nome, motor } of [
-  { nome: "Chromium", motor: chromium },
-  { nome: "Firefox", motor: firefox },
-  { nome: "WebKit", motor: webkit },
-]) {
+for (const { nome, motor } of NAVEGADORES) {
   describe(`o leitor no ${nome}`, () => {
-    /** @type {Browser | undefined} */
-    let navegador;
+    /** @type {PaginaAberta | undefined} */
+    let aberta;
     /** @type {Page} */
     let pagina;
     /** @type {string[]} */
-    let recusadas = [];
+    let recusadas;
 
     before(async () => {
-      navegador = await motor.launch();
-      pagina = await navegador.newPage();
-      await pagina.route("**/*", async (rota) => {
-        const endereco = rota.request().url();
-        const { origin, pathname } = new URL(endereco);
-        if (endereco === PAGINA) {
-          await rota.fulfill({ contentType: "text/html", body: '<input type="file">' });
-        } else if (`${origin}/` === PAGINA && pathname.startsWith(MOTOR)) {
-          await rota.fulfill({ path: join(PUBLIC, pathname) });
-        } else if (endereco === new URL(CORTE, PAGINA).href) {
-          await rota.fulfill({ path: join(AJUDAS, CORTE) });
-        } else {
-          recusadas.push(endereco);
-          await rota.abort();
-        }
-      });
-      await pagina.goto(PAGINA);
+      aberta = await abrirPagina(motor);
+      ({ pagina, recusadas } = aberta);
     });
 
     after(async () => {
-      await navegador?.close();
+      await aberta?.fechar();
     });
 
     beforeEach(() => {
-      recusadas = [];
+      recusadas.length = 0;
     });
 
     it("tem recusado o pedido a qualquer outro endereço", async () => {
@@ -395,10 +362,7 @@ for (const { nome, motor } of [
     });
 
     PLANILHAS.forEach((planilha, indice) => {
-      for (const { jeito, porPedaco } of [
-        { jeito: "do disco", porPedaco: null },
-        { jeito: "em pedaços pequenos", porPedaco: BYTES_POR_PEDACO },
-      ]) {
+      for (const { jeito, porPedaco } of JEITOS_DE_LER) {
         it(`dá o mesmo resultado do Node, ${jeito}: ${planilha.caso}`, async () => {
           const esperados = await lerNoNode(planilha);
           const eventos = await lerNoNavegador(pagina, join(pasta, `${indice}`), porPedaco);

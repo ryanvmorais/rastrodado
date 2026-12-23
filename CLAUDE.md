@@ -31,7 +31,7 @@ node --test test/digitos.test.js
 # Roda só os testes cujo nome casa com o padrão
 node --test --test-name-pattern="CNPJ" test/digitos.test.js
 
-# Lê as mesmas planilhas no Chromium, no Firefox e no WebKit; na primeira vez, baixe-os antes
+# Lê e analisa as mesmas planilhas no Chromium, no Firefox e no WebKit; na primeira vez, baixe-os antes
 pnpm exec playwright install chromium firefox webkit
 pnpm test:navegadores
 
@@ -91,7 +91,7 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 
   > Cuidado: o check exigido na `main` é preso ao nome do job. Renomear o `qualidade` ou o `seguranca` trava todo PR até o ruleset ser atualizado.
 
-- **Teste nos navegadores** (`test/navegadores/`): fica fora do `pnpm test` e do pre-commit, porque pede os navegadores do Playwright. Rode-o depois de mudar como o motor lê os bytes, o texto ou a compactação.
+- **Teste nos navegadores** (`test/navegadores/`): fica fora do `pnpm test` e do pre-commit, porque pede os navegadores do Playwright. Rode-o depois de mudar como o motor lê os bytes, o texto ou a compactação, ou uma expressão do `formas.js`.
 
   > Cuidado: o tamanho dos pedaços em que um navegador entrega um arquivo muda de uma leitura para a outra. Um teste que precise de um corte o faz com o `ArquivoAosPoucos`, de `test/ajudas/blob-controlado.js`.
 

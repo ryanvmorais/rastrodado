@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.js\"",
-    "test:navegadores": "node --test test/navegadores/leitor.navegador.js"
+    "test:navegadores": "node --test --test-concurrency=1 \"test/navegadores/*.navegador.js\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -14,6 +14,7 @@ import { describe, it } from "node:test";
 
 import { criarSorteio, estragar } from "../ajudas/estragar.js";
 import { FICTICIOS } from "../ajudas/ficticios.js";
+import { FORMAS_DIFICEIS } from "../ajudas/formas-dificeis.js";
 import { analisarCsv, juntarAnalise } from "../ajudas/juntar-analise.js";
 import { montarCpfs } from "../ajudas/montar-documentos.js";
 import {
@@ -43,27 +44,7 @@ const TAMANHO = 200_000;
 const TEMPO_MAXIMO_MS = 3_000;
 
 describe("uma célula enorme", () => {
-  const [solto = ""] = montarCpfs(1);
-
-  for (const { forma, pedaco } of [
-    { forma: "só algarismos", pedaco: "1" },
-    { forma: "um CPF colado ao outro", pedaco: solto },
-    { forma: "números com ponto", pedaco: "1." },
-    { forma: "números com hífen", pedaco: "1-" },
-    { forma: "números com vírgula", pedaco: "1," },
-    { forma: "só asteriscos", pedaco: "*" },
-    { forma: "pedaços de máscara", pedaco: "***.1" },
-    { forma: "letras e algarismos de um CNPJ", pedaco: "12ABC34501DE" },
-    { forma: "só arrobas", pedaco: "@" },
-    { forma: "começos de endereço", pedaco: "a@" },
-    { forma: "endereços colados", pedaco: "a@b.co" },
-    { forma: "um domínio sem fim", pedaco: "a." },
-    { forma: "só letras", pedaco: "a" },
-    { forma: "só parênteses", pedaco: "(" },
-    { forma: "DDDs sem número", pedaco: "(11)" },
-    { forma: "códigos de país", pedaco: "+55" },
-    { forma: "só espaços no meio", pedaco: " " },
-  ]) {
+  for (const { forma, pedaco } of FORMAS_DIFICEIS) {
     it(`é olhada até o fim, sem demora: ${forma}`, async () => {
       const enorme = `x ${pedaco.repeat(Math.ceil(TAMANHO / pedaco.length))} fim`;
       const comeco = performance.now();
