@@ -72,7 +72,7 @@ Entrega: XLS antigo, XLSB, ODS e arquivo com senha são recusados, cada um com o
 ## Etapa 5 — O primeiro XLSX
 
 Bloqueada por: Etapa 2, Etapa 4.
-PR: 1 de 1.
+PR: 1 de 1 (#9).
 
 Entrega: um XLSX com números e textos escritos na célula vira as mesmas tabelas do CSV, com todas as abas. Até a Etapa 6, a célula que aponta para a lista de textos do arquivo sai no aviso `texto-ausente`.
 
