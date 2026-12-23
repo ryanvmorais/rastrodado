@@ -17,6 +17,12 @@
 /** @import { Limites } from "../limites.js" */
 /** @import { LinhaLida } from "../tabela.js" */
 
+/**
+ * Uma linha de CSV: a largura é sempre conhecida, porque o separador marca também a célula vazia.
+ *
+ * @typedef {LinhaLida & { largura: number }} LinhaDoCsv
+ */
+
 const ASPA = '"'.charCodeAt(0);
 const LF = "\n".charCodeAt(0);
 const CR = "\r".charCodeAt(0);
@@ -42,9 +48,9 @@ const DEPOIS_DA_ASPA = 3;
 
 /**
  * @typedef {object} LeitorDeLinhas
- * @property {(texto: string) => LinhaLida[]} ler Recebe o próximo pedaço e devolve as linhas que
+ * @property {(texto: string) => LinhaDoCsv[]} ler Recebe o próximo pedaço e devolve as linhas que
  *   terminaram nele.
- * @property {() => LinhaLida[]} terminar Devolve as que faltam: a última, em branco se o arquivo
+ * @property {() => LinhaDoCsv[]} terminar Devolve as que faltam: a última, em branco se o arquivo
  *   acaba em quebra, e as que uma aspa ainda aberta segurava.
  */
 
@@ -96,7 +102,7 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
     estado = NO_COMECO;
   };
 
-  /** @returns {LinhaLida} A linha que terminou; o leitor fica no começo da seguinte. */
+  /** @returns {LinhaDoCsv} A linha que terminou; o leitor fica no começo da seguinte. */
   const fecharLinha = () => {
     fecharCelula();
     const lida = { linha: { numero: primeiraLinha, posicoes, valores }, largura: posicao - 1 };
@@ -134,10 +140,10 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
    *
    * @param {string} pedaco O próximo texto.
    * @param {boolean} acabou `true` se não há mais nenhum: a aspa ainda aberta não vai fechar.
-   * @returns {LinhaLida[]} As linhas que terminaram.
+   * @returns {LinhaDoCsv[]} As linhas que terminaram.
    */
   const percorrer = (pedaco, acabou) => {
-    /** @type {LinhaLida[]} */
+    /** @type {LinhaDoCsv[]} */
     const prontas = [];
     const texto = guardado + pedaco;
     let i = guardado.length;

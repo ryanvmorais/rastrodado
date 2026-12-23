@@ -1,13 +1,39 @@
 /**
- * @file A leitura de trechos do arquivo, para os formatos que se leem fora de ordem.
+ * @file A leitura dos bytes do arquivo: do começo ao fim, aos poucos, ou só de um trecho.
  *
- * O ZIP tem o índice no fim, e o contêiner OLE, em qualquer lugar. Cada leitura pede só o trecho de
- * que precisa, e o arquivo nunca é carregado inteiro.
+ * O trecho é para os formatos que se leem fora de ordem: o ZIP tem o índice no fim, e o contêiner
+ * OLE, em qualquer lugar. Dos dois jeitos, o arquivo nunca é carregado inteiro.
  */
 
 // @ts-check
 
 import { FalhaDeLeitura } from "./avisos.js";
+
+/**
+ * Entrega os bytes do arquivo, pedaço por pedaço.
+ *
+ * Quem para no meio cancela a leitura, e o sistema libera o arquivo.
+ *
+ * @param {Blob} blob O arquivo.
+ * @returns {AsyncGenerator<Uint8Array, void, undefined>} Os pedaços.
+ * @throws {FalhaDeLeitura} `leitura-interrompida`, se o sistema deixa de entregar os bytes.
+ */
+export async function* lerBytes(blob) {
+  // Pelo `getReader`, e não por `for await`: nem todo navegador atendido percorre um fluxo assim.
+  const leitor = blob.stream().getReader();
+  try {
+    for (;;) {
+      const { done, value } = await leitor.read().catch(() => {
+        throw new FalhaDeLeitura("leitura-interrompida");
+      });
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    // Num fluxo que já falhou, o cancelamento repete o erro, que a leitura acima já tratou.
+    await leitor.cancel().catch(() => {});
+  }
+}
 
 /**
  * Lê um trecho do arquivo.

@@ -74,3 +74,85 @@ export class BlobControlado extends Blob {
  */
 export const byteAByte = (bytes) =>
   new BlobControlado(Array.from(bytes, (byte) => Uint8Array.of(byte)));
+
+/**
+ * @typedef {object} Acompanhamento
+ * @property {number} entregues Quantos bytes os fluxos já entregaram, somados.
+ * @property {number} abertos Quantos fluxos não acabaram nem foram cancelados.
+ */
+
+/**
+ * Um arquivo que pode ser lido fora de ordem, como um ZIP, e cujos fluxos saem em pedaços pequenos.
+ *
+ * Cada trecho dele é do mesmo tipo, e o acompanhamento é um só para todos.
+ */
+export class ArquivoAosPoucos extends Blob {
+  #bytes;
+  #opcoes;
+
+  /** @type {Acompanhamento} */
+  acompanhamento;
+
+  /**
+   * @param {Uint8Array<ArrayBuffer>} bytes O conteúdo.
+   * @param {object} [opcoes={}] O que foge do comum.
+   * @param {number} [opcoes.porPedaco=1] Os bytes de cada pedaço.
+   * @param {number} [opcoes.falhaEm=Infinity] A posição em que o sistema deixa de entregar os
+   *   bytes. Só vale para os fluxos.
+   * @param {number} [opcoes.inicio=0] A posição do primeiro byte no arquivo de que este é um
+   *   trecho.
+   * @param {Acompanhamento} [opcoes.acompanhamento] O do arquivo de que este é um trecho.
+   */
+  constructor(bytes, opcoes = {}) {
+    super([bytes]);
+    const { porPedaco = 1, falhaEm = Infinity, inicio = 0 } = opcoes;
+    this.#bytes = bytes;
+    this.#opcoes = { porPedaco, falhaEm, inicio };
+    this.acompanhamento = opcoes.acompanhamento ?? { entregues: 0, abertos: 0 };
+  }
+
+  /**
+   * @param {number} [inicio=0] O primeiro byte.
+   * @param {number} [fim] O que vem depois do último.
+   * @returns {ArquivoAosPoucos} O trecho.
+   */
+  slice(inicio = 0, fim = this.size) {
+    return new ArquivoAosPoucos(this.#bytes.slice(inicio, fim), {
+      ...this.#opcoes,
+      inicio: this.#opcoes.inicio + inicio,
+      acompanhamento: this.acompanhamento,
+    });
+  }
+
+  /** @returns {ReadableStream<any>} O fluxo, que só entrega um pedaço quando ele é pedido. */
+  stream() {
+    const { porPedaco, falhaEm, inicio } = this.#opcoes;
+    const { acompanhamento } = this;
+    let posicao = 0;
+    acompanhamento.abertos += 1;
+    return new ReadableStream(
+      {
+        pull: (controle) => {
+          if (inicio + posicao >= falhaEm) {
+            acompanhamento.abertos -= 1;
+            controle.error(new Error("o arquivo sumiu"));
+            return;
+          }
+          const pedaco = this.#bytes.slice(posicao, posicao + porPedaco);
+          if (pedaco.length === 0) {
+            acompanhamento.abertos -= 1;
+            controle.close();
+            return;
+          }
+          posicao += pedaco.length;
+          acompanhamento.entregues += pedaco.length;
+          controle.enqueue(pedaco);
+        },
+        cancel: () => {
+          acompanhamento.abertos -= 1;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+  }
+}

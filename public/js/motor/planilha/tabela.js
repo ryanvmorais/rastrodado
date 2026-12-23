@@ -8,10 +8,10 @@
 
 // @ts-check
 
-import { criarAvisos } from "./avisos.js";
+import { avisoDaFalha, criarAvisos } from "./avisos.js";
 import { acharCabecalho, comoTexto } from "./cabecalho.js";
 
-/** @import { Aviso, CodigoContado, CodigoDeFalha } from "./avisos.js" */
+/** @import { Aviso, CodigoContado } from "./avisos.js" */
 /** @import { Cabecalho } from "./cabecalho.js" */
 /** @import { OuvinteDeAspas } from "./csv/linhas.js" */
 /** @import { Limites } from "./limites.js" */
@@ -32,7 +32,8 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
 /**
  * @typedef {object} LinhaLida
  * @property {Linha} linha A linha como sai nos eventos.
- * @property {number} largura Quantas células ela tem, contando as vazias.
+ * @property {number | null} largura Quantas células ela tem, contando as vazias; `null` se o
+ *   formato não diz. No XLSX, a célula vazia costuma nem ser gravada.
  */
 
 /**
@@ -78,12 +79,13 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  * @property {(lidas: LinhaLida[]) => Generator<EventoDaTabela, void, undefined>} receber Recebe as
  *   próximas linhas e entrega os lotes que se completaram.
  * @property {() => Generator<EventoDaTabela, void, undefined>} fechar Entrega o que falta e o fim.
- * @property {(codigo: CodigoDeFalha) => Generator<EventoDaTabela, void, undefined>} interromper
- *   Fecha a tabela como incompleta, com o que já foi lido.
+ * @property {(erro: unknown) => Generator<EventoDaTabela, void, undefined>} interromper Fecha a
+ *   tabela como incompleta, com o que já foi lido e o aviso do que houve.
  * @property {(codigo: CodigoContado, quantidade: number) => void} contar Soma a um aviso da tabela
  *   o que só quem lê os bytes vê.
  * @property {OuvinteDeAspas} aspas Recebe o que só quem divide o texto em células vê.
  * @property {() => boolean} temLinhas `true` se já chegou alguma linha preenchida.
+ * @property {() => boolean} completa `false` se algum aviso diz que falta algo na tabela.
  */
 
 /**
@@ -141,7 +143,7 @@ export const criarTabela = (aba, nome, limites) => {
    * @returns {EventoLinhas | null} O lote, se a linha o encheu.
    */
   const guardar = ({ linha, largura }) => {
-    if (largura !== larguraEsperada) avisos.contar("linhas-tortas");
+    if (largura !== null && largura !== larguraEsperada) avisos.contar("linhas-tortas");
     totalDeLinhas += 1;
     totalDeColunas = Math.max(totalDeColunas, linha.posicoes.at(-1) ?? 0);
 
@@ -164,7 +166,7 @@ export const criarTabela = (aba, nome, limites) => {
     const linhas = lidas.map(({ linha }) => linha);
     const { cabecalho, indice } = acharCabecalho(linhas);
     const primeira = lidas[indice];
-    larguraEsperada = primeira?.largura ?? 0;
+    larguraEsperada = primeira?.largura ?? primeira?.linha.posicoes.at(-1) ?? 0;
     totalDeColunas = larguraEsperada;
 
     const doCabecalho = cabecalho === "ausente" ? undefined : primeira?.linha;
@@ -230,8 +232,8 @@ export const criarTabela = (aba, nome, limites) => {
   };
 
   /** @type {Tabela["interromper"]} */
-  const interromper = function* (codigo) {
-    avisos.registrar({ codigo, aba });
+  const interromper = function* (erro) {
+    avisos.registrar(avisoDaFalha(erro, aba));
     yield* fechar();
   };
 
@@ -247,5 +249,6 @@ export const criarTabela = (aba, nome, limites) => {
       },
     },
     temLinhas: () => ultimaLinha !== null,
+    completa: avisos.completa,
   };
 };

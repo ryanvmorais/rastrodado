@@ -1,15 +1,15 @@
 /**
  * @file Os limites do leitor de planilhas, com o motivo de cada um.
  *
- * A lista tem dois grupos. Os limites de leitura são os valores que a spec 002 define; o
- * reconhecimento do formato consulta o das partes de estrutura, e a leitura de CSV, os que decidem
- * o que fazer com uma aspa aberta. Os tamanhos de trabalho dizem quanto se lê ou se entrega por
- * vez: não tiram nada do resultado, e por isso não têm aviso. Os testes reduzem os valores pelo
- * segundo argumento de `lerPlanilha`, para não montar arquivos enormes.
+ * A lista tem dois grupos. Os limites de leitura são os valores que a spec 002 define. Os tamanhos
+ * de trabalho dizem quanto se lê ou se entrega por vez: não tiram nada do resultado, e por isso não
+ * têm aviso. Os testes reduzem os valores pelo segundo argumento de `lerPlanilha`, para não montar
+ * arquivos enormes.
  */
 
 // @ts-check
 
+const KB = 1024;
 const MB = 1024 ** 2;
 const GB = 1024 ** 3;
 
@@ -20,10 +20,13 @@ const GB = 1024 ** 3;
  * @property {number} bytesDaListaDeTextos A lista de textos do XLSX, descompactada.
  * @property {number} bytesPorParteDeEstrutura O diretório do ZIP ou do contêiner OLE e cada
  *   parte de estrutura.
+ * @property {number} caracteresPorMarcacao Uma marcação do XML, com os atributos dela.
+ * @property {number} elementosAbertos Os elementos do XML abertos um dentro do outro.
  * @property {number} colunas As colunas de uma tabela.
  * @property {number} caracteresPorCelula O texto de uma célula.
  * @property {number} caracteresPorLinha O texto de uma linha.
  * @property {number} caracteresRelidos O que o CSV relê por causa de aspas, no total.
+ * @property {number} bytesPorFatia Os bytes compactados que se descompactam por vez.
  * @property {number} linhasDaAmostra As linhas que decidem o separador.
  * @property {number} caracteresDaAmostra O texto lido antes de decidir o separador.
  * @property {number} linhasDoCabecalho As linhas preenchidas que decidem o cabeçalho.
@@ -50,6 +53,11 @@ export const LIMITES = Object.freeze({
   // Diretório do ZIP ou do contêiner OLE e cada parte de estrutura (abas, relações): ficam inteiros
   // na memória e, numa planilha comum, têm poucos KB.
   bytesPorParteDeEstrutura: 16 * MB,
+  // Uma marcação do XML fica inteira na memória até fechar. As de uma planilha têm centenas de
+  // caracteres; a que nunca fecha levaria o resto do arquivo.
+  caracteresPorMarcacao: 1_000_000,
+  // O nome de cada elemento aberto fica na memória. Uma planilha não passa de uma dúzia.
+  elementosAbertos: 1_000,
   // O máximo do Excel.
   colunas: 16_384,
   // O Excel para em 32.767; a folga é para o CSV.
@@ -61,6 +69,9 @@ export const LIMITES = Object.freeze({
   caracteresRelidos: 64_000_000,
 
   // --- Tamanhos de trabalho ---
+  // Um byte compactado pode virar mil, e o navegador descompacta de uma vez tudo o que recebe: com
+  // fatias deste tamanho, são no máximo 16 MB por vez na memória.
+  bytesPorFatia: 16 * KB,
   // O começo do CSV que decide o separador.
   linhasDaAmostra: 300,
   caracteresDaAmostra: 1_000_000,
