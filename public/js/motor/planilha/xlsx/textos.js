@@ -16,6 +16,8 @@ import { criarLeitorDeXml } from "./xml.js";
 /**
  * @typedef {object} ListaDeTextos
  * @property {string[]} textos Os textos, na ordem em que as células os apontam.
+ * @property {Set<number>} cortados As posições dos que passaram do limite de uma célula, e de que
+ *   só ficou o começo.
  * @property {unknown} falha O que interrompeu a leitura; `null` se ela chegou ao fim.
  */
 
@@ -50,11 +52,15 @@ export const desfazerEscape = (texto) => {
  * trechos vêm em um ou mais `t`, e a leitura em voz alta de um texto em japonês, que o repete, em
  * `rPh`.
  *
+ * @param {number} maximo Quantos caracteres ler, contados como estão no arquivo. O resto é
+ *   descartado assim que chega, para não ocupar a memória.
+ * @param {() => void} aoCortar Chamado se o texto passa disso; pode ser mais de uma vez.
  * @returns {TextoFormatado} O texto, ainda vazio.
  */
-export const criarTextoFormatado = () => {
+export const criarTextoFormatado = (maximo, aoCortar) => {
   let junto = "";
   let trecho = "";
+  let cabem = maximo;
   let lendo = false;
   let naFonetica = false;
 
@@ -64,7 +70,11 @@ export const criarTextoFormatado = () => {
       else if (nome === "rPh") naFonetica = true;
     },
     ler: (texto) => {
-      if (lendo) trecho += texto;
+      if (!lendo) return;
+      if (texto.length > cabem) aoCortar();
+      const lido = texto.slice(0, cabem);
+      trecho += lido;
+      cabem -= lido.length;
     },
     fechar: (nome) => {
       if (nome === "t") {
@@ -79,6 +89,7 @@ export const criarTextoFormatado = () => {
     retirar: () => {
       const pronto = junto;
       junto = "";
+      cabem = maximo;
       return pronto;
     },
   };
@@ -95,9 +106,13 @@ export const criarTextoFormatado = () => {
 export const lerTextos = async (zip, entrada, limites) => {
   /** @type {string[]} */
   const textos = [];
-  if (!entrada) return { textos, falha: null };
+  /** @type {Set<number>} */
+  const cortados = new Set();
+  if (!entrada) return { textos, cortados, falha: null };
 
-  const atual = criarTextoFormatado();
+  const atual = criarTextoFormatado(limites.caracteresPorCelula, () => {
+    cortados.add(textos.length);
+  });
   const leitor = criarLeitorDeXml(
     {
       aoAbrir: atual.abrir,
@@ -110,10 +125,10 @@ export const lerTextos = async (zip, entrada, limites) => {
     limites,
   );
   try {
-    for await (const pedaco of zip.lerTexto(entrada)) leitor.ler(pedaco);
+    for await (const pedaco of zip.lerListaDeTextos(entrada)) leitor.ler(pedaco);
     leitor.terminar();
   } catch (falha) {
-    return { textos, falha };
+    return { textos, cortados, falha };
   }
-  return { textos, falha: null };
+  return { textos, cortados, falha: null };
 };

@@ -26,8 +26,10 @@ const PARTE_DAS_LINHAS = 0.8;
  * @property {boolean} desdeAPrimeira `true` se a primeira linha preenchida já a tem.
  */
 
-// Aqui o arquivo é só experimentado: quem avisa é a leitura de verdade.
-const SEM_OUVINTE = { aoAcharSemPar: () => {}, aoIgnorar: () => {} };
+// Aqui o arquivo é só experimentado: quem para num limite e quem avisa é a leitura de verdade. Se a
+// linha larga demais parasse esta, o separador certo não teria voto, e tudo sairia numa coluna só.
+const SEM_LIMITE = { colunas: Infinity, caracteresPorLinha: Infinity };
+const SEM_OUVINTE = { aoAcharSemPar: () => {}, aoIgnorar: () => {}, aoCortar: () => {} };
 
 /**
  * Acha a largura mais comum das linhas da amostra, lidas com um separador.
@@ -39,10 +41,10 @@ const SEM_OUVINTE = { aoAcharSemPar: () => {}, aoIgnorar: () => {} };
  *   esconde a tabela abaixo dele.
  */
 const larguraMaisComum = (amostra, separador, limites) => {
-  const leitor = criarLeitorDeLinhas(separador, limites, SEM_OUVINTE);
+  const leitor = criarLeitorDeLinhas(separador, { ...limites, ...SEM_LIMITE }, SEM_OUVINTE);
   // A amostra pode acabar no meio de uma linha, que sairia mais estreita do que é. Numa amostra de
   // 300 linhas, uma a mais não decide; num arquivo de uma linha só, ela é tudo o que há.
-  const lidas = [...leitor.ler(amostra), ...leitor.terminar()];
+  const lidas = [...leitor.ler(amostra).linhas, ...leitor.terminar().linhas];
 
   /** @type {Map<number, number>} */
   const porLargura = new Map();

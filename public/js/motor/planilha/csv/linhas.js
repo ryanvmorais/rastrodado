@@ -9,10 +9,15 @@
  * explica, a leitura volta à aspa que a abriu e a lê como texto. Por isso o trecho desde ela fica
  * guardado até a célula fechar.
  *
+ * A célula, a linha e a quantidade de colunas têm limite, porque ficam na memória. A célula que
+ * passa do dela é cortada; nos outros dois, a leitura para, e as linhas anteriores ainda saem.
+ *
  * Achar o cabeçalho e juntar as linhas em lotes ficam no `tabela.js`.
  */
 
 // @ts-check
+
+import { LimiteAtingido } from "../avisos.js";
 
 /** @import { Limites } from "../limites.js" */
 /** @import { LinhaLida } from "../tabela.js" */
@@ -38,19 +43,27 @@ const ENTRE_ASPAS = 2;
 const DEPOIS_DA_ASPA = 3;
 
 /**
- * Recebe o que a leitura decidiu sobre as aspas. As linhas são as do arquivo, em ordem crescente.
+ * Recebe o que a leitura decidiu sobre o texto. As linhas são as do arquivo, em ordem crescente.
  *
- * @typedef {object} OuvinteDeAspas
+ * @typedef {object} OuvinteDoCsv
  * @property {(linha: number) => void} aoAcharSemPar Uma aspa foi lida como texto; a mesma linha
  *   pode vir mais de uma vez.
  * @property {(linha: number) => void} aoIgnorar Daquela linha em diante, toda aspa é texto.
+ * @property {() => void} aoCortar Uma célula passou do limite, e só o começo dela sai.
+ */
+
+/**
+ * @typedef {object} LinhasLidas
+ * @property {LinhaDoCsv[]} linhas As linhas que terminaram.
+ * @property {unknown} falha O que parou a leitura na linha seguinte a elas; `null` se nada parou.
+ *   Depois de uma falha, o leitor não serve mais.
  */
 
 /**
  * @typedef {object} LeitorDeLinhas
- * @property {(texto: string) => LinhaDoCsv[]} ler Recebe o próximo pedaço e devolve as linhas que
+ * @property {(texto: string) => LinhasLidas} ler Recebe o próximo pedaço e devolve as linhas que
  *   terminaram nele.
- * @property {() => LinhaDoCsv[]} terminar Devolve as que faltam: a última, em branco se o arquivo
+ * @property {() => LinhasLidas} terminar Devolve as que faltam: a última, em branco se o arquivo
  *   acaba em quebra, e as que uma aspa ainda aberta segurava.
  */
 
@@ -59,7 +72,7 @@ const DEPOIS_DA_ASPA = 3;
  *
  * @param {string | null} separador O caractere entre as células; `null` se há uma coluna só.
  * @param {Limites} limites Os limites da leitura.
- * @param {OuvinteDeAspas} ouvinte Quem recebe os avisos sobre as aspas.
+ * @param {OuvinteDoCsv} ouvinte Quem recebe os avisos sobre o texto.
  * @returns {LeitorDeLinhas} O leitor, no começo da linha 1.
  */
 export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
@@ -72,6 +85,7 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
   let posicoes = [];
   /** @type {string[]} */
   let valores = [];
+  let caracteresDaLinha = 0;
 
   // A linha do texto em que a leitura está e aquela em que a linha da tabela começou: uma célula
   // com quebras de linha as separa.
@@ -90,9 +104,24 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
 
   const estaAberta = () => estado === ENTRE_ASPAS || estado === DEPOIS_DA_ASPA;
 
+  /**
+   * Põe na linha a célula que terminou, se ela tem algum texto.
+   *
+   * @throws {LimiteAtingido} Se a linha passa do limite de colunas ou do de caracteres.
+   */
   const fecharCelula = () => {
+    // Também a vazia conta: cada uma vira uma coluna, se a linha é a do cabeçalho.
+    if (posicao > limites.colunas) throw new LimiteAtingido("colunas");
     if (temAspaSolta) ouvinte.aoAcharSemPar(linhaDaAspa);
     temAspaSolta = false;
+    if (celula.length > limites.caracteresPorCelula) {
+      celula = celula.slice(0, limites.caracteresPorCelula);
+      ouvinte.aoCortar();
+    }
+    caracteresDaLinha += celula.length;
+    if (caracteresDaLinha > limites.caracteresPorLinha) {
+      throw new LimiteAtingido("caracteresPorLinha");
+    }
     if (celula !== "") {
       posicoes.push(posicao);
       valores.push(celula);
@@ -109,6 +138,7 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
     posicao = 1;
     posicoes = [];
     valores = [];
+    caracteresDaLinha = 0;
     primeiraLinha = linhaDoTexto;
     return lida;
   };
@@ -140,11 +170,9 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
    *
    * @param {string} pedaco O próximo texto.
    * @param {boolean} acabou `true` se não há mais nenhum: a aspa ainda aberta não vai fechar.
-   * @returns {LinhaDoCsv[]} As linhas que terminaram.
+   * @param {LinhaDoCsv[]} prontas Recebe as linhas que terminaram.
    */
-  const percorrer = (pedaco, acabou) => {
-    /** @type {LinhaDoCsv[]} */
-    const prontas = [];
+  const percorrer = (pedaco, acabou, prontas) => {
     const texto = guardado + pedaco;
     let i = guardado.length;
     // O trecho da célula que ainda não foi copiado começa aqui.
@@ -219,13 +247,37 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
       i += 1;
     }
 
-    celula += texto.slice(inicio);
+    // Numa célula que já passou do limite, o resto não é guardado: ela vai ser cortada.
+    if (celula.length <= limites.caracteresPorCelula) celula += texto.slice(inicio);
     guardado = estaAberta() ? texto.slice(abertura) : "";
-    return prontas;
+  };
+
+  /**
+   * Junta as linhas que um passo da leitura entrega, também as de antes de uma falha.
+   *
+   * @param {(prontas: LinhaDoCsv[]) => void} passo Lê e põe as linhas na lista.
+   * @returns {LinhasLidas} As linhas e a falha.
+   */
+  const juntar = (passo) => {
+    /** @type {LinhaDoCsv[]} */
+    const linhas = [];
+    try {
+      passo(linhas);
+    } catch (falha) {
+      return { linhas, falha };
+    }
+    return { linhas, falha: null };
   };
 
   return {
-    ler: (texto) => percorrer(texto, false),
-    terminar: () => [...percorrer("", true), fecharLinha()],
+    ler: (texto) =>
+      juntar((prontas) => {
+        percorrer(texto, false, prontas);
+      }),
+    terminar: () =>
+      juntar((prontas) => {
+        percorrer("", true, prontas);
+        prontas.push(fecharLinha());
+      }),
   };
 };

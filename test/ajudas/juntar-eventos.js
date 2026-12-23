@@ -98,7 +98,8 @@ export const juntarEventos = async (eventos) => {
         break;
       case "recusa":
         assert.equal(aberta, null, "a recusa veio dentro de uma tabela");
-        assert.deepEqual(leitura.tabelas, [], "a recusa veio depois de uma tabela");
+        // Pela contagem: escrever a diferença de uma tabela grande levaria a memória inteira.
+        assert.equal(leitura.tabelas.length, 0, "a recusa veio depois de uma tabela");
         leitura.recusa = evento.motivo;
         acabou = true;
         break;
