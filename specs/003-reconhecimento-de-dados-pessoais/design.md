@@ -361,12 +361,14 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 1. **O nome é procurado com mais largueza do que a célula (RF-18).** No nome de uma coluna ou de uma aba, o CPF e o CNPJ são achados também colados a uma letra (`CPF123...`) e com espaço, ponto, barra ou hífen no lugar de qualquer pontuação. O Excel não aceita a barra no nome de uma aba, e omitir um nome à toa custa menos do que mostrar um documento.
 2. **A célula só com espaços não conta como preenchida (RF-08, ADR-2).** Ela parece vazia para quem olha a planilha, e contá-la tiraria a maioria de uma coluna de documentos.
 3. **A vírgula também separa documentos (RF-09).** O achado não pode ser pedaço de um número com vírgula, mas uma lista escrita sem espaço, com um CPF colado à vírgula do outro, não é um número. Junto de um documento com pontuação, a vírgula nunca é a das casas decimais. Junto de um solto, ela separa uma lista só se tem 11 algarismos ou mais de cada lado.
+4. **O CPF só com os verificadores escondidos também é mascarado (RF-06, RF-18).** Em `123.456.789-**` há duas posições escondidas, menos do que as três da tabela das formas. Os verificadores se calculam com os outros nove dígitos, e por isso essa é a máscara que menos protege. O mínimo de três segue valendo para as outras: com dois, uma medida como `100x100x100` seria tomada por um CPF.
 
 ## Notas de implementação
 
 - **Etapa 1:** o resultado só tem os campos que já são calculados. `emTexto`, `recuperados`, `distintos`, `linhas`, `coincidencias`, `foraDosDados`, `pessoas` e o item `conjunto` entram nas etapas que os calculam. Até a Etapa 3, uma coluna com a maioria de CPF e alguns CNPJs sai só como CPF.
 - **Etapa 2:** a `Contagem` só tem o `total`. O `parcial` entra na Etapa 6, com os limites e a tabela que sai incompleta de uma das leituras. O código de um CNPJ com letras é guardado como número negativo, e assim nunca coincide com um CNPJ numérico.
 - **Etapa 3:** numa coluna do tipo, os documentos no meio de um texto também contam, em `emTexto` e nos distintos, sem as linhas. Uma linha com dois achados é citada uma vez. As coincidências de `foraDosDados` não saem no resultado: elas são contadas por coluna.
+- **Etapa 4:** `celulas` inclui os `recuperados`. O CPF mascarado sem pontuação, sozinho na célula, é listado também fora da coluna do tipo: a máscara já diz o que ele é, e não há o que conferir para chamá-lo de coincidência. No meio de um texto, um sinal da máscara a mais é fronteira, como um algarismo. As combinações de tipos por linha são quatro, com o CPF e o CPF mascarado; o e-mail e o telefone completam as do design na Etapa 5.
 - **Medida da Etapa 2 (RNF-01, RNF-02):** planilhas sintéticas de 7 colunas, duas delas de CPF, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba.
 
   | Linhas   | Medidas | Tempo         | Pico de memória | Meta     |

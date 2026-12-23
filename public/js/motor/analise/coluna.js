@@ -12,10 +12,11 @@ import { comoTexto } from "../planilha/cabecalho.js";
 import { comoNumero, criarDistintos } from "./distintos.js";
 import { acharDocumentos, PROCURADOS } from "./formas.js";
 import { LINHAS_CITADAS } from "./limites.js";
+import { MARCAS } from "./pessoas.js";
 
 /** @import { Valor } from "../planilha/tabela.js" */
 /** @import { Contagem, Distintos } from "./distintos.js" */
-/** @import { Tipo } from "./formas.js" */
+/** @import { Tipo, TipoComDistintos } from "./formas.js" */
 
 /**
  * @typedef {object} Achado
@@ -24,7 +25,9 @@ import { LINHAS_CITADAS } from "./limites.js";
  *   valores.
  * @property {number} celulas As células que são, inteiras, do tipo.
  * @property {number} emTexto Os achados no meio de um texto maior; uma célula pode ter mais de um.
- * @property {Contagem} distintos Quantos valores diferentes há entre todos eles.
+ * @property {number} recuperados Quantas das `celulas` tiveram os zeros à esquerda de volta.
+ * @property {Contagem | null} distintos Quantos valores diferentes há entre todos eles; `null` no
+ *   CPF mascarado, que não tem como ser comparado.
  * @property {number[]} linhas Os números das primeiras linhas em que há um, só no `"no-meio"`;
  *   vazia na coluna do tipo.
  */
@@ -38,7 +41,8 @@ import { LINHAS_CITADAS } from "./limites.js";
  */
 
 /**
- * O que se conta de um tipo. Só o `soltosErrados` conta o que não confere.
+ * O que se conta de um tipo. Só o `soltosErrados` conta o que não confere, e o que está em
+ * `recuperaveis` não está em nenhum dos outros.
  *
  * @typedef {object} ContadoresDoTipo
  * @property {number} celulasMarcadas As células inteiras com a pontuação que diz o que ele é.
@@ -46,6 +50,7 @@ import { LINHAS_CITADAS } from "./limites.js";
  * @property {number} textoMarcados Os com pontuação no meio de um texto.
  * @property {number} textoSoltos Os sem pontuação no meio de um texto.
  * @property {number} soltosErrados Os números sem pontuação do tamanho dele que não conferem.
+ * @property {number} recuperaveis As células que só conferem com os zeros à esquerda de volta.
  */
 
 /**
@@ -75,6 +80,7 @@ const criarContadoresDoTipo = () => ({
   textoMarcados: 0,
   textoSoltos: 0,
   soltosErrados: 0,
+  recuperaveis: 0,
 });
 
 /**
@@ -84,7 +90,11 @@ const criarContadoresDoTipo = () => ({
  */
 export const criarContadores = () => ({
   preenchidas: 0,
-  tipos: { cpf: criarContadoresDoTipo(), cnpj: criarContadoresDoTipo() },
+  tipos: {
+    cpf: criarContadoresDoTipo(),
+    "cpf-mascarado": criarContadoresDoTipo(),
+    cnpj: criarContadoresDoTipo(),
+  },
 });
 
 /**
@@ -100,9 +110,11 @@ export const contarCelula = (contadores, valor) => {
   // de uma coluna de documentos.
   if (texto === "") return;
   contadores.preenchidas += 1;
-  for (const { tipo, solto, inteiro, confere } of acharDocumentos(texto)) {
+  for (const { tipo, solto, inteiro, confere, recuperado } of acharDocumentos(texto)) {
     const doTipo = contadores.tipos[tipo];
-    if (!confere) {
+    if (recuperado) {
+      doTipo.recuperaveis += 1;
+    } else if (!confere) {
       if (solto) doTipo.soltosErrados += 1;
     } else if (inteiro) {
       doTipo[solto ? "celulasSoltas" : "celulasMarcadas"] += 1;
@@ -164,13 +176,18 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
     } else {
       resposta.coincidencias += soltos;
     }
+    // Completar qualquer número curto multiplicaria as coincidências: os zeros só voltam na coluna
+    // que já é do tipo sem contar com eles.
+    const recuperados = ehDaColuna ? doTipo.recuperaveis : 0;
+    celulas += recuperados;
     if (celulas + emTexto === 0) continue;
     resposta.achados.push({
       tipo,
       veredito: ehDaColuna ? "coluna" : "no-meio",
       celulas,
       emTexto,
-      distintos: { total: 0 },
+      recuperados,
+      distintos: tipo === "cpf-mascarado" ? null : { total: 0 },
       linhas: [],
     });
   }
@@ -181,8 +198,8 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
 
 /**
  * @typedef {object} ContagemDaColuna
- * @property {(valor: Valor, linha: number) => void} contar Conta uma célula, com o número da linha
- *   em que ela está.
+ * @property {(valor: Valor, linha: number) => number} contar Conta uma célula, com o número da
+ *   linha em que ela está. Devolve a combinação dos tipos que ela tem, pelas `MARCAS`.
  * @property {() => void} fechar Escreve os distintos em cada achado.
  */
 
@@ -190,7 +207,8 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
  * Abre a contagem de uma coluna que já foi julgada.
  *
  * @param {Veredito} veredito O dela; os achados recebem as linhas e os distintos.
- * @param {Record<Tipo, Distintos>} doArquivo Os distintos do arquivo, que recebem os dela.
+ * @param {Record<TipoComDistintos, Distintos>} doArquivo Os distintos do arquivo, que recebem os
+ *   dela.
  * @param {Uint32Array} sementes As da análise.
  * @returns {ContagemDaColuna} A contagem, ainda sem células.
  */
@@ -202,25 +220,32 @@ export const abrirContagem = ({ achados, comSoltos }, doArquivo, sementes) => {
 
   /** @type {ContagemDaColuna["contar"]} */
   const contar = (valor, linha) => {
-    for (const { tipo, numero, solto, confere } of acharDocumentos(textoDaCelula(valor))) {
+    let combinacao = 0;
+    for (const documento of acharDocumentos(textoDaCelula(valor))) {
+      const { tipo, numero, solto, confere, recuperado } = documento;
       const doTipo = porTipo[tipo];
       if (!doTipo || !confere || (solto && !comSoltos.includes(tipo))) continue;
-      const guardado = comoNumero(numero, sementes);
-      doTipo.distintos.guardar(guardado);
-      doArquivo[tipo].guardar(guardado);
-
       const { veredito, linhas } = doTipo.achado;
+      if (recuperado && veredito !== "coluna") continue;
+
+      combinacao |= MARCAS[tipo];
+      if (tipo !== "cpf-mascarado") {
+        const guardado = comoNumero(numero, sementes);
+        doTipo.distintos.guardar(guardado);
+        doArquivo[tipo].guardar(guardado);
+      }
       // Dois achados na mesma linha a citam uma vez só.
       if (veredito === "no-meio" && linhas.length < LINHAS_CITADAS && linhas.at(-1) !== linha) {
         linhas.push(linha);
       }
     }
+    return combinacao;
   };
 
   /** @type {ContagemDaColuna["fechar"]} */
   const fechar = () => {
     for (const { achado, distintos } of Object.values(porTipo)) {
-      achado.distintos = distintos.contar();
+      if (achado.distintos !== null) achado.distintos = distintos.contar();
     }
   };
 

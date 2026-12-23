@@ -37,6 +37,7 @@ const noMeio = (tipo, linhas, { celulas = 0, emTexto = 0, distintos }) => ({
   veredito: "no-meio",
   celulas,
   emTexto,
+  recuperados: 0,
   distintos: { total: distintos },
   linhas,
 });
@@ -101,7 +102,7 @@ describe("o documento numa coluna de texto livre", () => {
       ]),
     );
     assert.deepEqual(distintos, { cpf: { total: 3 }, cnpj: { total: 0 } });
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 3 } });
+    assert.deepEqual(pessoas, { base: "cpf", total: { total: 3 }, linhasForaDaBase: 0 });
   });
 
   it("tem no máximo as 100 primeiras linhas citadas, e todas contadas", async () => {
@@ -209,7 +210,7 @@ describe("o número sem pontuação", () => {
         { achados: [], coincidencias: 2 },
       );
       assert.deepEqual(item.distintos, { cpf: { total: 0 }, cnpj: { total: 0 } });
-      assert.deepEqual(item.pessoas, { base: null, total: null });
+      assert.deepEqual(item.pessoas, { base: null, total: null, linhasForaDaBase: 0 });
     });
   }
 
@@ -311,6 +312,7 @@ describe("a coluna de um tipo", () => {
         veredito: "coluna",
         celulas: 3,
         emTexto: 1,
+        recuperados: 0,
         distintos: { total: 4 },
         linhas: [],
       },
@@ -325,7 +327,7 @@ describe("a coluna de um tipo", () => {
       comVerificadorErrado(e),
     ]);
     assert.deepEqual(
-      achados.map(({ veredito, celulas, distintos }) => [veredito, celulas, distintos.total]),
+      achados.map(({ veredito, celulas, distintos }) => [veredito, celulas, distintos?.total]),
       [["coluna", 4, 4]],
     );
     assert.equal(coincidencias, 0);
@@ -339,6 +341,7 @@ describe("a coluna de um tipo", () => {
         veredito: "coluna",
         celulas: 3,
         emTexto: 0,
+        recuperados: 0,
         distintos: { total: 3 },
         linhas: [],
       },
@@ -366,12 +369,12 @@ describe("o que está acima dos dados", () => {
       noMeio("cnpj", [2], { emTexto: 1, distintos: 1 }),
     ]);
     assert.deepEqual(
-      tabela.colunas.map(({ achados }) => achados.map(({ distintos }) => distintos.total)),
+      tabela.colunas.map(({ achados }) => achados.map(({ distintos }) => distintos?.total)),
       [[], [2], []],
     );
     // O CPF do título que está também na coluna conta uma vez.
     assert.deepEqual(item.distintos, { cpf: { total: 3 }, cnpj: { total: 1 } });
-    assert.deepEqual(item.pessoas, { base: "cpf", total: { total: 3 } });
+    assert.deepEqual(item.pessoas, { base: "cpf", total: { total: 3 }, linhasForaDaBase: 0 });
   });
 
   it("nunca é uma coluna do tipo, mesmo com mais documentos do que nomes", async () => {

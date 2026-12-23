@@ -14,7 +14,7 @@ import { abrirContagem, contarCelula, criarContadores, julgar } from "./coluna.j
 import { criarDistintos, sortearSementes } from "./distintos.js";
 import { PROCURADOS } from "./formas.js";
 import { nomeDaAba, nomeDaColuna } from "./nomes.js";
-import { contarPessoas } from "./pessoas.js";
+import { contarPessoas, criarCombinacoes } from "./pessoas.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "../planilha/avisos.js" */
 /** @import { Cabecalho } from "../planilha/cabecalho.js" */
@@ -22,7 +22,7 @@ import { contarPessoas } from "./pessoas.js";
 /** @import { EventoFimDaTabela, EventoTabela, Linha } from "../planilha/tabela.js" */
 /** @import { Achado, ContagemDaColuna, Contadores, Veredito } from "./coluna.js" */
 /** @import { Contagem, Distintos } from "./distintos.js" */
-/** @import { Tipo } from "./formas.js" */
+/** @import { Tipo, TipoComDistintos } from "./formas.js" */
 /** @import { Pessoas } from "./pessoas.js" */
 
 /**
@@ -56,8 +56,8 @@ import { contarPessoas } from "./pessoas.js";
  * @property {number} arquivo A posição na lista, a partir de 1.
  * @property {Tipo[]} procurados Os tipos procurados, também quando nada foi achado.
  * @property {TabelaAnalisada[]} tabelas As tabelas, na ordem do arquivo.
- * @property {Record<Tipo, Contagem>} distintos Os valores diferentes do arquivo inteiro: o que se
- *   repete noutra coluna ou noutra aba conta uma vez.
+ * @property {Record<TipoComDistintos, Contagem>} distintos Os valores diferentes do arquivo
+ *   inteiro: o que se repete noutra coluna ou noutra aba conta uma vez.
  * @property {Pessoas} pessoas De quantas pessoas são os dados.
  * @property {Aviso[]} avisos Os do leitor que não pertencem a uma tabela.
  */
@@ -220,11 +220,19 @@ const julgarArquivo = async (blob, reducoes) => {
 // --- Segunda leitura: quantos valores distintos há, e em que linhas ---
 
 /**
+ * O que se conta no arquivo inteiro.
+ *
+ * @typedef {object} ContagemDoArquivo
+ * @property {Record<TipoComDistintos, Distintos>} distintos Os valores distintos.
+ * @property {number[]} combinacoes Quantas linhas há em cada combinação de tipos.
+ */
+
+/**
  * Abre a contagem de uma tabela que já foi julgada.
  *
  * @param {EventoTabela} inicio O evento que a abriu no leitor.
  * @param {TabelaJulgada | undefined} julgada O que a primeira leitura disse dela.
- * @param {Record<Tipo, Distintos>} doArquivo Os distintos do arquivo, que recebem os dela.
+ * @param {ContagemDoArquivo} doArquivo A do arquivo, que recebe a dela.
  * @param {Uint32Array} sementes As da análise.
  * @returns {{ contar: (linhas: Linha[]) => void, fechar: () => void }} A contagem. Fechá-la escreve
  *   o total em cada achado da tabela.
@@ -234,13 +242,23 @@ const abrirContagemDaTabela = (inicio, julgada, doArquivo, sementes) => {
   /** @type {(ContagemDaColuna | undefined)[]} */
   const porColuna = [];
   for (const [posicao, veredito] of julgada?.vereditos ?? []) {
-    porColuna[posicao - 1] = abrirContagem(veredito, doArquivo, sementes);
+    porColuna[posicao - 1] = abrirContagem(veredito, doArquivo.distintos, sementes);
   }
 
+  /**
+   * @param {number} combinacao Os tipos que uma linha inteira tem.
+   * @returns {void}
+   */
+  const anotarLinha = (combinacao) => {
+    doArquivo.combinacoes[combinacao] = (doArquivo.combinacoes[combinacao] ?? 0) + 1;
+  };
+
   if (julgada && julgada.foraDosDados.achados.length > 0) {
-    const foraDosDados = abrirContagem(julgada.foraDosDados, doArquivo, sementes);
+    const foraDosDados = abrirContagem(julgada.foraDosDados, doArquivo.distintos, sementes);
     for (const { numero, valores } of linhasForaDosDados(inicio)) {
-      for (const valor of valores) foraDosDados.contar(valor, numero);
+      let combinacao = 0;
+      for (const valor of valores) combinacao |= foraDosDados.contar(valor, numero);
+      anotarLinha(combinacao);
     }
     foraDosDados.fechar();
   }
@@ -252,9 +270,12 @@ const abrirContagemDaTabela = (inicio, julgada, doArquivo, sementes) => {
   const contar = (linhas) => {
     if (porColuna.length === 0) return;
     for (const { numero, posicoes, valores } of linhas) {
+      let combinacao = 0;
       for (const [indice, valor] of valores.entries()) {
-        porColuna[/** @type {number} */ (posicoes[indice]) - 1]?.contar(valor, numero);
+        const daColuna = porColuna[/** @type {number} */ (posicoes[indice]) - 1];
+        if (daColuna) combinacao |= daColuna.contar(valor, numero);
       }
+      anotarLinha(combinacao);
     }
   };
 
@@ -273,7 +294,7 @@ const abrirContagemDaTabela = (inicio, julgada, doArquivo, sementes) => {
  *
  * @param {Blob} blob O arquivo.
  * @param {TabelaJulgada[]} julgadas O que a primeira leitura disse; os achados recebem os totais.
- * @param {Record<Tipo, Distintos>} doArquivo Os distintos do arquivo, a preencher.
+ * @param {ContagemDoArquivo} doArquivo A do arquivo, a preencher.
  * @param {Uint32Array} sementes As da análise.
  * @param {Partial<Limites>} reducoes Limites menores.
  * @returns {Promise<MotivoDeRecusa | null>} A recusa do leitor, se o arquivo deixou de poder ser
@@ -322,7 +343,11 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
   if ("motivo" in julgado) return { tipo: "recusa", arquivo, motivo: julgado.motivo };
   const { julgadas, avisos } = julgado;
 
-  const doArquivo = { cpf: criarDistintos(sementes), cnpj: criarDistintos(sementes) };
+  /** @type {ContagemDoArquivo} */
+  const doArquivo = {
+    distintos: { cpf: criarDistintos(sementes), cnpj: criarDistintos(sementes) },
+    combinacoes: criarCombinacoes(),
+  };
   const haOQueContar = julgadas.some(
     ({ vereditos, foraDosDados }) => vereditos.size > 0 || foraDosDados.achados.length > 0,
   );
@@ -331,14 +356,17 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
     if (motivo !== null) return { tipo: "recusa", arquivo, motivo };
   }
 
-  const distintos = { cpf: doArquivo.cpf.contar(), cnpj: doArquivo.cnpj.contar() };
+  const distintos = {
+    cpf: doArquivo.distintos.cpf.contar(),
+    cnpj: doArquivo.distintos.cnpj.contar(),
+  };
   return {
     tipo: "planilha",
     arquivo,
     procurados: [...PROCURADOS],
     tabelas: julgadas.map(({ tabela }) => tabela),
     distintos,
-    pessoas: contarPessoas(distintos),
+    pessoas: contarPessoas(distintos, doArquivo.combinacoes),
     avisos,
   };
 };

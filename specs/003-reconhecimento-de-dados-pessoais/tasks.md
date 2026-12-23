@@ -68,11 +68,11 @@ PR: 1 de 1.
 
 Entrega: o documento sem o zero à esquerda é recuperado, e o CPF mascarado é listado.
 
-- [ ] `coluna.js` e `formas.js`: até 3 zeros de volta no CPF e até 2 no CNPJ, só na coluna do tipo, com a contagem de recuperados. — RF-05
-- [ ] `formas.js` e `coluna.js`: o CPF mascarado, na célula inteira e no meio de um texto, também somado aos outros documentos na coluna mista. — RF-06, RF-08, RF-09
-- [ ] `pessoas.js`: as linhas fora da base, com o CPF mascarado como primeiro caso. — RF-14, RF-15
-- [ ] `test/analise/zero-a-esquerda.test.js` e `test/analise/mascarado.test.js`: cada quantidade de zeros e uma a mais, número e texto, o mesmo documento com e sem o zero, número curto numa coluna que não é do tipo; cada máscara, planilha só com mascarados e linhas sem CPF inteiro. — RF-05, RF-06, RF-14, RF-15
-- [ ] Portão.
+- [x] `coluna.js` e `formas.js`: até 3 zeros de volta no CPF e até 2 no CNPJ, só na coluna do tipo, com a contagem de recuperados. — RF-05
+- [x] `formas.js` e `coluna.js`: o CPF mascarado, na célula inteira e no meio de um texto, também somado aos outros documentos na coluna mista. — RF-06, RF-08, RF-09
+- [x] `pessoas.js`: as linhas fora da base, com o CPF mascarado como primeiro caso. — RF-14, RF-15
+- [x] `test/analise/zero-a-esquerda.test.js` e `test/analise/mascarado.test.js`: cada quantidade de zeros e uma a mais, número e texto, o mesmo documento com e sem o zero, número curto numa coluna que não é do tipo; cada máscara, planilha só com mascarados e linhas sem CPF inteiro. — RF-05, RF-06, RF-14, RF-15
+- [x] Portão: verde, com 1117 testes, 169 deles da análise.
 
 ## Etapa 5 — E-mail e telefone
 
