@@ -34,13 +34,13 @@ Entrega: `lerPlanilha` lê um CSV em UTF-8 e devolve os eventos. Até a Etapa 2,
 ## Etapa 2 — Cabeçalho
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#5).
 
 Entrega: cada coluna sai com o nome, e a dúvida é declarada.
 
-- [ ] `cabecalho.js`: a linha candidata, os padrões de dado e as três respostas; `tabela.js` guarda a amostra e devolve as linhas anteriores. — RF-04, RF-05, ADR-6
-- [ ] `test/planilha/cabecalho.test.js`: cabeçalho na primeira linha, título e data antes dele, nomes vazios e repetidos, primeira linha com cada tipo de dado, lista só de nomes, tabela de uma linha e tabela menor que a amostra. — RF-04, RF-05
-- [ ] Portão.
+- [x] `cabecalho.js`: a linha candidata, os padrões de dado e as três respostas; `tabela.js` guarda a amostra e devolve as linhas anteriores. — RF-04, RF-05, ADR-6
+- [x] `test/planilha/cabecalho.test.js`: cabeçalho na primeira linha, título e data antes dele, nomes vazios e repetidos, primeira linha com cada tipo de dado, lista só de nomes, tabela de uma linha e tabela menor que a amostra. — RF-04, RF-05
+- [x] Portão. — 2026-12-22: 424 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 3 — CSV como ele vem
 

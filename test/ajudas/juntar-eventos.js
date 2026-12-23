@@ -18,6 +18,8 @@ import assert from "node:assert/strict";
  * @typedef {object} TabelaJunta
  * @property {EventoTabela} inicio O evento que abriu a tabela.
  * @property {Linha[]} linhas As linhas de todos os lotes.
+ * @property {Linha[]} todas As linhas preenchidas do arquivo, seja qual for o papel de cada uma:
+ *   as anteriores, a do cabeçalho e as dos lotes.
  * @property {number[]} lotes Quantas linhas veio em cada lote.
  * @property {EventoFimDaTabela} fim O evento que a fechou.
  */
@@ -31,6 +33,26 @@ import assert from "node:assert/strict";
  */
 
 /**
+ * Refaz a linha do cabeçalho a partir do nome das colunas.
+ *
+ * @param {EventoTabela} inicio O evento que abriu a tabela.
+ * @returns {Linha[]} A linha; nenhuma, se não há cabeçalho.
+ */
+const linhaDoCabecalho = ({ linhaDoCabecalho: numero, colunas }) => {
+  if (numero === null) return [];
+  const comNome = colunas.flatMap(({ posicao, nome }) =>
+    nome === null ? [] : [{ posicao, nome }],
+  );
+  return [
+    {
+      numero,
+      posicoes: comNome.map(({ posicao }) => posicao),
+      valores: comNome.map(({ nome }) => nome),
+    },
+  ];
+};
+
+/**
  * Percorre uma leitura até o fim.
  *
  * @param {AsyncIterable<Evento>} eventos O que `lerPlanilha` devolveu.
@@ -40,7 +62,7 @@ import assert from "node:assert/strict";
 export const juntarEventos = async (eventos) => {
   /** @type {Leitura} */
   const leitura = { arquivo: null, tabelas: [], avisos: null, recusa: null };
-  /** @type {Omit<TabelaJunta, "fim"> | null} */
+  /** @type {Omit<TabelaJunta, "fim" | "todas"> | null} */
   let aberta = null;
   let acabou = false;
 
@@ -63,7 +85,15 @@ export const juntarEventos = async (eventos) => {
         break;
       case "fim-da-tabela":
         assert.ok(aberta, "o fim da tabela veio sem ela");
-        leitura.tabelas.push({ ...aberta, fim: evento });
+        leitura.tabelas.push({
+          ...aberta,
+          todas: [
+            ...aberta.inicio.anteriores,
+            ...linhaDoCabecalho(aberta.inicio),
+            ...aberta.linhas,
+          ],
+          fim: evento,
+        });
         aberta = null;
         break;
       case "recusa":

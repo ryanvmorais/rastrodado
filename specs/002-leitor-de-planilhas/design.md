@@ -349,9 +349,16 @@ As metas do RNF-01 e do RNF-02, os 50 CSVs inéditos e os XLSX salvos pelo Excel
 3. **O separador só vale se a largura mais comum da amostra é maior que 1 (RF-07).** Sem isso, uma lista de um valor por linha com vírgula em alguns deles seria dividida. No empate com a largura 1, vale a maior: um título acima do cabeçalho não esconde a tabela.
 4. **O `limites.js` traz também o tamanho da amostra do separador e o dos lotes.** Eles não tiram nada do resultado, e por isso não têm aviso (RNF-05). Ficam ali para os testes os reduzirem pelo mesmo argumento.
 5. **O `csv/codificacao.js` existe desde a Etapa 1,** com a leitura do fluxo em UTF-8. A descoberta das outras codificações continua na Etapa 3.
+6. **Uma coluna sem nome não prova o cabeçalho (RF-05, ADR-6).** Se a primeira linha tem a célula vazia e as de baixo têm dado, a resposta continua incerta: um campo não preenchido é comum também em dado. A maioria se conta sobre as células preenchidas da coluna, porque a vazia não aparece na linha (ADR-4).
+7. **O CPF e o CNPJ com toda a pontuação contam como dado pela forma (RF-05).** Os verificadores só são conferidos sem a pontuação completa, quando um código qualquer teria a mesma forma. Um documento digitado errado também não é nome de coluna.
+8. **Mês e ano ("01/2025") e dois anos ("2024-2025") são nome, e não dado (RF-04).** São títulos comuns de coluna, e o segundo tem a forma de um telefone sem DDD.
+9. **Uma célula com mais de 254 caracteres não é comparada com os padrões (RF-17).** É o tamanho máximo de um e-mail, o mais longo dos tipos. Numa célula de milhões de caracteres, a repetição dos padrões estoura a pilha, e a leitura acabaria em `falha-interna`.
 
 ## Notas de implementação
 
 - **CSV em UTF-8, no Node (Etapa 1):** um arquivo inventado de 91 MB, com 1 milhão de linhas, 7 colunas e uma célula de duas linhas em cada uma, foi lido em 1,6 s, com pico de 185 MB no processo.
 - **Pedaços pequenos nos testes:** com a amostra de tamanho normal, um arquivo pequeno entregue byte a byte chegaria inteiro ao leitor de linhas. Por isso esses casos reduzem a amostra à primeira linha.
 - **Sabotagens da Etapa 1:** 57, uma por vez e desfeitas, todas vermelhas, e cada um dos 48 testes ficou vermelho em pelo menos uma. Na entrada (10), nos avisos (4), na leitura do fluxo (6), no separador (14), nas aspas e linhas (12) e na tabela (11). Uma guarda que nenhuma sabotagem derrubava, a do arquivo que acaba em quebra de linha, era redundante e saiu.
+- **Cabeçalho (Etapa 2):** a amostra adia o evento `tabela` até 30 linhas preenchidas ou o fim do arquivo. Uma leitura interrompida antes disso ainda entrega a tabela, se já chegou alguma linha. Num arquivo inventado de 76 MB e 1 milhão de linhas, a leitura passou de 0,86 s para 0,89 s.
+- **Testes da Etapa 1 com o cabeçalho:** os que tratam de texto e linhas passaram a conferir todas as linhas do arquivo, seja qual for o papel de cada uma. Assim eles também provam que nenhuma se perde.
+- **Sabotagens da Etapa 2:** 76, uma por vez e desfeitas, todas vermelhas: nos padrões de dado (32), na regra do cabeçalho (11), na tabela (26) e, para os testes de CSV que mudaram, na entrada e no separador (7). Todo teste novo ou mudado ficou vermelho em pelo menos uma.
