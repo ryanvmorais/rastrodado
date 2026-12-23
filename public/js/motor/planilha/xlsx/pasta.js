@@ -60,9 +60,6 @@ const NO_DESENHO = new Map([
   ["relIds", "caixas-de-texto"],
 ]);
 
-// Uma aba tem até dois desenhos no formato antigo: o das notas e o do cabeçalho de impressão.
-const DESENHOS_ANTIGOS = 2;
-
 /**
  * @typedef {object} Relacao
  * @property {string | null} id Como a parte de origem a cita.
@@ -267,11 +264,13 @@ export const procurarConteudos = async (zip, aba, limites, aoAchar) => {
   if (doTipo("comments").length + doTipo("threadedComment").length > 0) aoAchar("comentarios");
   // A imagem de fundo e a prévia de um arquivo inserido.
   if (doTipo("image").length > 0) aoAchar("imagens");
-  for (const { alvo } of doTipo("vmlDrawing").slice(0, DESENHOS_ANTIGOS)) {
+  // Os desenhos no formato antigo: o das notas e o do cabeçalho de impressão.
+  for (const { alvo } of doTipo("vmlDrawing")) {
     const doDesenho = await lerRelacoes(zip, alvo, limites);
     if (doDesenho.some(({ tipo }) => tipo === "image")) aoAchar("imagens");
   }
-  // O padrão só aceita um.
-  const [desenho] = doTipo("drawing");
-  if (desenho) await procurarNoDesenho(zip, desenho.alvo, limites, aoAchar);
+  // O padrão só aceita um. Se há outros, também não são lidos, e o aviso tem de contar com eles.
+  for (const { alvo } of doTipo("drawing")) {
+    await procurarNoDesenho(zip, alvo, limites, aoAchar);
+  }
 };

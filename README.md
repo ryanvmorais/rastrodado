@@ -12,11 +12,19 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
 
-> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e duas partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ e a leitura de planilhas. Esta lê CSV e XLSX, com todas as abas e o que estiver oculto nelas; comentários, caixas de texto, imagens e gráficos não são lidos, e um aviso diz em que aba eles estão. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e duas partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ e a leitura de planilhas CSV e XLSX. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
 Este número pode ser um CPF ou um CNPJ? É a primeira pergunta que o motor responde. O módulo [digitos.js](public/js/motor/digitos.js) confere os dois dígitos verificadores, também no CNPJ com letras, e recusa a sequência de um caractere só, como `00000000000`. Dígito verificador certo não prova que o documento existe, só que ele não é uma sequência qualquer.
+
+Antes disso, é preciso abrir a planilha. O [ler-planilha.js](public/js/motor/planilha/ler-planilha.js) lê CSV, TSV e TXT com colunas separadas, XLSX e XLSM, e reconhece o formato pelo conteúdo, não pela extensão. Ele descobre a codificação, o separador e a linha do cabeçalho, e diz quando o cabeçalho é incerto. No XLSX, lê todas as abas, com as linhas, as colunas e as abas ocultas.
+
+O que ele não lê, ele diz:
+
+- **Recusa, com o motivo:** XLS antigo, XLSB, ODS, arquivo protegido por senha e HTML salvo com extensão de planilha.
+- **Aviso, com a aba:** comentários, caixas de texto, imagens e gráficos. Só as células são lidas.
+- **Leitura incompleta:** se o arquivo está danificado ou passa de um limite do leitor, sai o que foi lido, com essa marca.
 
 O motor roda igual no navegador e no Node, sem biblioteca e sem build: o arquivo do repositório é o que se executa, e qualquer pessoa pode lê-lo.
 

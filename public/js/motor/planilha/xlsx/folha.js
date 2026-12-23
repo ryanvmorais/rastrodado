@@ -45,6 +45,9 @@ const ANTES_DO_A = "A".charCodeAt(0) - 1;
 // minutos.
 const NUMERO = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 
+// Sem ponto nem expoente: só nele cada algarismo escrito tem de voltar igual.
+const INTEIRO = /^[+-]?\d+$/;
+
 // As duas formas que o padrão aceita. O Excel grava a primeira.
 const VERDADEIROS = ["1", "true"];
 const FALSOS = ["0", "false"];
@@ -67,16 +70,31 @@ const lerColuna = (endereco) => {
 };
 
 /**
+ * Diz se um inteiro, guardado como número, sai com outros algarismos.
+ *
+ * O Excel para em 15, mas outros programas gravam por extenso um identificador mais longo.
+ *
+ * @param {string} texto O que a célula traz, sem espaços em volta.
+ * @param {number} numero O número que ele deu.
+ * @returns {boolean} `true` se algum algarismo se perdeu.
+ */
+const perdeAlgarismos = (texto, numero) => {
+  if (Number.isSafeInteger(numero) || !INTEIRO.test(texto)) return false;
+  // O sinal de mais e os zeros à esquerda não mudam o valor.
+  return String(numero) !== texto.replace(/^\+/, "").replace(/^(-?)0+/, "$1");
+};
+
+/**
  * Lê um número.
  *
  * @param {string} texto O que a célula traz.
- * @returns {Valor} O número, ou o texto se ele não se lê como número.
+ * @returns {Valor} O número, ou o texto se ele não se lê como número ou se perderia algarismos.
  */
 const lerNumero = (texto) => {
   if (!NUMERO.test(texto.trim())) return texto;
   const numero = Number(texto);
   // Um expoente que não cabe viraria infinito, e o que está no arquivo se perderia.
-  return Number.isFinite(numero) ? numero : texto;
+  return Number.isFinite(numero) && !perdeAlgarismos(texto.trim(), numero) ? numero : texto;
 };
 
 /**

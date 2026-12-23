@@ -1,6 +1,6 @@
 ---
 feature: Leitor de planilhas, de CSV e XLSX para tabelas, com aviso de tudo o que não foi lido
-status: em andamento
+status: concluído
 date: 2026-12-22
 related:
   - 001-fundacao/requirements.md
@@ -157,6 +157,9 @@ O erro mais caro é o silencioso. Uma linha descartada ou uma aba pulada sem avi
 - **Given** um número inteiro de até 15 dígitos gravado em notação científica, como `1.2345678901E10`
   **When** o XLSX é lido
   **Then** ele sai por extenso, `12345678901`.
+- **Given** um número inteiro gravado por extenso, com mais algarismos do que um número guarda, como `12345678901234567890`
+  **When** o XLSX é lido
+  **Then** ele sai como texto, com todos os algarismos.
 - **Given** uma célula com data
   **When** o XLSX é lido
   **Then** sai o número gravado, sem conversão para data.
@@ -266,7 +269,7 @@ Nenhuma.
 6. O leitor é quem acha o cabeçalho, para a página e a linha de comando não divergirem. As linhas anteriores a ele são devolvidas, porque um título também pode ter dado pessoal.
 7. Sem cabeçalho reconhecível, a coluna fica só com a posição: tomar a primeira linha como nome poria o dado de alguém no título da coluna.
 8. O leitor não corrige valores. Ele informa se era número ou texto, e decidir se faltou um zero cabe a quem reconhece o documento.
-9. O corte de 15 dígitos do RF-11 é a precisão do Excel: além dela, o próprio arquivo já perdeu dígitos.
+9. O corte de 15 dígitos do RF-11 é a precisão do Excel: além dela, o arquivo que ele grava já perdeu dígitos. Outros programas gravam o inteiro longo por extenso, e ele sai como texto: um identificador arredondado seria outro.
 10. Linha torta e aspa sem fechamento não descartam nada, porque uma aspa perdida poderia engolir o resto do arquivo.
 11. A leitura interrompida devolve o que leu, com a marca de incompleta: recusar tudo esconderia o que já se sabe.
 12. Separador e codificação são sempre automáticos, e o resultado diz quais foram usados. Não há opção para informá-los à mão.

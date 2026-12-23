@@ -61,18 +61,20 @@ import { lerTextos } from "./xlsx/textos.js";
  *
  * @param {Tabela} tabela A tabela.
  * @param {AsyncIterable<LinhaLida[]>} lotes As linhas, aos poucos.
+ * @param {() => unknown[]} [outrasFalhas] Diz, se a leitura for interrompida, o que mais falhou: a
+ *   tabela sai com o aviso de cada falha.
  * @returns {AsyncGenerator<EventoDaTabela, boolean, undefined>} Os eventos da tabela. Devolve
  *   `true` se todas as linhas chegaram, e falta fechá-la; se a leitura foi interrompida, ela já
  *   saiu fechada como incompleta.
  * @throws {unknown} O que interrompeu a leitura, se não chegou nenhuma linha.
  */
-async function* encherTabela(tabela, lotes) {
+async function* encherTabela(tabela, lotes, outrasFalhas = () => []) {
   try {
     for await (const lidas of lotes) yield* tabela.receber(lidas);
     return true;
   } catch (erro) {
     if (!tabela.temLinhas()) throw erro;
-    yield* tabela.interromper(erro);
+    yield* tabela.interromper([...outrasFalhas(), erro]);
     return false;
   }
 }
@@ -201,12 +203,12 @@ async function* lerAba(aberto, aba, limites) {
   if (!aba.entrada) throw new FalhaDeLeitura("parte-corrompida");
   const tabela = criarTabela(aba, limites);
   // Antes das linhas: se a leitura delas parar no meio, o aviso do resto da aba já está dado.
-  /** @type {unknown} */
-  let falha = null;
+  /** @type {unknown[]} */
+  const foraDasCelulas = [];
   try {
     await procurarConteudos(zip, aba.entrada, limites, tabela.apontarConteudo);
   } catch (erro) {
-    falha = erro;
+    foraDasCelulas.push(erro);
   }
 
   let usouLista = false;
@@ -234,13 +236,18 @@ async function* lerAba(aberto, aba, limites) {
     },
     aoOcultarColunas: tabela.ocultar,
   });
-  const chegaram = yield* encherTabela(tabela, linhas);
-  if (!chegaram) return true;
+  /**
+   * @returns {unknown[]} O que falhou além das linhas. Se a lista não confere, nem os textos que
+   *   saíram dela são certos, e só no fim se sabe se a aba a usou.
+   */
+  const outrasFalhas = () =>
+    usouLista && lista.falha !== null ? [...foraDasCelulas, lista.falha] : foraDasCelulas;
 
-  // Se a lista não confere, nem os textos que saíram dela são certos: só no fim se sabe.
-  if (usouLista) falha ??= lista.falha;
-  if (falha !== null) {
-    yield* tabela.interromper(falha);
+  const chegaram = yield* encherTabela(tabela, linhas, outrasFalhas);
+  if (!chegaram) return true;
+  const falhas = outrasFalhas();
+  if (falhas.length > 0) {
+    yield* tabela.interromper(falhas);
     return true;
   }
   // Sem células, só vira tabela a aba que tem um aviso, que não teria onde sair.

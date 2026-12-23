@@ -137,7 +137,7 @@ export const motivoDaRecusa = (erro) => {
  *   linhas chegam em ordem crescente, e a repetida conta uma vez.
  * @property {(conteudo: Conteudo) => void} apontarConteudo Anota o que a aba tem fora das células.
  *   O repetido conta uma vez.
- * @property {(aviso: Aviso) => void} registrar Guarda um aviso já pronto.
+ * @property {(aviso: Aviso) => void} registrar Guarda um aviso já pronto. O repetido conta uma vez.
  * @property {() => Aviso[]} listar Os avisos, um por código contado.
  * @property {() => boolean} completa `false` se algum aviso diz que falta algo na tabela.
  */
@@ -199,7 +199,8 @@ export const criarAvisos = (aba, limites) => {
       conteudos.add(conteudo);
     },
     registrar: (aviso) => {
-      prontos.push(aviso);
+      const texto = JSON.stringify(aviso);
+      if (!prontos.some((pronto) => JSON.stringify(pronto) === texto)) prontos.push(aviso);
     },
     listar,
     completa: () => !listar().some(({ codigo }) => DEIXAM_INCOMPLETA.has(codigo)),

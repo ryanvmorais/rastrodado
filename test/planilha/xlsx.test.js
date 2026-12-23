@@ -106,30 +106,47 @@ describe("os eventos de um XLSX", () => {
 });
 
 describe("a mesma tabela em CSV e em XLSX", () => {
-  it("dá as mesmas colunas, linhas e valores", async () => {
-    const celulas = [
-      ["Clientes de 2025", "", ""],
-      ["nome", "cidade", "e-mail"],
-      ["Ana Lima", "Recife", "ana@exemplo.com"],
-      ["", "", ""],
-      ["Beto", "", "beto@exemplo.com"],
-      ["Caio & Filhos", "Belém", "caio@exemplo.com"],
-    ];
-    const linhas = celulas.map((valores, i) => {
-      const escritas = valores.map((valor, j) =>
-        valor === "" ? "" : celulaDeTexto(`${"ABC"[j]}${i + 1}`, valor.replaceAll("&", "&amp;")),
-      );
-      return `<row r="${i + 1}">${escritas.join("")}</row>`;
-    });
-    const doXlsx = unicaTabela(await lerLinhas(linhas.join("")));
-    const doCsv = unicaTabela(await ler(celulas.map((valores) => valores.join(";")).join("\n")));
+  for (const { caso, celulas, numeros } of [
+    {
+      caso: "com título, linha em branco e célula vazia",
+      celulas: [
+        ["Clientes de 2025", "", ""],
+        ["nome", "cidade", "e-mail"],
+        ["Ana Lima", "Recife", "ana@exemplo.com"],
+        ["", "", ""],
+        ["Beto", "", "beto@exemplo.com"],
+        ["Caio & Filhos", "Belém", "caio@exemplo.com"],
+      ],
+      numeros: [3, 5, 6],
+    },
+    {
+      // No XLSX, a célula vazia do fim do cabeçalho não está no arquivo.
+      caso: "com a última coluna sem nome, preenchida só na segunda linha de dados",
+      celulas: [
+        ["nome", "cidade", ""],
+        ["Ana Lima", "Recife", ""],
+        ["Beto", "Olinda", "ligar depois"],
+      ],
+      numeros: [2, 3],
+    },
+  ]) {
+    it(`dá as mesmas colunas, linhas e valores: ${caso}`, async () => {
+      const linhas = celulas.map((valores, i) => {
+        const escritas = valores.map((valor, j) =>
+          valor === "" ? "" : celulaDeTexto(`${"ABC"[j]}${i + 1}`, valor.replaceAll("&", "&amp;")),
+        );
+        return `<row r="${i + 1}">${escritas.join("")}</row>`;
+      });
+      const doXlsx = unicaTabela(await lerLinhas(linhas.join("")));
+      const doCsv = unicaTabela(await ler(celulas.map((valores) => valores.join(";")).join("\n")));
 
-    assert.deepEqual(
-      doXlsx.linhas.map(({ numero }) => numero),
-      [3, 5, 6],
-    );
-    assert.deepEqual({ ...doXlsx, inicio: { ...doXlsx.inicio, nome: null } }, doCsv);
-  });
+      assert.deepEqual(
+        doXlsx.linhas.map(({ numero }) => numero),
+        numeros,
+      );
+      assert.deepEqual({ ...doXlsx, inicio: { ...doXlsx.inicio, nome: null } }, doCsv);
+    });
+  }
 });
 
 describe("as abas", () => {
@@ -261,7 +278,10 @@ describe("as linhas e as células", () => {
           `<row r="3">${celulaDeTexto("A3", "Beto")}<c r="B3"><v>31</v></c><c r="D3"><v>7</v></c></row>`,
       ),
     );
-    assert.equal(inicio.colunas.length, 2);
+    assert.deepEqual(
+      inicio.colunas.map(({ nome }) => nome),
+      ["nome", "idade", null, null],
+    );
     assert.deepEqual(linhas, [
       comValores(2, { 1: "Ana" }),
       comValores(3, { 1: "Beto", 2: 31, 4: 7 }),

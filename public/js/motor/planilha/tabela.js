@@ -52,7 +52,8 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  * @property {Cabecalho} cabecalho Se a tabela tem cabeçalho. Com `"incerto"`, as colunas trazem o
  *   nome, e quem o mostra decide se confia nele.
  * @property {number | null} linhaDoCabecalho O número dela no arquivo; `null` se está ausente.
- * @property {Coluna[]} colunas As colunas, na ordem.
+ * @property {Coluna[]} colunas As colunas, na ordem. No XLSX, vão até a última com dados na amostra
+ *   que decide o cabeçalho, mesmo que ele não dê nome a ela.
  * @property {Linha[]} anteriores As linhas acima da tabela, como um título; não saem nos lotes.
  */
 
@@ -69,7 +70,7 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  * @property {number} totalDeLinhas Quantas linhas saíram nos lotes.
  * @property {number} totalDeColunas Inclui as que passam do cabeçalho.
  * @property {number[]} ocultasAlemDoCabecalho As posições das colunas ocultas que têm dados e não
- *   estão nas `colunas` da tabela, porque passam do cabeçalho. Sempre vazia no CSV.
+ *   estão nas `colunas` da tabela, que só vão até onde a amostra vai. Sempre vazia no CSV.
  * @property {number | null} ultimaLinha O número da última linha lida; `null` se não houve nenhuma.
  * @property {Aviso[]} avisos Os avisos desta tabela.
  */
@@ -81,8 +82,8 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  * @property {(lidas: LinhaLida[]) => Generator<EventoDaTabela, void, undefined>} receber Recebe as
  *   próximas linhas e entrega os lotes que se completaram.
  * @property {() => Generator<EventoDaTabela, void, undefined>} fechar Entrega o que falta e o fim.
- * @property {(erro: unknown) => Generator<EventoDaTabela, void, undefined>} interromper Fecha a
- *   tabela como incompleta, com o que já foi lido e o aviso do que houve.
+ * @property {(erros: unknown[]) => Generator<EventoDaTabela, void, undefined>} interromper Fecha a
+ *   tabela como incompleta, com o que já foi lido e o aviso de cada coisa que houve.
  * @property {(codigo: CodigoContado, quantidade: number) => void} contar Soma a um aviso da tabela
  *   o que só quem lê os bytes vê.
  * @property {(primeira: number, ultima: number) => void} ocultar Marca uma faixa de colunas como
@@ -212,7 +213,9 @@ export const criarTabela = ({ posicao: aba, nome, oculta }, limites) => {
     const linhas = lidas.map(({ linha }) => linha);
     const { cabecalho, indice } = acharCabecalho(linhas);
     const primeira = lidas[indice];
-    larguraEsperada = primeira?.largura ?? primeira?.linha.posicoes.at(-1) ?? 0;
+    // Um XLSX não grava a célula vazia no fim do cabeçalho: a coluna sem nome só aparece nos dados.
+    const ultimas = lidas.slice(indice).map(({ linha }) => linha.posicoes.at(-1) ?? 0);
+    larguraEsperada = primeira?.largura ?? Math.max(0, ...ultimas);
     totalDeColunas = larguraEsperada;
     const anteriores = linhas.slice(0, indice);
     anteriores.forEach(anotarOcultas);
@@ -281,8 +284,8 @@ export const criarTabela = ({ posicao: aba, nome, oculta }, limites) => {
   };
 
   /** @type {Tabela["interromper"]} */
-  const interromper = function* (erro) {
-    avisos.registrar(avisoDaFalha(erro, aba));
+  const interromper = function* (erros) {
+    for (const erro of erros) avisos.registrar(avisoDaFalha(erro, aba));
     yield* fechar();
   };
 
