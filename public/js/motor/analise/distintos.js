@@ -22,8 +22,8 @@
 // As contas com bits só veem 32 deles: um número maior é tratado em duas partes.
 const DOIS_A_32 = 2 ** 32;
 
-// O valor inicial de um `Float64Array`. Nenhum documento vira zero: o de algarismos todos iguais
-// não é aceito como documento, e os códigos são negativos.
+// O valor inicial de um `Float64Array`. Nenhum valor vira zero: o documento de algarismos todos
+// iguais não é aceito, um telefone não começa por zero, e os códigos são negativos.
 const VAZIO = 0;
 
 // Uma aba pode ter 16.384 colunas, e cada uma tem a sua tabela: ela começa pequena.
@@ -67,10 +67,10 @@ const resumir = (texto, sementes) => {
 };
 
 /**
- * Transforma um documento ou um e-mail num número.
+ * Transforma um documento, um e-mail ou um telefone num número.
  *
- * @param {string} valor O documento sem pontuação e com as letras em maiúsculas, ou o e-mail em
- *   minúsculas.
+ * @param {string} valor O documento sem pontuação e com as letras em maiúsculas, o e-mail em
+ *   minúsculas ou só os algarismos do telefone.
  * @param {Uint32Array} sementes As da análise.
  * @returns {number} Os próprios algarismos, exatos, ou o código do que tem letras. O código sai
  *   negativo, e por isso nunca é igual a um CNPJ só de algarismos.

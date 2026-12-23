@@ -358,11 +358,13 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 
 ## Desvios
 
-1. **O nome é procurado com mais largueza do que a célula (RF-18).** No nome de uma coluna ou de uma aba, o CPF e o CNPJ são achados também colados a uma letra (`CPF123...`) e com espaço, ponto, barra ou hífen no lugar de qualquer pontuação. O Excel não aceita a barra no nome de uma aba, e omitir um nome à toa custa menos do que mostrar um documento.
+1. **O nome é procurado com mais largueza do que a célula (RF-18).** No nome de uma coluna ou de uma aba, o CPF e o CNPJ são achados também colados a uma letra (`CPF123...`) e com espaço, ponto, barra ou hífen no lugar de qualquer pontuação. O Excel não aceita a barra no nome de uma aba, e omitir um nome à toa custa menos do que mostrar um documento. Pela mesma razão, o telefone com DDD vale ali também sem pontuação e colado a uma palavra.
 2. **A célula só com espaços não conta como preenchida (RF-08, ADR-2).** Ela parece vazia para quem olha a planilha, e contá-la tiraria a maioria de uma coluna de documentos.
 3. **A vírgula também separa documentos (RF-09).** O achado não pode ser pedaço de um número com vírgula, mas uma lista escrita sem espaço, com um CPF colado à vírgula do outro, não é um número. Junto de um documento com pontuação, a vírgula nunca é a das casas decimais. Junto de um solto, ela separa uma lista só se tem 11 algarismos ou mais de cada lado.
 4. **O CPF só com os verificadores escondidos também é mascarado (RF-06, RF-18).** Em `123.456.789-**` há duas posições escondidas, menos do que as três da tabela das formas. Os verificadores se calculam com os outros nove dígitos, e por isso essa é a máscara que menos protege. O mínimo de três segue valendo para as outras: com dois, uma medida como `100x100x100` seria tomada por um CPF.
 5. **O número que faz parte de um e-mail não é documento (RF-03, RF-09).** Em `12345678909@example.com`, só o e-mail é achado. Um celular usado como endereço passa no cálculo do CPF 1 vez em 100, e um só bastaria para a base das pessoas deixar de ser o e-mail.
+6. **O telefone só com espaços ou pontos entre as partes conta como solto (RF-04).** `11 98765 4321` não tem nenhuma das marcas da tabela das formas, nem é só algarismos. Ele vale na célula inteira, e não no meio de um texto, onde pode ser uma sequência de números quaisquer.
+7. **A maiúscula também separa as palavras de um nome (RF-04, RF-11).** Em `foneCliente` e `nrCel`, comuns em exportação de sistema, `fone` e `cel` são palavras. Sem isso, uma coluna de telefones sem DDD com um nome desses passaria por limpa.
 
 ## Notas de implementação
 
@@ -371,6 +373,8 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 - **Etapa 3:** numa coluna do tipo, os documentos no meio de um texto também contam, em `emTexto` e nos distintos, sem as linhas. Uma linha com dois achados é citada uma vez. As coincidências de `foraDosDados` não saem no resultado: elas são contadas por coluna.
 - **Etapa 4:** `celulas` inclui os `recuperados`. O CPF mascarado sem pontuação, sozinho na célula, é listado também fora da coluna do tipo: a máscara já diz o que ele é, e não há o que conferir para chamá-lo de coincidência. No meio de um texto, um sinal da máscara a mais é fronteira, como um algarismo. As combinações de tipos por linha são quatro, com o CPF e o CPF mascarado; o e-mail e o telefone completam as do design na Etapa 5.
 - **Etapa 5, e-mail:** o endereço aceita letras com acento, que um domínio `.br` pode ter, e segue os tamanhos máximos do padrão: 64 caracteres antes do arroba e 63 em cada nível do domínio. Esses máximos também limitam o tempo de uma célula enorme: com 1 milhão de caracteres, cerca de 0,1 s no Node. O e-mail não entra na soma da coluna de documentos misturados. A base passa para ele só quando não há nenhum CPF inteiro.
+- **Etapa 5, telefone:** o número sem DDD aceita também o celular antigo, porque o nome da coluna já é exigido. O hífen junto de outro algarismo é fronteira: sem ela, os dois verificadores de um CPF seriam o DDD do número ao lado. O telefone com pontuação é retirado do texto antes da procura dos documentos, como o e-mail; em `+55 11987654321`, os 11 algarismos do fim não são outro número. Na conta que aceita os poucos telefones soltos, um CPF sem pontuação é um número que não é telefone.
+- **Etapa 5, nome desmentido:** sai um aviso por tipo anunciado que a coluna não tem, e a coluna sem nenhum valor não gera aviso.
 - **Medida da Etapa 2 (RNF-01, RNF-02):** planilhas sintéticas de 7 colunas, duas delas de CPF, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba.
 
   | Linhas   | Medidas | Tempo         | Pico de memória | Meta     |

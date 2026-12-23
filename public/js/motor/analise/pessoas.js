@@ -25,15 +25,16 @@
  *
  * @type {Readonly<Record<Tipo, number>>}
  */
-export const MARCAS = Object.freeze({ cpf: 1, "cpf-mascarado": 2, cnpj: 0, email: 4 });
+export const MARCAS = Object.freeze({ cpf: 1, "cpf-mascarado": 2, cnpj: 0, email: 4, telefone: 8 });
 
 /**
  * As bases, da melhor para a pior. O CPF é de uma pessoa só e não muda. Já o e-mail, uma pessoa
- * pode ter dois, e um setor inteiro pode usar o mesmo.
+ * pode ter dois, e um setor inteiro pode usar o mesmo. O telefone é o que mais se divide: uma casa
+ * ou uma empresa inteira atende no mesmo número.
  *
  * @type {readonly Base[]}
  */
-const BASES = ["cpf", "email"];
+const BASES = ["cpf", "email", "telefone"];
 
 /**
  * Cria a conta das linhas por combinação de tipos.

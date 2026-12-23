@@ -1,8 +1,11 @@
 /**
- * @file O nome de uma coluna ou de uma aba, e quando ele é omitido.
+ * @file O nome de uma coluna ou de uma aba: quando ele é omitido e o que ele anuncia.
  *
  * O nome é o único texto da planilha que chega ao resultado. Ele sai quando é mesmo um nome, e não
  * quando pode ser o dado de alguém: aí a posição basta para achar a coluna.
+ *
+ * O que ele anuncia nunca decide sozinho o que há na coluna: ajuda a reconhecer o telefone sem DDD
+ * e, se os valores são outra coisa, vira um aviso.
  */
 
 // @ts-check
@@ -10,6 +13,21 @@
 import { temDado } from "./formas.js";
 
 /** @import { Cabecalho } from "../planilha/cabecalho.js" */
+/** @import { Tipo } from "./formas.js" */
+
+/**
+ * Um tipo que um nome pode anunciar. O CPF mascarado não tem nome próprio: a coluna dele também se
+ * chama "CPF".
+ *
+ * @typedef {Exclude<Tipo, "cpf-mascarado">} TipoAnunciado
+ */
+
+/**
+ * O nome anuncia o tipo, e nenhum valor da coluna foi reconhecido como tal.
+ *
+ * @typedef {{ codigo: "nome-contradito", aba: number, coluna: number, tipo: TipoAnunciado }}
+ *   AvisoDeNome
+ */
 
 /**
  * @template {string} Motivo
@@ -42,3 +60,65 @@ export const nomeDaColuna = (nome, cabecalho) =>
   nome !== null && cabecalho === "incerto"
     ? { nome: null, nomeOmitido: "cabecalho-incerto" }
     : nomeDaAba(nome);
+
+// --- O que o nome anuncia ---
+
+/**
+ * O que anuncia cada tipo, num nome sem acento e em minúsculas: um trecho em qualquer lugar ou, se
+ * ele também está dentro de outras palavras ("hotel", "cancelado"), só a palavra inteira.
+ *
+ * "Contato" fica de fora, porque também é nome de pessoa.
+ *
+ * @type {readonly { tipo: TipoAnunciado, padrao: RegExp }[]}
+ */
+const ANUNCIOS = [
+  { tipo: "cpf", padrao: /cpf/ },
+  { tipo: "cnpj", padrao: /cnpj/ },
+  { tipo: "email", padrao: /e-?mail|(?<![a-z])mail(?![a-z])/ },
+  { tipo: "telefone", padrao: /telefone|celular|whats|(?<![a-z])(?:fone|tel|cel)(?![a-z])/ },
+];
+
+/**
+ * Diz que tipos um nome de coluna anuncia.
+ *
+ * @param {string | null} nome O nome, também o que será omitido; `null` se não há.
+ * @returns {TipoAnunciado[]} Os tipos; vazia se ele não anuncia nenhum.
+ */
+const tiposAnunciados = (nome) => {
+  if (nome === null) return [];
+  const simples = nome
+    // Num nome como "foneCliente", a maiúscula separa as palavras.
+    .replace(/([a-z])(?=[A-Z])/g, "$1 ")
+    .normalize("NFD")
+    .replace(/\p{Mn}/gu, "")
+    .toLowerCase();
+  return ANUNCIOS.filter(({ padrao }) => padrao.test(simples)).map(({ tipo }) => tipo);
+};
+
+/**
+ * Diz se o nome de uma coluna anuncia telefone.
+ *
+ * @param {string | null} nome O nome; `null` se não há.
+ * @returns {boolean} `true` se anuncia.
+ */
+export const anunciaTelefone = (nome) => tiposAnunciados(nome).includes("telefone");
+
+/**
+ * Acha os tipos que o nome de uma coluna anuncia e os valores dela desmentem.
+ *
+ * @param {string | null} nome O nome; `null` se não há.
+ * @param {readonly Tipo[]} achados Os tipos que ela tem, também só no meio dos valores.
+ * @returns {TipoAnunciado[]} Os tipos desmentidos.
+ */
+export const tiposDesmentidos = (nome, achados) => {
+  const anunciados = tiposAnunciados(nome);
+  const atendidos = new Set(achados);
+  // Escondido, o CPF ainda é o que o nome prometeu.
+  if (atendidos.has("cpf-mascarado")) atendidos.add("cpf");
+  // "CPF/CNPJ" promete um ou outro: uma carteira pode ter só pessoas ou só empresas.
+  const documentos = anunciados.filter((tipo) => tipo === "cpf" || tipo === "cnpj");
+  if (documentos.some((tipo) => atendidos.has(tipo))) {
+    for (const tipo of documentos) atendidos.add(tipo);
+  }
+  return anunciados.filter((tipo) => !atendidos.has(tipo));
+};
