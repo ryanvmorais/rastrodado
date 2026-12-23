@@ -10,6 +10,7 @@
 // @ts-check
 
 import { FalhaDeLeitura } from "../avisos.js";
+import { temEm } from "../bytes.js";
 
 /** @typedef {"utf-8" | "utf-16le" | "utf-16be" | "windows-1252"} Codificacao */
 
@@ -36,17 +37,6 @@ const BYTES_DO_SUBSTITUTO = {
   // Não tem o caractere, e nenhum byte fica sem tradução.
   "windows-1252": [],
 };
-
-/**
- * Diz se os bytes de uma posição são os esperados.
- *
- * @param {Uint8Array} bytes Onde procurar.
- * @param {number} inicio A posição do primeiro.
- * @param {number[]} esperados Os bytes, na ordem.
- * @returns {boolean} `false` também se eles acabam antes.
- */
-const temEm = (bytes, inicio, esperados) =>
-  esperados.every((byte, indice) => bytes[inicio + indice] === byte);
 
 /**
  * Junta pedaços de bytes num só.

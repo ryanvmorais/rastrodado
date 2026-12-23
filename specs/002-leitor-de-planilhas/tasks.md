@@ -64,10 +64,10 @@ PR: 1 de 1.
 
 Entrega: XLS antigo, XLSB, ODS e arquivo com senha são recusados, cada um com o seu motivo. Até a Etapa 5, o XLSX sai como `tipo-desconhecido`.
 
-- [ ] `xlsx/zip.js`: o diretório central, com ZIP64, partes cifradas e o limite de 16 MB. — RF-02, RF-16
-- [ ] `formato.js`: ZIP que é XLSB, ODS, documento de outro tipo ou ilegível; contêiner OLE com senha, com XLS ou com outra coisa. — RF-01, RF-02
-- [ ] `test/ajudas/montar-xlsx.js`: monta o ZIP com qualquer parte trocada; `test/planilha/formato.test.js`: cada recusa, com a extensão certa e com a errada, e arquivos cortados em vários pontos. — RF-01, RF-02, RF-17, RNF-06
-- [ ] Portão.
+- [x] `xlsx/zip.js`: o diretório central, com ZIP64, partes cifradas e o limite de 16 MB. — RF-02, RF-16
+- [x] `formato.js`: ZIP que é XLSB, ODS, documento de outro tipo ou ilegível; contêiner OLE com senha, com XLS ou com outra coisa. — RF-01, RF-02
+- [x] `test/ajudas/montar-xlsx.js`: monta o ZIP com qualquer parte trocada; `test/planilha/formato.test.js`: cada recusa, com a extensão certa e com a errada, e arquivos cortados em vários pontos. — RF-01, RF-02, RF-17, RNF-06
+- [x] Portão. — 2026-12-23: 612 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 5 — O primeiro XLSX
 
