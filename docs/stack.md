@@ -104,9 +104,9 @@ Formata JavaScript, JSON, YAML e Markdown. O `pnpm format:check` falha se algum 
 
 ### Playwright
 
-Abre o Chromium, o Firefox e o WebKit (o motor do Safari) e roda o leitor dentro de cada um. O `test/navegadores/leitor.navegador.js` compara os eventos com os do Node, com um CSV de cada codificação e um XLSX. A página recebe os módulos por interceptação, sem servidor, e qualquer outra requisição é recusada. É só a biblioteca `playwright`: quem executa os testes continua sendo o `node:test`.
+Abre o Chromium, o Firefox e o WebKit (o motor do Safari) e roda o motor dentro de cada um. O `test/navegadores/leitor.navegador.js` compara os eventos do leitor com os do Node, com um CSV de cada codificação e um XLSX. O `test/navegadores/analise.navegador.js` compara o resultado da análise, com um CSV e um XLSX dos cinco tipos de dado e com células enormes. Os dois rodam um por vez. A página recebe os módulos por interceptação, sem servidor, e qualquer outra requisição é recusada. É só a biblioteca `playwright`: quem executa os testes continua sendo o `node:test`.
 
-**Por que este:** a descompactação, os decodificadores de texto e o `Blob` são de cada navegador, e o Node não mostra a diferença entre eles. Alternativas descartadas: testar só no Node, e o `@playwright/test`, um segundo executor. Trade-off: os navegadores são baixados à parte e são os atuais, não os mais antigos que o motor atende. Por isso o teste fica fora do pre-commit, e o job dele não é exigido na `main`.
+**Por que este:** a descompactação, os decodificadores de texto, as expressões regulares e o `Blob` são de cada navegador, e o Node não mostra a diferença entre eles. Alternativas descartadas: testar só no Node, e o `@playwright/test`, um segundo executor. Trade-off: os navegadores são baixados à parte e são os atuais, não os mais antigos que o motor atende. Por isso o teste fica fora do pre-commit, e o job dele não é exigido na `main`.
 
 **Estudar:** `page.route` com `fulfill` e `abort`, `locator.evaluate` (a função roda na página e não enxerga o arquivo do teste), `setInputFiles`, `playwright install`.
 

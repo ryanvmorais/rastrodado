@@ -40,9 +40,9 @@ git config --unset core.hooksPath
 
 Sem o hook, rode o portão antes de cada push. O próximo `pnpm install` que instalar algo liga o hook de novo.
 
-### O teste nos navegadores
+### Os testes nos navegadores
 
-O motor precisa dar o mesmo resultado em qualquer navegador. Se você mudou como ele lê os bytes, o texto ou a compactação de um arquivo, rode também este teste, que lê as mesmas planilhas no Chromium, no Firefox e no WebKit:
+O motor precisa dar o mesmo resultado em qualquer navegador. Se você mudou como ele lê os bytes, o texto ou a compactação de um arquivo, ou uma das expressões que reconhecem os dados, rode também estes testes, que passam as mesmas planilhas pelo leitor (`leitor.navegador.js`) e pela análise (`analise.navegador.js`) no Chromium, no Firefox e no WebKit:
 
 ```bash
 pnpm exec playwright install chromium firefox webkit

@@ -36,6 +36,8 @@ test/
     montar-documentos.js        calcula, ao rodar, CPFs e CNPJs de verificador certo
     juntar-analise.js           junta o que o gerador entrega num objeto só, para comparar
     estragar.js                 estraga um arquivo em pontos sorteados, para os testes hostis
+    formas-dificeis.js          os trechos que, repetidos, mais dão trabalho às expressões
+    abrir-navegador.js          a página com o motor, para os dois testes nos navegadores
   analise/
     *.test.js                   um arquivo por tema dos requisitos
   navegadores/
@@ -383,6 +385,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 - **Etapa 5, telefone:** o número sem DDD aceita também o celular antigo, porque o nome da coluna já é exigido. O hífen junto de outro algarismo é fronteira: sem ela, os dois verificadores de um CPF seriam o DDD do número ao lado. O telefone com pontuação é retirado do texto antes da procura dos documentos, como o e-mail; em `+55 11987654321`, os 11 algarismos do fim não são outro número. Na conta que aceita os poucos telefones soltos, um CPF sem pontuação é um número que não é telefone.
 - **Etapa 5, nome desmentido:** sai um aviso por tipo anunciado que a coluna não tem, e a coluna sem nenhum valor não gera aviso.
 - **Etapa 6:** com uma leitura interrompida só na segunda vez, `celulas` é da primeira leitura, inteira, e os distintos são os que a segunda alcançou, como parciais. O arquivo que não pode mais ser lido na segunda sai como recusado. Nos casos hostis, 200 mil caracteres de cada forma difícil levam até 0,2 s no Node.
+- **Etapa 7:** Chromium 160, Firefox 162 e WebKit 27.2 deram o mesmo resultado do Node, lendo os arquivos do disco e em pedaços de 4.099 bytes. São um CSV e um XLSX de 3 mil pessoas cada, com mil em comum escritas de outro jeito, e 17 CSVs com uma célula e um nome de coluna de 100 mil caracteres, um de cada forma difícil. Neles, o dado vem só no fim, e um navegador que desistisse da busca no meio não o acharia. Os 12 testes levam cerca de 17 s. A página que recebe o motor é a mesma do teste do leitor.
 - **Medida da Etapa 2 (RNF-01, RNF-02):** planilhas sintéticas de 7 colunas, duas delas de CPF, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba.
 
   | Linhas   | Medidas | Tempo         | Pico de memória | Meta     |

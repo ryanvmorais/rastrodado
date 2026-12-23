@@ -110,9 +110,9 @@ PR: 1 de 1.
 
 Entrega: o mesmo resultado no Node, no Chromium, no Firefox e no WebKit.
 
-- [ ] `test/navegadores/analise.navegador.js`: um CSV e um XLSX com os cinco tipos, analisados juntos, com o resultado do Node. — RNF-04
-- [ ] `package.json`: o `test:navegadores` roda os dois arquivos, um por vez; `CONTRIBUTING.md` e `docs/stack.md` passam a citar os dois. — RNF-04
-- [ ] Portão, e `pnpm test:navegadores`.
+- [x] `test/navegadores/analise.navegador.js`: um CSV e um XLSX com os cinco tipos, analisados juntos, com o resultado do Node. — RNF-04
+- [x] `package.json`: o `test:navegadores` roda os dois arquivos, um por vez; `CONTRIBUTING.md` e `docs/stack.md` passam a citar os dois. — RNF-04
+- [x] Portão: verde, com 1404 testes, e `pnpm test:navegadores`, com 81, 12 deles da análise.
 
 ## Etapa 8 — Ensaio com planilhas reais
 
