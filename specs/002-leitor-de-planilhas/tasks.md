@@ -89,11 +89,11 @@ PR: 1 de 1.
 
 Entrega: a planilha comum do Excel é lida por inteiro, dentro das metas.
 
-- [ ] `xlsx/textos.js`: a lista de textos, com formatação parcial, anotação fonética e o escape `_xHHHH_`. — RF-11
-- [ ] `xlsx/folha.js`: textos da lista, lógicos, erros, notação científica, datas, fórmulas com e sem resultado e colunas ocultas; `xlsx/pasta.js`: abas `hidden` e `veryHidden`. — RF-10, RF-11, RF-12, ADR-5
-- [ ] `test/planilha/valores.test.js` e `test/planilha/ocultos.test.js`: cada cenário, com o CPF fictício sem o zero à esquerda que continua sem ele e as linhas ocultas entre os dados. — RF-10, RF-11, RF-12
-- [ ] Medida no Chrome com 100 mil e 1 milhão de linhas, comparada com o RNF-01 e o RNF-02, com o resultado anotado aqui. Fora da meta, a etapa não fecha. — RNF-01, RNF-02
-- [ ] Portão.
+- [x] `xlsx/textos.js`: a lista de textos, com formatação parcial, anotação fonética e o escape `_xHHHH_`. — RF-11
+- [x] `xlsx/folha.js`: textos da lista, lógicos, erros, notação científica, datas, fórmulas com e sem resultado e colunas ocultas; `xlsx/pasta.js`: abas `hidden` e `veryHidden`. — RF-10, RF-11, RF-12, ADR-5
+- [x] `test/planilha/valores.test.js` e `test/planilha/ocultos.test.js`: cada cenário, com o CPF fictício sem o zero à esquerda que continua sem ele e as linhas ocultas entre os dados. — RF-10, RF-11, RF-12
+- [x] Medida no Chrome com 100 mil e 1 milhão de linhas, comparada com o RNF-01 e o RNF-02, com o resultado anotado aqui. Fora da meta, a etapa não fecha. — RNF-01, RNF-02 — 2026-12-23: 100 mil linhas em 1,1 a 1,2 s, com pico de 142 MB (meta: 3 s); 1 milhão em 9,5 s, com pico de 706 MB (meta: 1 GB).
+- [x] Portão. — 2026-12-23: 804 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 7 — Os três navegadores
 

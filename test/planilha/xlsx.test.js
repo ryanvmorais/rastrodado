@@ -1,9 +1,8 @@
 /**
  * @file Testes da leitura de um XLSX, do arquivo aos eventos.
  *
- * Cada caso monta o arquivo e troca só a parte de que trata. Quase todos são lidos de dois jeitos,
- * que têm de dar no mesmo: compactado e de uma vez, e sem compactar e um byte por vez. O segundo
- * pega o erro que só aparece quando uma marcação ou um caractere fica dividido.
+ * Cada caso monta o arquivo e troca só a parte de que trata. Os valores das células têm testes
+ * próprios.
  */
 
 // @ts-check
@@ -16,6 +15,7 @@ import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { ArquivoAosPoucos } from "../ajudas/blob-controlado.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { ler, linha, unicaTabela } from "../ajudas/ler-csv.js";
+import { comValores, FOLHA, lerLinhas, lerPartes } from "../ajudas/ler-xlsx.js";
 import {
   celulaDeTexto,
   montarFolha,
@@ -26,13 +26,11 @@ import {
 
 /** @import { Evento } from "../../public/js/motor/planilha/ler-planilha.js" */
 /** @import { Limites } from "../../public/js/motor/planilha/limites.js" */
-/** @import { Linha, Valor } from "../../public/js/motor/planilha/tabela.js" */
-/** @import { Leitura } from "../ajudas/juntar-eventos.js" */
+/** @import { Valor } from "../../public/js/motor/planilha/tabela.js" */
 /** @import { Parte } from "../ajudas/montar-xlsx.js" */
 
 const PASTA = "xl/workbook.xml";
 const RELACOES_DA_PASTA = "xl/_rels/workbook.xml.rels";
-const FOLHA = "xl/worksheets/sheet1.xml";
 
 /**
  * Junta os eventos numa lista.
@@ -46,46 +44,6 @@ const listar = async (blob, reducoes) => {
   for await (const evento of lerPlanilha(blob, reducoes)) lista.push(evento);
   return lista;
 };
-
-/**
- * Lê um XLSX dos dois jeitos e confere que dá no mesmo.
- *
- * @param {Parte[]} partes As partes.
- * @param {Partial<Limites>} [reducoes] Limites menores, nas duas leituras.
- * @returns {Promise<Leitura>} O resultado.
- */
-const lerPartes = async (partes, reducoes) => {
-  const compactado = new Blob([montarZip(partes)]);
-  const semCompactar = montarZip(partes.map((parte) => ({ comprimida: false, ...parte })));
-  const inteiro = await juntarEventos(lerPlanilha(compactado, reducoes));
-  const aosPoucos = await juntarEventos(lerPlanilha(new ArquivoAosPoucos(semCompactar), reducoes));
-  assert.deepEqual(aosPoucos, inteiro);
-  return inteiro;
-};
-
-/**
- * Lê uma aba com as linhas escritas no teste.
- *
- * @param {string} linhas Os elementos `row`.
- * @param {string} [depois] O que vem depois dos dados.
- * @param {Partial<Limites>} [reducoes] Limites menores.
- * @returns {Promise<Leitura>} O resultado.
- */
-const lerLinhas = (linhas, depois, reducoes) =>
-  lerPartes(partesDoXlsx({ [FOLHA]: montarFolha(linhas, depois) }), reducoes);
-
-/**
- * Escreve a linha esperada.
- *
- * @param {number} numero A linha na aba.
- * @param {Record<number, Valor>} celulas O valor de cada posição.
- * @returns {Linha} A linha.
- */
-const comValores = (numero, celulas) => ({
-  numero,
-  posicoes: Object.keys(celulas).map(Number),
-  valores: Object.values(celulas),
-});
 
 // Três linhas certas, para um defeito depois delas não ter o que esconder.
 const ANA = `<row r="1">${celulaDeTexto("A1", "Ana")}</row>`;
@@ -117,6 +75,7 @@ describe("os eventos de um XLSX", () => {
       completa: true,
       totalDeLinhas: 1,
       totalDeColunas: 2,
+      ocultasAlemDoCabecalho: [],
       ultimaLinha: 2,
       avisos: [],
     },
@@ -180,6 +139,7 @@ describe("as abas", () => {
         { nome: "Vazia", conteudo: montarFolha("") },
         { nome: "Só formatação", conteudo: montarFolha('<row r="1"><c r="A1" s="1"/></row>') },
         { nome: "Notas &amp; &quot;recibos&quot;", conteudo: montarFolha(BETO) },
+        { nome: "_x005F_x0041_", conteudo: montarFolha(CAIO) },
       ]),
     );
     assert.deepEqual(
@@ -187,6 +147,7 @@ describe("as abas", () => {
       [
         { aba: 1, nome: "Clientes", todas: [LINHA_DA_ANA] },
         { aba: 4, nome: 'Notas & "recibos"', todas: [LINHA_DO_BETO] },
+        { aba: 5, nome: "_x0041_", todas: [LINHA_DO_CAIO] },
       ],
     );
     assert.deepEqual(avisos, []);
@@ -321,85 +282,6 @@ describe("as linhas e as células", () => {
     const leitura = await lerPartes(partesDoXlsx({ [FOLHA]: folha }));
     assert.deepEqual(leitura.tabelas, []);
     assert.deepEqual(leitura.avisos, []);
-  });
-});
-
-describe("os valores", () => {
-  /**
-   * Lê uma célula sozinha.
-   *
-   * @param {string} celula O elemento `c`, em A1.
-   * @returns {Promise<Valor | undefined>} O valor.
-   */
-  const lerCelula = async (celula) =>
-    unicaTabela(await lerLinhas(`<row r="1">${celula}</row>`)).todas[0]?.valores[0];
-
-  for (const { gravado, valor } of [
-    { gravado: "31", valor: 31 },
-    { gravado: "-1.5", valor: -1.5 },
-    { gravado: "+2", valor: 2 },
-    { gravado: ".5", valor: 0.5 },
-    { gravado: "5.", valor: 5 },
-    { gravado: "0", valor: 0 },
-    { gravado: " 7\n", valor: 7 },
-    { gravado: "1.2345678901E10", valor: 12_345_678_901 },
-    { gravado: "1e-3", valor: 0.001 },
-  ]) {
-    it(`são números se a célula é numérica: ${JSON.stringify(gravado)}`, async () => {
-      assert.equal(await lerCelula(`<c r="A1"><v>${gravado}</v></c>`), valor);
-      assert.equal(await lerCelula(`<c r="A1" t="n"><v>${gravado}</v></c>`), valor);
-    });
-  }
-
-  for (const gravado of ["12.345-6", "x1", "0x10", "Infinity", "1e999", "1,5", "."]) {
-    it(`ficam como texto se não se leem como número: ${gravado}`, async () => {
-      assert.equal(await lerCelula(`<c r="A1"><v>${gravado}</v></c>`), gravado);
-    });
-  }
-
-  it("são texto se a célula é de texto, mesmo só com dígitos", async () => {
-    assert.equal(await lerCelula(celulaDeTexto("A1", "00123")), "00123");
-    assert.equal(await lerCelula('<c r="A1" t="str"><v>00123</v></c>'), "00123");
-    assert.equal(await lerCelula('<c r="A1" t="inlineStr"><v>00123</v></c>'), "00123");
-  });
-
-  it("escritos na célula em trechos saem juntos, com os espaços e sem a leitura fonética", async () => {
-    const celula =
-      '<c r="A1" t="inlineStr"><is><r><rPr><b/></rPr><t xml:space="preserve"> Ana </t></r>\n' +
-      "<r><t>Lima</t></r><rPh><t>aná</t></rPh><r><t>!</t></r></is></c>";
-    assert.equal(await lerCelula(celula), " Ana Lima!");
-  });
-
-  it("não incluem a fórmula", async () => {
-    assert.equal(await lerCelula('<c r="A1"><f>B1+C1</f><v>3</v></c>'), 3);
-  });
-
-  it("de uma célula de texto só com formatação não existem", async () => {
-    const { todas, fim } = unicaTabela(
-      await lerLinhas(`${ANA}<row r="2"><c r="A2" t="s"/><c r="B2" t="s"><v></v></c></row>`),
-    );
-    assert.deepEqual(todas, [LINHA_DA_ANA]);
-    assert.deepEqual(fim.avisos, []);
-  });
-
-  it("que apontam para um texto fora do arquivo deixam a tabela incompleta", async () => {
-    const daLista = (/** @type {string} */ endereco) => `<c r="${endereco}" t="s"><v>0</v></c>`;
-    const { todas, fim } = unicaTabela(
-      await lerLinhas(
-        `${ANA}<row r="2">${daLista("A2")}<c r="B2"><v>5</v></c>${daLista("C2")}</row>`,
-      ),
-    );
-    assert.deepEqual(todas, [LINHA_DA_ANA, comValores(2, { 2: 5 })]);
-    assert.equal(fim.completa, false);
-    assert.deepEqual(fim.avisos, [{ codigo: "texto-ausente", aba: 1, quantidade: 2 }]);
-
-    // Sem mais nada na aba, a tabela ainda sai: sem ela, o aviso não teria onde ir.
-    const { linhas, fim: soFaltando } = unicaTabela(
-      await lerLinhas(`<row r="1">${daLista("A1")}</row>`),
-    );
-    assert.deepEqual(linhas, []);
-    assert.equal(soFaltando.completa, false);
-    assert.deepEqual(soFaltando.avisos, [{ codigo: "texto-ausente", aba: 1, quantidade: 1 }]);
   });
 });
 
@@ -899,6 +781,11 @@ describe("os avisos e as recusas de um XLSX", () => {
       caso: "texto ausente",
       conteudo: montarFolha(`${CERTA}<row><c t="s"><v>${PLANTADO}</v></c></row>`),
       codigo: "texto-ausente",
+    },
+    {
+      caso: "fórmula sem resultado",
+      conteudo: montarFolha(`${CERTA}<row><c><f>"${PLANTADO}"</f></c></row>`),
+      codigo: "formula-sem-resultado",
     },
     {
       caso: "limite",

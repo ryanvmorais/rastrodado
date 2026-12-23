@@ -1,18 +1,23 @@
 /**
- * @file A pasta de trabalho de um XLSX: que abas ela tem e em que parte do ZIP está cada uma.
+ * @file A pasta de trabalho de um XLSX: que abas ela tem e em que parte do ZIP estão elas e a
+ * lista de textos.
  *
- * O caminho é o das relações: a raiz do ZIP aponta a pasta, e a pasta aponta as abas. O nome da
+ * O caminho é o das relações: a raiz do ZIP aponta a pasta, e a pasta aponta as outras. O nome da
  * parte nunca é presumido, porque cada programa escolhe o seu.
  */
 
 // @ts-check
 
 import { ArquivoRecusado, FalhaDeLeitura } from "../avisos.js";
+import { desfazerEscape } from "./textos.js";
 import { criarLeitorDeXml, lerAtributo } from "./xml.js";
 
 /** @import { Limites } from "../limites.js" */
 /** @import { OuvinteDeXml } from "./xml.js" */
 /** @import { Entrada, Zip } from "./zip.js" */
+
+// O estado da aba que aparece, e o de quando o arquivo não diz nenhum.
+const VISIVEL = "visible";
 
 /**
  * @typedef {object} Relacao
@@ -26,8 +31,16 @@ import { criarLeitorDeXml, lerAtributo } from "./xml.js";
  * @typedef {object} Aba
  * @property {number} posicao A posição dela na pasta, a partir de 1.
  * @property {string | null} nome O nome; `null` se o arquivo não o traz.
+ * @property {boolean} oculta `true` também para a que só um programa consegue reexibir.
  * @property {Entrada | undefined} entrada A parte com as células; `undefined` se ela não está no
  *   arquivo.
+ */
+
+/**
+ * @typedef {object} Pasta
+ * @property {Aba[]} abas As abas, na ordem em que o programa as mostra.
+ * @property {Entrada | undefined} textos A parte com a lista de textos; `undefined` se o arquivo
+ *   não tem uma.
  */
 
 /**
@@ -90,15 +103,15 @@ const lerRelacoes = async (zip, origem, limites) => {
 };
 
 /**
- * Lista as abas de um XLSX.
+ * Lê a pasta de trabalho de um XLSX.
  *
  * @param {Zip} zip O arquivo.
  * @param {Limites} limites Os limites da leitura.
- * @returns {Promise<Aba[]>} As abas, na ordem em que o programa as mostra.
+ * @returns {Promise<Pasta>} O que ela tem e onde está.
  * @throws {ArquivoRecusado} `tipo-desconhecido`, se o ZIP não é de uma planilha.
  * @throws {FalhaDeLeitura} `parte-corrompida`, se é e a lista de abas não pode ser lida.
  */
-export const lerAbas = async (zip, limites) => {
+export const lerPasta = async (zip, limites) => {
   const daRaiz = await lerRelacoes(zip, "", limites);
   const principal = daRaiz.find(({ tipo }) => tipo === "officeDocument");
   if (!principal) throw new ArquivoRecusado("tipo-desconhecido");
@@ -116,13 +129,18 @@ export const lerAbas = async (zip, limites) => {
     if (nome !== "sheet") return;
     const id = lerAtributo(atributos, ":id");
     const relacao = relacoes.find((candidata) => candidata.id === id);
+    const nomeGravado = lerAtributo(atributos, "name");
     abas.push({
       posicao: abas.length + 1,
-      nome: lerAtributo(atributos, "name"),
+      nome: nomeGravado && desfazerEscape(nomeGravado),
+      // `hidden` ou `veryHidden`.
+      oculta: (lerAtributo(atributos, "state") ?? VISIVEL) !== VISIVEL,
       entrada: relacao && zip.achar(relacao.alvo),
     });
   });
   // Toda planilha tem pelo menos uma aba.
   if (abas.length === 0) throw new FalhaDeLeitura("parte-corrompida");
-  return abas;
+
+  const dosTextos = relacoes.find(({ tipo }) => tipo === "sharedStrings");
+  return { abas, textos: dosTextos && zip.achar(dosTextos.alvo) };
 };

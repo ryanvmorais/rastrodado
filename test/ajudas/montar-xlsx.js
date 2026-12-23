@@ -244,10 +244,20 @@ export const partesDoXlsx = (trocas = {}) =>
  *
  * @param {string} linhas Os elementos `row`.
  * @param {string} [depois=""] O que vem depois dos dados.
+ * @param {string} [antes=""] O que vem antes deles, como a descrição das colunas.
  * @returns {string} A parte inteira.
  */
-export const montarFolha = (linhas, depois = "") =>
-  `${XML}<worksheet xmlns="${PLANILHA}"><sheetData>${linhas}</sheetData>${depois}</worksheet>`;
+export const montarFolha = (linhas, depois = "", antes = "") =>
+  `${XML}<worksheet xmlns="${PLANILHA}">${antes}<sheetData>${linhas}</sheetData>${depois}` +
+  "</worksheet>";
+
+/**
+ * Escreve o XML da lista de textos.
+ *
+ * @param {string} itens Os elementos `si`.
+ * @returns {string} A parte inteira.
+ */
+export const montarTextos = (itens) => `${XML}<sst xmlns="${PLANILHA}">${itens}</sst>`;
 
 /**
  * Escreve uma célula com o texto nela mesma.
@@ -260,37 +270,58 @@ export const celulaDeTexto = (endereco, texto) =>
   `<c r="${endereco}" t="inlineStr"><is><t>${texto}</t></is></c>`;
 
 /**
+ * Escreve uma célula que aponta para a lista de textos.
+ *
+ * @param {string} endereco O endereço, como "A1".
+ * @param {number} indice A posição do texto na lista, a partir de 0.
+ * @returns {string} O elemento `c`.
+ */
+export const celulaDaLista = (endereco, indice) => `<c r="${endereco}" t="s"><v>${indice}</v></c>`;
+
+/**
  * @typedef {object} AbaMontada
  * @property {string} nome O nome dela, já com as referências do XML.
  * @property {string | null} conteudo O XML da parte; `null` para ela faltar no arquivo.
  * @property {string} [parte] O caminho da parte no ZIP.
  * @property {string} [alvo] Como a pasta a aponta, se não for pelo caminho a partir de `xl/`.
+ * @property {string} [estado] Se ela aparece ou está oculta; sem ele, o arquivo não diz.
  */
 
 /**
  * Lista as partes de um XLSX com as abas que o teste quer.
  *
  * @param {AbaMontada[]} abas As abas, na ordem em que o programa as mostra.
+ * @param {string | null} [textos] O XML da lista de textos; `null` para a pasta apontar uma que
+ *   falta no arquivo. Sem ele, a pasta não aponta nenhuma.
  * @returns {Parte[]} As partes. As das abas vêm na ordem inversa: a do ZIP não quer dizer nada.
  */
-export const partesComAbas = (abas) => {
+export const partesComAbas = (abas, textos) => {
   const descritas = abas.map((aba, indice) => {
     const { parte = `xl/worksheets/sheet${indice + 1}.xml` } = aba;
     return { alvo: parte.replace("xl/", ""), ...aba, parte, id: `rId${indice + 1}` };
   });
   const daPasta = descritas.map(
-    ({ nome, id }, indice) => `<sheet name="${nome}" sheetId="${indice + 1}" r:id="${id}"/>`,
+    ({ nome, id, estado }, indice) =>
+      `<sheet name="${nome}" sheetId="${indice + 1}" ` +
+      `${estado === undefined ? "" : `state="${estado}" `}r:id="${id}"/>`,
   );
   const relacoes = descritas.map(
     ({ id, alvo }) =>
       `<Relationship Id="${id}" Type="${RELACOES_DO_OFFICE}/worksheet" Target="${alvo}"/>`,
   );
+  if (textos !== undefined) {
+    relacoes.push(
+      `<Relationship Id="textos" Type="${RELACOES_DO_OFFICE}/sharedStrings" ` +
+        'Target="sharedStrings.xml"/>',
+    );
+  }
   return partesDoXlsx({
     "xl/worksheets/sheet1.xml": null,
     "xl/workbook.xml":
       `${XML}<workbook xmlns="${PLANILHA}" xmlns:r="${RELACOES_DO_OFFICE}">` +
       `<sheets>${daPasta.join("")}</sheets></workbook>`,
     "xl/_rels/workbook.xml.rels": `${XML}<Relationships xmlns="${RELACOES}">${relacoes.join("")}</Relationships>`,
+    "xl/sharedStrings.xml": textos ?? null,
     ...Object.fromEntries(descritas.map(({ parte, conteudo }) => [parte, conteudo]).reverse()),
   });
 };

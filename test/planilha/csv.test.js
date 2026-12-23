@@ -66,6 +66,7 @@ describe("os eventos de um CSV", () => {
         completa: true,
         totalDeLinhas: 2,
         totalDeColunas: 2,
+        ocultasAlemDoCabecalho: [],
         ultimaLinha: 3,
         avisos: [],
       },
@@ -88,6 +89,7 @@ describe("os eventos de um CSV", () => {
       completa: true,
       totalDeLinhas: 0,
       totalDeColunas: 0,
+      ocultasAlemDoCabecalho: [],
       ultimaLinha: null,
       avisos: [],
     });
