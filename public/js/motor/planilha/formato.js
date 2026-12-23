@@ -8,13 +8,15 @@
 
 // @ts-check
 
+import { ArquivoRecusado } from "./avisos.js";
 import { lerTrecho, temEm } from "./bytes.js";
 import { lerNomesDaRaiz } from "./ole.js";
-import { acharDados, lerDiretorio, SEM_COMPACTAR } from "./xlsx/zip.js";
+import { abrirZip } from "./xlsx/zip.js";
 
-/** @import { ArquivoRecusado, MotivoDeRecusa } from "./avisos.js" */
+/** @import { MotivoDeRecusa } from "./avisos.js" */
 /** @import { Codificacao } from "./csv/codificacao.js" */
 /** @import { Limites } from "./limites.js" */
+/** @import { Zip } from "./xlsx/zip.js" */
 
 // --- Os binários ---
 
@@ -42,26 +44,20 @@ const TIPO_DO_ODS = "application/vnd.oasis.opendocument.spreadsheet";
 /**
  * Diz por que um ZIP não pode ser lido.
  *
- * @param {Blob} blob O arquivo.
- * @param {Limites} limites Os limites da leitura.
- * @returns {Promise<MotivoDeRecusa>} O motivo.
+ * @param {Zip} zip O arquivo aberto.
+ * @returns {Promise<MotivoDeRecusa | null>} O motivo; `null` se ele pode ser um XLSX, o que só a
+ *   parte principal diz.
  */
-const recusaDoZip = async (blob, limites) => {
-  const entradas = await lerDiretorio(blob, limites);
+const recusaDoZip = async (zip) => {
   // Antes dos outros: sem a senha, nenhuma parte se abre, seja qual for o tipo.
-  if (entradas.some(({ cifrada }) => cifrada)) return "com-senha";
-  if (entradas.some(({ nome }) => PRINCIPAL_DO_XLSB.test(nome))) return "xlsb";
+  if (zip.entradas.some(({ cifrada }) => cifrada)) return "com-senha";
+  if (zip.entradas.some(({ nome }) => PRINCIPAL_DO_XLSB.test(nome))) return "xlsb";
 
-  // O padrão manda gravar esta parte sem compactar, para o tipo ser lido sem abrir o resto.
-  const doTipo = entradas.find(
-    ({ nome, metodo }) => nome === PARTE_DO_TIPO && metodo === SEM_COMPACTAR,
-  );
-  if (doTipo) {
-    const dados = await acharDados(blob, doTipo);
-    const tipo = new TextDecoder().decode(await lerTrecho(dados, 0, TIPO_DO_ODS.length));
-    if (tipo === TIPO_DO_ODS) return "ods";
-  }
-  return "tipo-desconhecido";
+  const doTipo = zip.achar(PARTE_DO_TIPO);
+  if (!doTipo) return null;
+  let tipo = "";
+  for await (const texto of zip.lerEstrutura(doTipo)) tipo += texto;
+  return tipo.startsWith(TIPO_DO_ODS) ? "ods" : null;
 };
 
 /**
@@ -82,20 +78,26 @@ const recusaDoOle = async (blob, limites) => {
 };
 
 /**
- * Diz por que um arquivo binário não pode ser lido.
+ * Abre um arquivo binário.
  *
  * @param {Blob} blob O arquivo.
  * @param {Limites} limites Os limites da leitura.
- * @returns {Promise<MotivoDeRecusa | null>} O motivo; `null` se os primeiros bytes não são de um
- *   binário conhecido, e o arquivo pode ser texto.
- * @throws {ArquivoRecusado} `corrompido` ou `limite`, se não dá para saber o que o arquivo é.
+ * @returns {Promise<Zip | null>} O ZIP que pode ser um XLSX; `null` se os primeiros bytes não são
+ *   de um binário conhecido, e o arquivo pode ser texto.
+ * @throws {ArquivoRecusado} Se ele é de um formato que não se lê, ou se não dá para saber qual é.
  */
-export const recusaDoBinario = async (blob, limites) => {
+export const abrirBinario = async (blob, limites) => {
   const comeco = new Uint8Array((await lerTrecho(blob, 0, BYTES_DA_ASSINATURA)).buffer);
   const comecaPor = (/** @type {number[]} */ assinatura) => temEm(comeco, 0, assinatura);
-  if (comecaPor(ZIP)) return recusaDoZip(blob, limites);
-  if (comecaPor(OLE)) return recusaDoOle(blob, limites);
-  return XLS_SEM_CONTEINER.some(comecaPor) ? "xls-antigo" : null;
+  if (comecaPor(ZIP)) {
+    const zip = await abrirZip(blob, limites);
+    const recusa = await recusaDoZip(zip);
+    if (recusa !== null) throw new ArquivoRecusado(recusa);
+    return zip;
+  }
+  if (comecaPor(OLE)) throw new ArquivoRecusado(await recusaDoOle(blob, limites));
+  if (XLS_SEM_CONTEINER.some(comecaPor)) throw new ArquivoRecusado("xls-antigo");
+  return null;
 };
 
 // --- O texto ---

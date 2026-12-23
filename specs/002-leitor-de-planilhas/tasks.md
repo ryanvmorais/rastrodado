@@ -74,13 +74,13 @@ Entrega: XLS antigo, XLSB, ODS e arquivo com senha são recusados, cada um com o
 Bloqueada por: Etapa 2, Etapa 4.
 PR: 1 de 1.
 
-Entrega: um XLSX com números e textos escritos na célula vira as mesmas tabelas do CSV, com todas as abas.
+Entrega: um XLSX com números e textos escritos na célula vira as mesmas tabelas do CSV, com todas as abas. Até a Etapa 6, a célula que aponta para a lista de textos do arquivo sai no aviso `texto-ausente`.
 
-- [ ] `xlsx/zip.js`: a descompactação de cada parte, com o limite de 2 GB sobre os bytes que saem, o tamanho e o CRC-32 conferidos. — RF-16, ADR-2, ADR-10
-- [ ] `xlsx/xml.js`: o leitor aos poucos, com os dois tipos de aspas, prefixos, CDATA, comentários e referências numéricas, e a recusa do `DOCTYPE`. — RF-14, RF-17
-- [ ] `xlsx/pasta.js`: as abas pelas relações, na ordem do arquivo; `xlsx/folha.js`: linhas e células, com e sem endereço, numéricas e com texto na própria célula. — RF-03, RF-10, RF-11
-- [ ] `test/planilha/xlsx.test.js`: várias abas, linhas em branco, a mesma tabela em CSV e em XLSX, XLSX com extensão `.csv`, expansão exagerada, tamanho interno falso e CRC-32 errado; tudo também com partes sem compressão entregues um byte por vez. — RF-01, RF-03, RF-10, RF-14, RF-16
-- [ ] Portão.
+- [x] `xlsx/zip.js`: a descompactação de cada parte, com o limite de 2 GB sobre os bytes que saem, o tamanho e o CRC-32 conferidos. — RF-16, ADR-2, ADR-10
+- [x] `xlsx/xml.js`: o leitor aos poucos, com os dois tipos de aspas, prefixos, CDATA, comentários e referências numéricas, e a recusa do `DOCTYPE`. — RF-14, RF-17
+- [x] `xlsx/pasta.js`: as abas pelas relações, na ordem do arquivo; `xlsx/folha.js`: linhas e células, com e sem endereço, numéricas e com texto na própria célula. — RF-03, RF-10, RF-11
+- [x] `test/planilha/xlsx.test.js`: várias abas, linhas em branco, a mesma tabela em CSV e em XLSX, XLSX com extensão `.csv`, expansão exagerada, tamanho interno falso e CRC-32 errado; tudo também com partes sem compressão entregues um byte por vez. — RF-01, RF-03, RF-10, RF-14, RF-16
+- [x] Portão. — 2026-12-23: 745 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 6 — Textos, tipos e partes ocultas
 

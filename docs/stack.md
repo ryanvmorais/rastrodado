@@ -2,7 +2,7 @@
 
 Cada tecnologia que sustenta o Rastrodado: o que faz, por que foi escolhida no lugar da alternativa e os poucos conceitos que valem estudar primeiro.
 
-Este mapa cobre o que existe hoje no repositório: a fundação, a conferência de dígitos verificadores e a leitura de CSV. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
+Este mapa cobre o que existe hoje no repositório: a fundação, a conferência de dígitos verificadores e a leitura de CSV e de XLSX. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
 
 O projeto é JavaScript sem build, mais ferramentas que rodam só na máquina de quem desenvolve e no CI:
 

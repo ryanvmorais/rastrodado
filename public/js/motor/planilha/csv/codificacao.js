@@ -9,8 +9,9 @@
 
 // @ts-check
 
-import { FalhaDeLeitura } from "../avisos.js";
-import { temEm } from "../bytes.js";
+import { lerBytes, temEm } from "../bytes.js";
+
+/** @import { FalhaDeLeitura } from "../avisos.js" */
 
 /** @typedef {"utf-8" | "utf-16le" | "utf-16be" | "windows-1252"} Codificacao */
 
@@ -53,34 +54,6 @@ const juntar = (pedacos) => {
   }
   return junto;
 };
-
-// --- Leitura dos bytes ---
-
-/**
- * Entrega os bytes do arquivo, pedaço por pedaço.
- *
- * Quem para no meio cancela a leitura, e o sistema libera o arquivo.
- *
- * @param {Blob} blob O arquivo.
- * @returns {AsyncGenerator<Uint8Array, void, undefined>} Os pedaços.
- * @throws {FalhaDeLeitura} `leitura-interrompida`, se o sistema deixa de entregar os bytes.
- */
-async function* lerBytes(blob) {
-  // Pelo `getReader`, e não por `for await`: nem todo navegador atendido percorre um fluxo assim.
-  const leitor = blob.stream().getReader();
-  try {
-    for (;;) {
-      const { done, value } = await leitor.read().catch(() => {
-        throw new FalhaDeLeitura("leitura-interrompida");
-      });
-      if (done) return;
-      yield value;
-    }
-  } finally {
-    // Num fluxo que já falhou, o cancelamento repete o erro, que a leitura acima já tratou.
-    await leitor.cancel().catch(() => {});
-  }
-}
 
 // --- Descoberta ---
 

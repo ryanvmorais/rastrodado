@@ -1,15 +1,17 @@
 /**
- * @file O diretório de um ZIP: que partes o arquivo tem e onde está cada uma.
+ * @file Um ZIP: que partes o arquivo tem, onde está cada uma e o texto delas, descompactado.
  *
  * O diretório fica no fim do arquivo. Ele é lido inteiro e conferido: um diretório que não se lê
  * até a última parte esconderia as que faltam. Os dados das partes ficam no arquivo até alguém os
- * pedir.
+ * pedir, e saem aos poucos. O que a parte diz ter é conferido no fim: o `DecompressionStream` não
+ * confere nem o tamanho nem o CRC-32.
  */
 
 // @ts-check
 
-import { ArquivoRecusado } from "../avisos.js";
-import { lerTrecho } from "../bytes.js";
+import { ArquivoRecusado, FalhaDeLeitura, LimiteAtingido } from "../avisos.js";
+import { lerBytes, lerTrecho } from "../bytes.js";
+import { somarCrc32 } from "./crc32.js";
 
 /** @import { Limites } from "../limites.js" */
 
@@ -17,16 +19,29 @@ import { lerTrecho } from "../bytes.js";
  * @typedef {object} Entrada
  * @property {string} nome O caminho da parte dentro do ZIP.
  * @property {boolean} cifrada `true` se ela só se abre com senha.
- * @property {number} metodo Como foi compactada; `SEM_COMPACTAR` se não foi.
+ * @property {number} metodo Como foi compactada.
+ * @property {number} crc32 A soma de verificação do conteúdo.
  * @property {number} tamanho Os bytes que ela ocupa no arquivo.
+ * @property {number} tamanhoOriginal Os bytes do conteúdo, segundo quem gravou.
  * @property {number} inicio A posição do cabeçalho dela no arquivo.
  */
 
-/** O método de uma parte guardada como é. */
-export const SEM_COMPACTAR = 0;
+/**
+ * @typedef {object} Zip
+ * @property {Entrada[]} entradas As partes, na ordem do diretório.
+ * @property {(nome: string) => Entrada | undefined} achar Acha uma parte pelo caminho, sem
+ *   distinguir maiúsculas, como manda o padrão do Office.
+ * @property {(entrada: Entrada) => AsyncGenerator<string, void, undefined>} lerTexto Entrega o
+ *   texto de uma parte, aos poucos.
+ * @property {(entrada: Entrada) => AsyncGenerator<string, void, undefined>} lerEstrutura Faz o
+ *   mesmo com uma parte de estrutura, que tem um limite só dela.
+ */
+
+// Os dois métodos que o Excel grava e abre: a parte guardada como é e a compactada.
+const SEM_COMPACTAR = 0;
+const COMPACTADA = 8;
 
 // As assinaturas de cada registro, como número: no arquivo, são "PK" e mais dois bytes.
-const PARTE = 0x04034b50;
 const ENTRADA = 0x02014b50;
 const FIM = 0x06054b50;
 const LOCALIZADOR_ZIP64 = 0x07064b50;
@@ -150,9 +165,8 @@ const lerEntrada = (diretorio, posicao) => {
     if (grande === undefined) throw new ArquivoRecusado("corrompido");
     return grande;
   };
-  // O campo do ZIP64 só traz os valores que não couberam, sempre nesta ordem. O primeiro é o
-  // tamanho descompactado: ele é tirado da fila para os outros dois não saírem trocados.
-  lerValor(24);
+  // O campo do ZIP64 só traz os valores que não couberam, sempre nesta ordem.
+  const tamanhoOriginal = lerValor(24);
   const tamanho = lerValor(20);
   const inicio = lerValor(42);
 
@@ -161,7 +175,8 @@ const lerEntrada = (diretorio, posicao) => {
   );
   const cifrada = (diretorio.getUint16(posicao + 8, true) & BIT_DE_CIFRADA) !== 0;
   const metodo = diretorio.getUint16(posicao + 10, true);
-  return { entrada: { nome, cifrada, metodo, tamanho, inicio }, fim };
+  const crc32 = diretorio.getUint32(posicao + 16, true);
+  return { entrada: { nome, cifrada, metodo, crc32, tamanho, tamanhoOriginal, inicio }, fim };
 };
 
 /**
@@ -173,7 +188,7 @@ const lerEntrada = (diretorio, posicao) => {
  * @throws {ArquivoRecusado} `corrompido`, se o diretório não se lê até o fim; `limite`, se ele é
  *   maior do que o leitor guarda na memória.
  */
-export const lerDiretorio = async (blob, limites) => {
+const lerDiretorio = async (blob, limites) => {
   const { inicio, tamanho, quantidade } = await acharDiretorio(blob);
   if (tamanho > limites.bytesPorParteDeEstrutura) throw new ArquivoRecusado("limite");
   const diretorio = await lerTrecho(blob, inicio, tamanho);
@@ -199,17 +214,161 @@ export const lerDiretorio = async (blob, limites) => {
  * @param {Blob} blob O arquivo.
  * @param {Entrada} entrada A parte.
  * @returns {Promise<Blob>} Os bytes dela, ainda compactados e ainda não lidos.
- * @throws {ArquivoRecusado} `corrompido`, se a parte não está onde o diretório diz.
+ * @throws {FalhaDeLeitura} `parte-corrompida`, se a parte não cabe no arquivo. A que está fora do
+ *   lugar é percebida depois, pelo CRC-32.
  */
-export const acharDados = async (blob, entrada) => {
+const acharDados = async (blob, entrada) => {
   const cabecalho = await lerTrecho(blob, entrada.inicio, BYTES_DA_PARTE);
-  if (cabecalho.byteLength < BYTES_DA_PARTE || cabecalho.getUint32(0, true) !== PARTE) {
-    throw new ArquivoRecusado("corrompido");
-  }
+  if (cabecalho.byteLength < BYTES_DA_PARTE) throw new FalhaDeLeitura("parte-corrompida");
   // O nome e os extras daqui podem ter tamanho diferente dos do diretório.
   const inicio =
     entrada.inicio + BYTES_DA_PARTE + cabecalho.getUint16(26, true) + cabecalho.getUint16(28, true);
   const fim = inicio + entrada.tamanho;
-  if (fim > blob.size) throw new ArquivoRecusado("corrompido");
+  if (fim > blob.size) throw new FalhaDeLeitura("parte-corrompida");
   return blob.slice(inicio, fim);
+};
+
+/**
+ * Descompacta os bytes de uma parte, aos poucos.
+ *
+ * @param {Blob} dados Os bytes compactados.
+ * @param {number} bytesPorFatia Quantos entregar ao navegador por vez.
+ * @returns {AsyncGenerator<Uint8Array, void, undefined>} O conteúdo.
+ * @throws {FalhaDeLeitura} `parte-corrompida`, se os bytes não se descompactam;
+ *   `leitura-interrompida`, se o sistema deixa de entregá-los.
+ */
+async function* descompactar(dados, bytesPorFatia) {
+  const origem = lerBytes(dados);
+  /** @type {Uint8Array} */
+  let pedaco = new Uint8Array(0);
+  // O fluxo da descompactação falha do mesmo jeito nos dois casos: só a origem diz qual deles foi.
+  /** @type {unknown} */
+  let interrupcao = null;
+
+  /** @type {ReadableStream<any>} */
+  const emFatias = new ReadableStream(
+    {
+      pull: async (controle) => {
+        if (pedaco.length === 0) {
+          const { done, value } = await origem.next().catch((erro) => {
+            interrupcao = erro;
+            throw erro;
+          });
+          if (done) {
+            controle.close();
+            return;
+          }
+          pedaco = value;
+        }
+        controle.enqueue(pedaco.subarray(0, bytesPorFatia));
+        pedaco = pedaco.subarray(bytesPorFatia);
+      },
+    },
+    // Sem fila: nenhuma fatia é adiantada.
+    { highWaterMark: 0 },
+  );
+
+  const leitor = emFatias.pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  try {
+    for (;;) {
+      const { done, value } = await leitor.read().catch(() => {
+        throw interrupcao ?? new FalhaDeLeitura("parte-corrompida");
+      });
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    // Num fluxo que já falhou, o cancelamento repete o erro.
+    await leitor.cancel().catch(() => {});
+    // O cancelamento pode chegar à origem só mais tarde, e o arquivo ficaria preso até lá.
+    await origem.return();
+  }
+}
+
+/**
+ * Abre um ZIP.
+ *
+ * @param {Blob} blob O arquivo.
+ * @param {Limites} limites Os limites da leitura.
+ * @returns {Promise<Zip>} As partes dele e como lê-las. O limite do que se descompacta é um só,
+ *   para a soma de todas.
+ * @throws {ArquivoRecusado} `corrompido`, se o diretório não se lê até o fim; `limite`, se ele é
+ *   maior do que o leitor guarda na memória.
+ */
+export const abrirZip = async (blob, limites) => {
+  const entradas = await lerDiretorio(blob, limites);
+  const porNome = new Map(entradas.map((entrada) => [entrada.nome.toLowerCase(), entrada]));
+  let restantes = limites.bytesDescompactados;
+
+  /**
+   * Entrega o conteúdo de uma parte e, no fim, confere se é o que o ZIP diz.
+   *
+   * @param {Entrada} entrada A parte.
+   * @param {number} maximo Os bytes que ela pode ter.
+   * @returns {AsyncGenerator<Uint8Array, void, undefined>} O conteúdo, até o limite que chegar
+   *   primeiro.
+   */
+  const lerParte = async function* (entrada, maximo) {
+    if (entrada.metodo !== SEM_COMPACTAR && entrada.metodo !== COMPACTADA) {
+      throw new FalhaDeLeitura("parte-corrompida");
+    }
+    const dados = await acharDados(blob, entrada);
+    const pedacos =
+      entrada.metodo === COMPACTADA ? descompactar(dados, limites.bytesPorFatia) : lerBytes(dados);
+
+    let tamanho = 0;
+    let crc32 = 0;
+    for await (const pedaco of pedacos) {
+      // Pelos bytes que saem, e nunca pelo tamanho declarado, que pode ser falso.
+      const cabem = Math.min(restantes, maximo - tamanho);
+      const bytes = pedaco.subarray(0, cabem);
+      restantes -= bytes.length;
+      tamanho += bytes.length;
+      crc32 = somarCrc32(crc32, bytes);
+      yield bytes;
+      if (bytes.length < pedaco.length) {
+        throw new LimiteAtingido(
+          tamanho === maximo ? "bytesPorParteDeEstrutura" : "bytesDescompactados",
+        );
+      }
+    }
+    if (tamanho !== entrada.tamanhoOriginal || crc32 !== entrada.crc32) {
+      throw new FalhaDeLeitura("parte-corrompida");
+    }
+  };
+
+  /**
+   * Entrega o texto de uma parte. O Office só grava XML em UTF-8.
+   *
+   * @param {Entrada} entrada A parte.
+   * @param {number} [maximo=Infinity] Os bytes que ela pode ter.
+   * @returns {AsyncGenerator<string, void, undefined>} Os pedaços do texto, sem o BOM.
+   * @throws {FalhaDeLeitura} `parte-corrompida`, se os bytes não são os que o ZIP diz ou não são de
+   *   um texto; `leitura-interrompida`, se o sistema deixa de entregá-los.
+   * @throws {LimiteAtingido} Se a parte passa do limite dela ou do de todas.
+   */
+  const lerTexto = async function* (entrada, maximo = Infinity) {
+    const decodificador = new TextDecoder("utf-8", { fatal: true });
+    /**
+     * @param {Uint8Array} [bytes] Os próximos; nenhum, no fim da parte.
+     * @returns {string} O texto deles.
+     */
+    const decodificar = (bytes) => {
+      try {
+        return decodificador.decode(bytes, { stream: bytes !== undefined });
+      } catch {
+        throw new FalhaDeLeitura("parte-corrompida");
+      }
+    };
+    for await (const bytes of lerParte(entrada, maximo)) yield decodificar(bytes);
+    // Um caractere cortado no fim da parte só é percebido aqui.
+    decodificar();
+  };
+
+  return {
+    entradas,
+    achar: (nome) => porNome.get(nome.toLowerCase()),
+    lerTexto: (entrada) => lerTexto(entrada),
+    lerEstrutura: (entrada) => lerTexto(entrada, limites.bytesPorParteDeEstrutura),
+  };
 };

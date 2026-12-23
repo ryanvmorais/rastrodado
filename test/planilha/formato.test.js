@@ -173,6 +173,14 @@ describe("a planilha de um formato que o leitor não abre", () => {
     },
     { caso: "ODS", extensao: "ods", motivo: "ods", bytes: ODS },
     {
+      caso: "ODS com a parte do tipo compactada",
+      extensao: "ods",
+      motivo: "ods",
+      bytes: montarZip(
+        partesDoOpenDocument(TIPO_DO_ODS).map((parte) => ({ ...parte, comprimida: true })),
+      ),
+    },
+    {
       caso: "modelo de ODS",
       extensao: "ots",
       motivo: "ods",

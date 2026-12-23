@@ -24,19 +24,19 @@
  */
 
 /**
- * As falhas que interrompem a leitura de uma tabela já começada.
+ * As falhas que interrompem a leitura de uma tabela.
  *
- * @typedef {"parte-corrompida" | "leitura-interrompida" | "falha-interna"} CodigoDeFalha
+ * @typedef {"limite" | "parte-corrompida" | "leitura-interrompida" | "falha-interna"} CodigoDeFalha
  */
 
 /**
  * @typedef {{ codigo: CodigoContado, aba: number, quantidade: number }
- *   | { codigo: CodigoDeFalha, aba: number }
- *   | { codigo: "limite", aba: number, limite: string }
+ *   | { codigo: Exclude<CodigoDeFalha, "limite">, aba: number }
+ *   | { codigo: "limite", aba: number, limite: keyof Limites }
  *   | { codigo: "aspa-sem-par", aba: number, quantidade: number, linhas: number[] }
  *   | { codigo: "aspas-ignoradas", aba: number, linha: number }
  *   | { codigo: "conteudo-nao-lido", aba: number, conteudos: string[] }
- *   | { codigo: "aba-nao-lida", aba: number, motivo: string }
+ *   | { codigo: "aba-nao-lida", aba: number, motivo: CodigoDeFalha }
  *   | { codigo: "copia-de-dados", origens: string[] }} Aviso
  */
 
@@ -53,11 +53,22 @@ const DEIXAM_INCOMPLETA = new Set([
 /** Uma falha que o leitor prevê. Leva só o código: a mensagem do sistema pode citar o arquivo. */
 export class FalhaDeLeitura extends Error {
   /**
-   * @param {"leitura-interrompida"} codigo O que houve.
+   * @param {"leitura-interrompida" | "parte-corrompida"} codigo O que houve.
    */
   constructor(codigo) {
     super(codigo);
     this.codigo = codigo;
+  }
+}
+
+/** A leitura chegou a um limite do leitor. */
+export class LimiteAtingido extends Error {
+  /**
+   * @param {keyof Limites} limite O nome dele.
+   */
+  constructor(limite) {
+    super(limite);
+    this.limite = limite;
   }
 }
 
@@ -73,14 +84,29 @@ export class ArquivoRecusado extends Error {
 }
 
 /**
- * Reduz qualquer erro a um código.
+ * Escreve o aviso da falha que interrompeu uma tabela.
  *
  * @param {unknown} erro O que foi lançado.
- * @returns {"leitura-interrompida" | "falha-interna"} O código da falha prevista; `falha-interna`
- *   para o resto, que é erro do próprio leitor.
+ * @param {number} aba A posição da aba no arquivo, a partir de 1.
+ * @returns {Extract<Aviso, { codigo: CodigoDeFalha }>} O aviso, com o código da falha prevista e
+ *   `falha-interna` para o resto, que é erro do próprio leitor.
  */
-export const codigoDaFalha = (erro) =>
-  erro instanceof FalhaDeLeitura ? erro.codigo : "falha-interna";
+export const avisoDaFalha = (erro, aba) => {
+  if (erro instanceof LimiteAtingido) return { codigo: "limite", aba, limite: erro.limite };
+  return { codigo: erro instanceof FalhaDeLeitura ? erro.codigo : "falha-interna", aba };
+};
+
+/**
+ * Reduz a um motivo o erro que impediu a leitura de qualquer tabela.
+ *
+ * @param {unknown} erro O que foi lançado.
+ * @returns {MotivoDeRecusa} O motivo.
+ */
+export const motivoDaRecusa = (erro) => {
+  if (erro instanceof ArquivoRecusado) return erro.motivo;
+  const { codigo } = avisoDaFalha(erro, 0);
+  return codigo === "parte-corrompida" ? "corrompido" : codigo;
+};
 
 /**
  * @typedef {object} Avisos

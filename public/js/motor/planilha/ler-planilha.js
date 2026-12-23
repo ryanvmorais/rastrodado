@@ -3,30 +3,34 @@
  *
  * `lerPlanilha` recebe os bytes e entrega eventos à medida que lê: o arquivo, a tabela, as linhas
  * em lotes, o fim da tabela e o fim. O que não pôde ser lido vira aviso ou recusa, com um código no
- * lugar da mensagem original, que poderia citar o conteúdo. Lê CSV.
+ * lugar da mensagem original, que poderia citar o conteúdo. Lê CSV e XLSX.
  */
 
 // @ts-check
 
-import { ArquivoRecusado, codigoDaFalha } from "./avisos.js";
+import { ArquivoRecusado, avisoDaFalha, FalhaDeLeitura, motivoDaRecusa } from "./avisos.js";
 import { descobrirCodificacao, lerTexto } from "./csv/codificacao.js";
 import { criarLeitorDeLinhas } from "./csv/linhas.js";
 import { descobrirSeparador } from "./csv/separador.js";
-import { recusaDoBinario, recusaDoTexto } from "./formato.js";
+import { abrirBinario, recusaDoTexto } from "./formato.js";
 import { LIMITES } from "./limites.js";
 import { criarTabela } from "./tabela.js";
+import { lerFolha } from "./xlsx/folha.js";
+import { lerAbas } from "./xlsx/pasta.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "./avisos.js" */
 /** @import { Codificacao } from "./csv/codificacao.js" */
+/** @import { LeitorDeLinhas } from "./csv/linhas.js" */
 /** @import { Limites } from "./limites.js" */
 /** @import { EventoDaTabela, LinhaLida, Tabela } from "./tabela.js" */
+/** @import { Zip } from "./xlsx/zip.js" */
 
 /**
  * @typedef {object} EventoArquivo
  * @property {"arquivo"} tipo O nome do evento.
- * @property {"csv"} formato O que os bytes são, seja qual for a extensão.
- * @property {Codificacao} codificacao A codificação usada para ler o texto.
- * @property {string | null} separador `null` se a tabela tem uma coluna só.
+ * @property {"csv" | "xlsx"} formato O que os bytes são, seja qual for a extensão.
+ * @property {Codificacao | null} codificacao A codificação usada para ler o texto; `null` no XLSX.
+ * @property {string | null} separador `null` no XLSX e no CSV de uma coluna só.
  */
 
 /**
@@ -42,6 +46,29 @@ import { criarTabela } from "./tabela.js";
  */
 
 /** @typedef {EventoArquivo | EventoDaTabela | EventoFim | EventoRecusa} Evento */
+
+/**
+ * Põe as linhas numa tabela.
+ *
+ * @param {Tabela} tabela A tabela.
+ * @param {AsyncIterable<LinhaLida[]>} lotes As linhas, aos poucos.
+ * @returns {AsyncGenerator<EventoDaTabela, boolean, undefined>} Os eventos da tabela. Devolve
+ *   `true` se todas as linhas chegaram, e falta fechá-la; se a leitura foi interrompida, ela já
+ *   saiu fechada como incompleta.
+ * @throws {unknown} O que interrompeu a leitura, se não chegou nenhuma linha.
+ */
+async function* encherTabela(tabela, lotes) {
+  try {
+    for await (const lidas of lotes) yield* tabela.receber(lidas);
+    return true;
+  } catch (erro) {
+    if (!tabela.temLinhas()) throw erro;
+    yield* tabela.interromper(erro);
+    return false;
+  }
+}
+
+// --- CSV ---
 
 /**
  * Lê o começo do texto, até o tamanho da amostra.
@@ -66,16 +93,42 @@ const lerAmostra = async (textos, limites) => {
 };
 
 /**
- * Lê um CSV para dentro de uma tabela.
+ * Lê as linhas de um CSV.
+ *
+ * @param {{ texto: string, falha: unknown }} amostra O começo do arquivo, que já foi lido.
+ * @param {AsyncGenerator<string, void, undefined>} textos O resto dele.
+ * @param {LeitorDeLinhas} leitor Quem divide o texto em linhas.
+ * @returns {AsyncGenerator<LinhaLida[], void, undefined>} As linhas que se completaram em cada
+ *   pedaço.
+ */
+async function* lerLinhas(amostra, textos, leitor) {
+  yield leitor.ler(amostra.texto);
+  // A linha cortada pela falha fica de fora: um valor pela metade não é o do arquivo.
+  if (amostra.falha !== null) throw amostra.falha;
+  for await (const texto of textos) yield leitor.ler(texto);
+  yield leitor.terminar();
+}
+
+/**
+ * Tira das linhas a indicação `sep=`, que conta na numeração mas não é da tabela.
+ *
+ * @param {AsyncIterable<LinhaLida[]>} lotes As linhas de um arquivo que começa por ela.
+ * @returns {AsyncGenerator<LinhaLida[], void, undefined>} As outras.
+ */
+async function* semIndicacao(lotes) {
+  for await (const lidas of lotes) yield lidas.filter(({ linha }) => linha.numero > 1);
+}
+
+/**
+ * Lê um CSV.
  *
  * @param {Blob} blob O arquivo.
- * @param {Tabela} tabela A tabela que recebe as linhas.
  * @param {Limites} limites Os limites da leitura.
- * @returns {AsyncGenerator<EventoArquivo | EventoDaTabela, void, undefined>} O evento do arquivo e
- *   os da tabela.
- * @throws {ArquivoRecusado} Se o texto não é de uma planilha.
+ * @returns {AsyncGenerator<Evento, void, undefined>} Os eventos.
+ * @throws {unknown} Se o texto não é de uma planilha ou nenhuma linha pôde ser lida.
  */
-async function* lerCsv(blob, tabela, limites) {
+async function* lerCsv(blob, limites) {
+  const tabela = criarTabela(1, null, limites);
   const codificacao = await descobrirCodificacao(blob);
   const textos = lerTexto(blob, codificacao, (quantidade) => {
     tabela.contar("caracteres-ilegiveis", quantidade);
@@ -90,20 +143,60 @@ async function* lerCsv(blob, tabela, limites) {
     yield { tipo: "arquivo", formato: "csv", codificacao, separador };
 
     const leitor = criarLeitorDeLinhas(separador, limites, tabela.aspas);
-    // A linha da indicação `sep=` conta na numeração, mas não é da tabela.
-    const daTabela = (/** @type {LinhaLida[]} */ lidas) =>
-      indicado ? lidas.filter(({ linha }) => linha.numero > 1) : lidas;
-
-    yield* tabela.receber(daTabela(leitor.ler(amostra.texto)));
-    // A linha cortada pela falha fica de fora: um valor pela metade não é o do arquivo.
-    if (amostra.falha !== null) throw amostra.falha;
-    for await (const texto of textos) yield* tabela.receber(daTabela(leitor.ler(texto)));
-    yield* tabela.receber(daTabela(leitor.terminar()));
-    yield* tabela.fechar();
+    const linhas = lerLinhas(amostra, textos, leitor);
+    const chegaram = yield* encherTabela(tabela, indicado ? semIndicacao(linhas) : linhas);
+    if (chegaram) yield* tabela.fechar();
   } finally {
     // Quem para nos primeiros eventos ainda não entrou no `for await`, que faria isto sozinho.
     await textos.return();
   }
+  yield { tipo: "fim", avisos: [] };
+}
+
+// --- XLSX ---
+
+/**
+ * Lê um XLSX, uma aba depois da outra.
+ *
+ * A falha numa aba não impede a leitura das seguintes.
+ *
+ * @param {Zip} zip O arquivo aberto.
+ * @param {Limites} limites Os limites da leitura.
+ * @returns {AsyncGenerator<Evento, void, undefined>} Os eventos.
+ * @throws {unknown} Se o ZIP não é de uma planilha, ou se houve falha e nenhuma tabela saiu.
+ */
+async function* lerXlsx(zip, limites) {
+  const abas = await lerAbas(zip, limites);
+  yield { tipo: "arquivo", formato: "xlsx", codificacao: null, separador: null };
+
+  /** @type {Aviso[]} */
+  const avisos = [];
+  /** @type {unknown[]} */
+  const falhas = [];
+  let saiuTabela = false;
+  for (const { posicao, nome, entrada } of abas) {
+    const tabela = criarTabela(posicao, nome, limites);
+    try {
+      if (!entrada) throw new FalhaDeLeitura("parte-corrompida");
+      const linhas = lerFolha(zip.lerTexto(entrada), limites, () => {
+        tabela.contar("texto-ausente", 1);
+      });
+      const chegaram = yield* encherTabela(tabela, linhas);
+      // A aba sem células não vira tabela, a menos que falte alguma coisa nela.
+      const viraTabela = tabela.temLinhas() || !tabela.completa();
+      if (chegaram && viraTabela) yield* tabela.fechar();
+      saiuTabela ||= viraTabela;
+    } catch (erro) {
+      falhas.push(erro);
+      avisos.push({
+        codigo: "aba-nao-lida",
+        aba: posicao,
+        motivo: avisoDaFalha(erro, posicao).codigo,
+      });
+    }
+  }
+  if (!saiuTabela && falhas.length > 0) throw falhas[0];
+  yield { tipo: "fim", avisos };
 }
 
 /**
@@ -124,22 +217,10 @@ export async function* lerPlanilha(blob, reducoes = {}) {
   }
 
   const limites = { ...LIMITES, ...reducoes };
-  const tabela = criarTabela(1, null, limites);
   try {
-    const recusa = await recusaDoBinario(blob, limites);
-    if (recusa !== null) throw new ArquivoRecusado(recusa);
-    yield* lerCsv(blob, tabela, limites);
+    const zip = await abrirBinario(blob, limites);
+    yield* zip ? lerXlsx(zip, limites) : lerCsv(blob, limites);
   } catch (erro) {
-    if (erro instanceof ArquivoRecusado) {
-      yield { tipo: "recusa", motivo: erro.motivo };
-      return;
-    }
-    const codigo = codigoDaFalha(erro);
-    if (!tabela.temLinhas()) {
-      yield { tipo: "recusa", motivo: codigo };
-      return;
-    }
-    yield* tabela.interromper(codigo);
+    yield { tipo: "recusa", motivo: motivoDaRecusa(erro) };
   }
-  yield { tipo: "fim", avisos: [] };
 }

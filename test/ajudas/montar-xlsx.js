@@ -15,6 +15,9 @@ import { crc32, deflateRawSync } from "node:zlib";
  * @property {string | Uint8Array} conteudo O que ela guarda.
  * @property {boolean} [comprimida=true] `false` para guardar os bytes como são.
  * @property {boolean} [cifrada=false] `true` para dizer que ela pede senha. O conteúdo não muda.
+ * @property {number} [metodo] O método que o ZIP informa, no lugar do verdadeiro.
+ * @property {number} [tamanho] O tamanho do conteúdo que o ZIP informa, no lugar do verdadeiro.
+ * @property {number} [soma] O CRC-32 que o ZIP informa, no lugar do verdadeiro.
  * @property {number} [inicio] A posição que o diretório informa, no lugar da verdadeira.
  * @property {number[]} [extras] Os bytes dos campos extras dela no diretório, no lugar dos de
  *   costume.
@@ -78,13 +81,15 @@ export const montarZip = (
     const bytesDoNome = Buffer.from(nome);
     const original = Buffer.from(conteudo);
     const guardado = comprimida ? deflateRawSync(original) : original;
+    const { metodo = comprimida ? 8 : 0, tamanho = original.length } = descricao;
+    const { soma = crc32(original) } = descricao;
     /** @type {[2 | 4, number][]} */
     const comuns = [
       [2, zip64 ? 45 : 20], // a versão que o leitor precisa conhecer
       [2, cifrada ? 1 : 0],
-      [2, comprimida ? 8 : 0],
+      [2, metodo],
       [4, 0], // a data e a hora
-      [4, crc32(original)],
+      [4, soma],
     ];
 
     // Com tamanho diferente do dos campos extras do diretório: o leitor não pode supor que são
@@ -99,7 +104,7 @@ export const montarZip = (
       escrever([
         ...comuns,
         [4, guardado.length],
-        [4, original.length],
+        [4, tamanho],
         [2, bytesDoNome.length],
         [2, extraDaParte.length],
       ]),
@@ -116,7 +121,7 @@ export const montarZip = (
           [2, 0],
           [2, 0x0001],
           [2, 24],
-          [8, original.length],
+          [8, tamanho],
           [8, guardado.length],
           [8, inicio],
         ])
@@ -128,7 +133,7 @@ export const montarZip = (
         [2, 45], // a versão de quem gravou
         ...comuns,
         [4, zip64 ? NO_ZIP64 : guardado.length],
-        [4, zip64 ? NO_ZIP64 : original.length],
+        [4, zip64 ? NO_ZIP64 : tamanho],
         [2, bytesDoNome.length],
         [2, extraDoDiretorio.length],
         [2, 0], // o comentário da parte
@@ -233,3 +238,59 @@ export const partesDoXlsx = (trocas = {}) =>
   Object.entries({ ...PARTES_DO_XLSX, ...trocas }).flatMap(([nome, conteudo]) =>
     conteudo === null ? [] : [{ nome, conteudo }],
   );
+
+/**
+ * Escreve o XML de uma aba.
+ *
+ * @param {string} linhas Os elementos `row`.
+ * @param {string} [depois=""] O que vem depois dos dados.
+ * @returns {string} A parte inteira.
+ */
+export const montarFolha = (linhas, depois = "") =>
+  `${XML}<worksheet xmlns="${PLANILHA}"><sheetData>${linhas}</sheetData>${depois}</worksheet>`;
+
+/**
+ * Escreve uma célula com o texto nela mesma.
+ *
+ * @param {string} endereco O endereço, como "A1".
+ * @param {string} texto O texto, já com as referências do XML.
+ * @returns {string} O elemento `c`.
+ */
+export const celulaDeTexto = (endereco, texto) =>
+  `<c r="${endereco}" t="inlineStr"><is><t>${texto}</t></is></c>`;
+
+/**
+ * @typedef {object} AbaMontada
+ * @property {string} nome O nome dela, já com as referências do XML.
+ * @property {string | null} conteudo O XML da parte; `null` para ela faltar no arquivo.
+ * @property {string} [parte] O caminho da parte no ZIP.
+ * @property {string} [alvo] Como a pasta a aponta, se não for pelo caminho a partir de `xl/`.
+ */
+
+/**
+ * Lista as partes de um XLSX com as abas que o teste quer.
+ *
+ * @param {AbaMontada[]} abas As abas, na ordem em que o programa as mostra.
+ * @returns {Parte[]} As partes. As das abas vêm na ordem inversa: a do ZIP não quer dizer nada.
+ */
+export const partesComAbas = (abas) => {
+  const descritas = abas.map((aba, indice) => {
+    const { parte = `xl/worksheets/sheet${indice + 1}.xml` } = aba;
+    return { alvo: parte.replace("xl/", ""), ...aba, parte, id: `rId${indice + 1}` };
+  });
+  const daPasta = descritas.map(
+    ({ nome, id }, indice) => `<sheet name="${nome}" sheetId="${indice + 1}" r:id="${id}"/>`,
+  );
+  const relacoes = descritas.map(
+    ({ id, alvo }) =>
+      `<Relationship Id="${id}" Type="${RELACOES_DO_OFFICE}/worksheet" Target="${alvo}"/>`,
+  );
+  return partesDoXlsx({
+    "xl/worksheets/sheet1.xml": null,
+    "xl/workbook.xml":
+      `${XML}<workbook xmlns="${PLANILHA}" xmlns:r="${RELACOES_DO_OFFICE}">` +
+      `<sheets>${daPasta.join("")}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `${XML}<Relationships xmlns="${RELACOES}">${relacoes.join("")}</Relationships>`,
+    ...Object.fromEntries(descritas.map(({ parte, conteudo }) => [parte, conteudo]).reverse()),
+  });
+};
