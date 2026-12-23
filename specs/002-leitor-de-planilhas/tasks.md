@@ -49,9 +49,9 @@ PR: 2 (3a: codificação e recusa de texto que não é planilha; 3b: aspa perdid
 
 Entrega: o CSV exportado por sistemas antigos ou com aspas quebradas é lido sem perda silenciosa.
 
-- [ ] `csv/codificacao.js`: BOM, UTF-16 sem BOM, UTF-8 conferido por inteiro e Windows-1252; o aviso `caracteres-ilegiveis`. — RF-06, ADR-8
-- [ ] `formato.js`: recusa `html` e `tipo-desconhecido` para PDF, RTF, XML e bytes que um texto não tem. — RF-01, RF-02
-- [ ] `test/planilha/codificacao.test.js` e `test/planilha/formato.test.js`: cada codificação, o acento só na última linha, cada recusa e o CSV que quase parece HTML e é aceito. — RF-01, RF-02, RF-06
+- [x] `csv/codificacao.js`: BOM, UTF-16 sem BOM, UTF-8 conferido por inteiro e Windows-1252; o aviso `caracteres-ilegiveis`. — RF-06, ADR-8
+- [x] `formato.js`: recusa `html` e `tipo-desconhecido` para PDF, RTF, XML e bytes que um texto não tem. — RF-01, RF-02
+- [x] `test/planilha/codificacao.test.js` e `test/planilha/formato.test.js`: cada codificação, o acento só na última linha, cada recusa e o CSV que quase parece HTML e é aceito. — RF-01, RF-02, RF-06
 - [ ] `csv/linhas.js`: a volta à linha de abertura, no fim do arquivo, no limite da célula e na aspa fora de lugar, com o limite de releitura e os avisos `aspa-sem-par` e `aspas-ignoradas`. — RF-08, ADR-7
 - [ ] `test/planilha/aspas.test.js`: aspa que nunca fecha, que encontra outra adiante, aspas soltas na mesma linha, arquivo só de aspas e a célula de várias linhas que não gera aviso. — RF-08, ADR-7
 - [ ] Ensaio com CSVs de portais de dados abertos, fora do repositório, para ajustar separador, cabeçalho e aspas; esses arquivos não entram no aceite da Etapa 11. — RF-04, RF-07, RF-08, RNF-06

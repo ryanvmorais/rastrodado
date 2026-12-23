@@ -7,15 +7,21 @@
 
 // @ts-check
 
-/** Um `Blob` cujo fluxo sai pedaço por pedaço, e que pode falhar depois do último. */
+/**
+ * Um `Blob` cujo fluxo sai pedaço por pedaço, e que pode falhar depois do último.
+ *
+ * Como um arquivo, pode ser lido mais de uma vez: cada leitura recomeça do primeiro pedaço.
+ */
 export class BlobControlado extends Blob {
   #pedacos;
   #falha;
 
-  /** Quantos pedaços já foram pedidos. */
+  /** Quantos pedaços a última leitura já pediu. */
   entregues = 0;
-  /** `true` se quem lia desistiu do fluxo antes do fim. */
+  /** `true` se quem fez a última leitura desistiu do fluxo antes do fim. */
   cancelado = false;
+  /** Quantas leituras não acabaram nem foram canceladas: cada uma mantém o arquivo preso. */
+  abertas = 0;
 
   /**
    * @param {unknown[]} pedacos O que cada leitura entrega: bytes, ou outra coisa para provocar um
@@ -32,6 +38,9 @@ export class BlobControlado extends Blob {
 
   /** @returns {ReadableStream<any>} O fluxo, que só entrega um pedaço quando ele é pedido. */
   stream() {
+    this.entregues = 0;
+    this.cancelado = false;
+    this.abertas += 1;
     return new ReadableStream(
       {
         pull: (controle) => {
@@ -40,12 +49,15 @@ export class BlobControlado extends Blob {
             this.entregues += 1;
           } else if (this.#falha) {
             controle.error(this.#falha);
+            this.abertas -= 1;
           } else {
             controle.close();
+            this.abertas -= 1;
           }
         },
         cancel: () => {
           this.cancelado = true;
+          this.abertas -= 1;
         },
       },
       // Sem fila: nenhum pedaço é adiantado, e `entregues` conta só o que foi pedido.
@@ -55,10 +67,10 @@ export class BlobControlado extends Blob {
 }
 
 /**
- * Divide um texto em pedaços de um byte.
+ * Divide um arquivo em pedaços de um byte.
  *
- * @param {string} texto O conteúdo do arquivo.
- * @returns {BlobControlado} O arquivo, em UTF-8.
+ * @param {Uint8Array} bytes O conteúdo.
+ * @returns {BlobControlado} O arquivo.
  */
-export const byteAByte = (texto) =>
-  new BlobControlado(Array.from(new TextEncoder().encode(texto), (byte) => Uint8Array.of(byte)));
+export const byteAByte = (bytes) =>
+  new BlobControlado(Array.from(bytes, (byte) => Uint8Array.of(byte)));

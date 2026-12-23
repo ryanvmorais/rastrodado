@@ -11,7 +11,7 @@
 import { criarAvisos } from "./avisos.js";
 import { acharCabecalho, comoTexto } from "./cabecalho.js";
 
-/** @import { Aviso, CodigoDeFalha } from "./avisos.js" */
+/** @import { Aviso, Avisos, CodigoDeFalha } from "./avisos.js" */
 /** @import { Cabecalho } from "./cabecalho.js" */
 /** @import { Limites } from "./limites.js" */
 
@@ -79,6 +79,7 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  * @property {() => Generator<EventoDaTabela, void, undefined>} fechar Entrega o que falta e o fim.
  * @property {(codigo: CodigoDeFalha) => Generator<EventoDaTabela, void, undefined>} interromper
  *   Fecha a tabela como incompleta, com o que já foi lido.
+ * @property {Avisos["contar"]} contar Soma a um aviso da tabela o que só quem lê os bytes vê.
  * @property {() => boolean} temLinhas `true` se já chegou alguma linha preenchida.
  */
 
@@ -231,5 +232,11 @@ export const criarTabela = (aba, nome, limites) => {
     yield* fechar();
   };
 
-  return { receber, fechar, interromper, temLinhas: () => ultimaLinha !== null };
+  return {
+    receber,
+    fechar,
+    interromper,
+    contar: avisos.contar,
+    temLinhas: () => ultimaLinha !== null,
+  };
 };

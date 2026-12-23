@@ -3,19 +3,21 @@
  *
  * `lerPlanilha` recebe os bytes e entrega eventos à medida que lê: o arquivo, a tabela, as linhas
  * em lotes, o fim da tabela e o fim. O que não pôde ser lido vira aviso ou recusa, com um código no
- * lugar da mensagem original, que poderia citar o conteúdo. Lê CSV em UTF-8.
+ * lugar da mensagem original, que poderia citar o conteúdo. Lê CSV.
  */
 
 // @ts-check
 
-import { codigoDaFalha } from "./avisos.js";
-import { lerTexto } from "./csv/codificacao.js";
+import { ArquivoRecusado, codigoDaFalha } from "./avisos.js";
+import { descobrirCodificacao, lerTexto } from "./csv/codificacao.js";
 import { criarLeitorDeLinhas } from "./csv/linhas.js";
 import { descobrirSeparador } from "./csv/separador.js";
+import { recusaDoTexto } from "./formato.js";
 import { LIMITES } from "./limites.js";
 import { criarTabela } from "./tabela.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "./avisos.js" */
+/** @import { Codificacao } from "./csv/codificacao.js" */
 /** @import { Limites } from "./limites.js" */
 /** @import { EventoDaTabela, LinhaLida, Tabela } from "./tabela.js" */
 
@@ -23,7 +25,7 @@ import { criarTabela } from "./tabela.js";
  * @typedef {object} EventoArquivo
  * @property {"arquivo"} tipo O nome do evento.
  * @property {"csv"} formato O que os bytes são, seja qual for a extensão.
- * @property {"utf-8"} codificacao A codificação usada para ler o texto.
+ * @property {Codificacao} codificacao A codificação usada para ler o texto.
  * @property {string | null} separador `null` se a tabela tem uma coluna só.
  */
 
@@ -71,15 +73,21 @@ const lerAmostra = async (textos, limites) => {
  * @param {Limites} limites Os limites da leitura.
  * @returns {AsyncGenerator<EventoArquivo | EventoDaTabela, void, undefined>} O evento do arquivo e
  *   os da tabela.
+ * @throws {ArquivoRecusado} Se o texto não é de uma planilha.
  */
 async function* lerCsv(blob, tabela, limites) {
-  const textos = lerTexto(blob);
+  const codificacao = await descobrirCodificacao(blob);
+  const textos = lerTexto(blob, codificacao, (quantidade) => {
+    tabela.contar("caracteres-ilegiveis", quantidade);
+  });
   try {
     const amostra = await lerAmostra(textos, limites);
     if (amostra.falha !== null && amostra.texto === "") throw amostra.falha;
+    const recusa = recusaDoTexto(amostra.texto);
+    if (recusa !== null) throw new ArquivoRecusado(recusa);
 
     const { separador, indicado } = descobrirSeparador(amostra.texto, limites);
-    yield { tipo: "arquivo", formato: "csv", codificacao: "utf-8", separador };
+    yield { tipo: "arquivo", formato: "csv", codificacao, separador };
 
     const leitor = criarLeitorDeLinhas(separador);
     // A linha da indicação `sep=` conta na numeração, mas não é da tabela.
@@ -120,6 +128,10 @@ export async function* lerPlanilha(blob, reducoes = {}) {
   try {
     yield* lerCsv(blob, tabela, limites);
   } catch (erro) {
+    if (erro instanceof ArquivoRecusado) {
+      yield { tipo: "recusa", motivo: erro.motivo };
+      return;
+    }
     const codigo = codigoDaFalha(erro);
     if (!tabela.temLinhas()) {
       yield { tipo: "recusa", motivo: codigo };

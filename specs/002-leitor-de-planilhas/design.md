@@ -353,6 +353,11 @@ As metas do RNF-01 e do RNF-02, os 50 CSVs inéditos e os XLSX salvos pelo Excel
 7. **O CPF e o CNPJ com toda a pontuação contam como dado pela forma (RF-05).** Os verificadores só são conferidos sem a pontuação completa, quando um código qualquer teria a mesma forma. Um documento digitado errado também não é nome de coluna.
 8. **Mês e ano ("01/2025") e dois anos ("2024-2025") são nome, e não dado (RF-04).** São títulos comuns de coluna, e o segundo tem a forma de um telefone sem DDD.
 9. **Uma célula com mais de 254 caracteres não é comparada com os padrões (RF-17).** É o tamanho máximo de um e-mail, o mais longo dos tipos. Numa célula de milhões de caracteres, a repetição dos padrões estoura a pilha, e a leitura acabaria em `falha-interna`.
+10. **O HTML é procurado antes do XML, e a `<table>` só conta se o arquivo começa por um elemento (RF-02).** Um HTML pode começar pela declaração de XML, e o motivo próprio dele ajuda mais. Uma `<table>` dentro de uma célula é conteúdo de um CSV.
+11. **Uma imagem SVG sem a declaração de XML é `tipo-desconhecido` (RF-02).** Ela é só texto, e sem isso viraria uma tabela.
+12. **O byte de controle é procurado nos primeiros 1.024 caracteres (RF-02).** Um arquivo binário o tem logo no começo. Mais adiante, um deles é sujeira da exportação, e recusar a planilha inteira seria pior do que entregá-lo dentro da célula. A quebra de página, o fim de arquivo do DOS e o ESC são aceitos, porque aparecem em texto de sistemas antigos.
+13. **`caracteres-ilegiveis` conta caracteres, e vale também para o UTF-16 sem BOM (RF-06).** O sinal de substituição que o arquivo já traz escrito, de uma conversão anterior, não conta: ele foi lido como está.
+14. **A leitura interrompida durante a conferência da codificação não é recusada (RF-15, ADR-8).** Vale o que se viu até ali, e a segunda passada entrega as linhas e o aviso `leitura-interrompida`.
 
 ## Notas de implementação
 
@@ -362,3 +367,6 @@ As metas do RNF-01 e do RNF-02, os 50 CSVs inéditos e os XLSX salvos pelo Excel
 - **Cabeçalho (Etapa 2):** a amostra adia o evento `tabela` até 30 linhas preenchidas ou o fim do arquivo. Uma leitura interrompida antes disso ainda entrega a tabela, se já chegou alguma linha. Num arquivo inventado de 76 MB e 1 milhão de linhas, a leitura passou de 0,86 s para 0,89 s.
 - **Testes da Etapa 1 com o cabeçalho:** os que tratam de texto e linhas passaram a conferir todas as linhas do arquivo, seja qual for o papel de cada uma. Assim eles também provam que nenhuma se perde.
 - **Sabotagens da Etapa 2:** 76, uma por vez e desfeitas, todas vermelhas: nos padrões de dado (32), na regra do cabeçalho (11), na tabela (26) e, para os testes de CSV que mudaram, na entrada e no separador (7). Todo teste novo ou mudado ficou vermelho em pelo menos uma.
+- **Codificação e recusas (Etapa 3a), no Node:** um arquivo inventado de 1 milhão de linhas e 7 colunas, lido do disco, levou 1,3 s em UTF-8 (79 MB), 1,2 s em Windows-1252 (77 MB) e 1,2 s em UTF-16 (153 MB), já com a passada de conferência.
+- **O `Blob` do Node entrega num pedaço só o que está na memória.** Um teste que dependa de vários pedaços precisa cortá-los; com um arquivo de 240 KB, o byte inválido da última linha chegava junto com o começo, e a conferência do resto não era exercitada.
+- **Sabotagens da Etapa 3a:** 63, uma por vez e desfeitas, todas vermelhas: na codificação (16), na contagem dos ilegíveis (9) e no formato (38). Todo teste novo ficou vermelho em pelo menos uma. Três sobreviveram à primeira rodada: duas pediram um caso de teste melhor, e a outra mostrou uma condição redundante, que saiu.

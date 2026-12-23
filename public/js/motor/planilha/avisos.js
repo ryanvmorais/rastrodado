@@ -59,6 +59,17 @@ export class FalhaDeLeitura extends Error {
   }
 }
 
+/** O arquivo não é uma planilha que o leitor saiba abrir. Leva só o motivo. */
+export class ArquivoRecusado extends Error {
+  /**
+   * @param {MotivoDeRecusa} motivo Por que ele não foi lido.
+   */
+  constructor(motivo) {
+    super(motivo);
+    this.motivo = motivo;
+  }
+}
+
 /**
  * Reduz qualquer erro a um código.
  *
@@ -71,7 +82,8 @@ export const codigoDaFalha = (erro) =>
 
 /**
  * @typedef {object} Avisos
- * @property {(codigo: CodigoContado) => void} contar Soma uma ocorrência.
+ * @property {(codigo: CodigoContado, quantidade?: number) => void} contar Soma uma ocorrência, ou
+ *   quantas forem informadas.
  * @property {(aviso: Aviso) => void} registrar Guarda um aviso já pronto.
  * @property {() => Aviso[]} listar Os avisos, um por código contado.
  * @property {() => boolean} completa `false` se algum aviso diz que falta algo na tabela.
@@ -96,8 +108,8 @@ export const criarAvisos = (aba) => {
   ];
 
   return {
-    contar: (codigo) => {
-      contagens.set(codigo, (contagens.get(codigo) ?? 0) + 1);
+    contar: (codigo, quantidade = 1) => {
+      contagens.set(codigo, (contagens.get(codigo) ?? 0) + quantidade);
     },
     registrar: (aviso) => {
       prontos.push(aviso);
