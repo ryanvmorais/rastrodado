@@ -35,7 +35,9 @@ const coluna = (tipo, celulas) => ({
   tipo,
   veredito: "coluna",
   celulas,
+  emTexto: 0,
   distintos: { total: celulas },
+  linhas: [],
 });
 
 /**
@@ -113,7 +115,6 @@ describe("as formas de um documento", () => {
     { caso: "um algarismo repetido 11 vezes", valor: "1".repeat(11) },
     { caso: "um algarismo repetido 14 vezes", valor: "0".repeat(14) },
     { caso: "o CPF com um algarismo a mais", valor: `${CPF}0` },
-    { caso: "o CPF no meio de um texto", valor: `CPF ${pontuarCpf(CPF)}` },
     {
       caso: "o CNPJ com letras minúsculas, sem pontuação",
       valor: CNPJ_COM_LETRAS.toLowerCase(),
@@ -163,7 +164,10 @@ describe("a coluna de um tipo", () => {
       ...montarCpfs(3),
       ...repetir(3, "não informado"),
     ]);
-    assert.deepEqual({ achados, preenchidas }, { achados: [], preenchidas: 6 });
+    assert.deepEqual(
+      { vereditos: achados.map(({ tipo, veredito }) => [tipo, veredito]), preenchidas },
+      { vereditos: [["cpf", "no-meio"]], preenchidas: 6 },
+    );
   });
 
   it("não é a de códigos em que poucos conferem por acaso", async () => {
@@ -203,13 +207,19 @@ describe("a coluna que mistura CPF e CNPJ", () => {
     assert.deepEqual(achados, [coluna("cpf", 2), coluna("cnpj", 2)]);
   });
 
-  it("não sai com nenhum se a soma é exatamente a metade", async () => {
+  it("não é de nenhum dos dois se a soma é exatamente a metade", async () => {
     const { achados } = await analisarColuna([
       ...montarCpfs(2),
       ...montarCnpjs(1),
       ...repetir(3, "não informado"),
     ]);
-    assert.deepEqual(achados, []);
+    assert.deepEqual(
+      achados.map(({ tipo, veredito }) => [tipo, veredito]),
+      [
+        ["cpf", "no-meio"],
+        ["cnpj", "no-meio"],
+      ],
+    );
   });
 });
 
@@ -232,6 +242,7 @@ describe("as colunas do resultado", () => {
         oculta: false,
         preenchidas: 2,
         achados: [],
+        coincidencias: 0,
       },
       {
         posicao: 2,
@@ -240,6 +251,7 @@ describe("as colunas do resultado", () => {
         oculta: false,
         preenchidas: 2,
         achados: [],
+        coincidencias: 0,
       },
       {
         posicao: 3,
@@ -248,6 +260,7 @@ describe("as colunas do resultado", () => {
         oculta: false,
         preenchidas: 2,
         achados: [coluna("cpf", 2)],
+        coincidencias: 0,
       },
     ]);
   });

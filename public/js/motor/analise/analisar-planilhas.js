@@ -9,11 +9,10 @@
 
 // @ts-check
 
-import { comoTexto } from "../planilha/cabecalho.js";
 import { lerPlanilha } from "../planilha/ler-planilha.js";
-import { contarCelula, criarContadores, julgar } from "./coluna.js";
-import { comoNumero, criarDistintos, sortearSementes } from "./distintos.js";
-import { PROCURADOS, semPontuacao, tipoDaCelula } from "./formas.js";
+import { abrirContagem, contarCelula, criarContadores, julgar } from "./coluna.js";
+import { criarDistintos, sortearSementes } from "./distintos.js";
+import { PROCURADOS } from "./formas.js";
 import { nomeDaAba, nomeDaColuna } from "./nomes.js";
 import { contarPessoas } from "./pessoas.js";
 
@@ -21,7 +20,7 @@ import { contarPessoas } from "./pessoas.js";
 /** @import { Cabecalho } from "../planilha/cabecalho.js" */
 /** @import { Limites } from "../planilha/limites.js" */
 /** @import { EventoFimDaTabela, EventoTabela, Linha } from "../planilha/tabela.js" */
-/** @import { Achado, Contadores } from "./coluna.js" */
+/** @import { Achado, ContagemDaColuna, Contadores, Veredito } from "./coluna.js" */
 /** @import { Contagem, Distintos } from "./distintos.js" */
 /** @import { Tipo } from "./formas.js" */
 /** @import { Pessoas } from "./pessoas.js" */
@@ -33,7 +32,8 @@ import { contarPessoas } from "./pessoas.js";
  * @property {"contem-dado" | "cabecalho-incerto" | null} nomeOmitido Por que o nome não veio.
  * @property {boolean} oculta Como no leitor.
  * @property {number} preenchidas As células com algum valor; só espaços não é valor.
- * @property {Achado[]} achados Vazia se a coluna não é de nenhum dos tipos procurados.
+ * @property {Achado[]} achados Vazia se a coluna não tem nenhum dos tipos procurados.
+ * @property {number} coincidencias Os números que conferem, mas não foram tomados por documento.
  */
 
 /**
@@ -46,6 +46,7 @@ import { contarPessoas } from "./pessoas.js";
  * @property {boolean} completa `false` se faltou algo na leitura: as contagens são parciais.
  * @property {number} totalDeLinhas As linhas de dados.
  * @property {ColunaAnalisada[]} colunas Todas, também as sem achado e as além do cabeçalho.
+ * @property {Achado[]} foraDosDados O que há nas linhas acima do cabeçalho e no próprio cabeçalho.
  * @property {Aviso[]} avisos Os do leitor.
  */
 
@@ -70,12 +71,38 @@ import { contarPessoas } from "./pessoas.js";
 
 /** @typedef {ItemPlanilha | ItemRecusa} Item */
 
+/**
+ * Uma tabela depois da primeira leitura.
+ *
+ * @typedef {object} TabelaJulgada
+ * @property {TabelaAnalisada} tabela O resultado; os achados ainda não têm os distintos nem as
+ *   linhas.
+ * @property {Map<number, Veredito>} vereditos O de cada coluna com algum achado, pela posição dela.
+ * @property {Veredito} foraDosDados O do que está acima dos dados.
+ */
+
+/**
+ * Junta as linhas que não são de dados: as acima do cabeçalho e o próprio cabeçalho.
+ *
+ * @param {EventoTabela} inicio O evento que abriu a tabela no leitor.
+ * @returns {Linha[]} As linhas, na ordem do arquivo.
+ */
+const linhasForaDosDados = ({ anteriores, linhaDoCabecalho, colunas }) => {
+  if (linhaDoCabecalho === null) return anteriores;
+  const cabecalho = {
+    numero: linhaDoCabecalho,
+    posicoes: colunas.map(({ posicao }) => posicao),
+    valores: colunas.map(({ nome }) => nome ?? ""),
+  };
+  return [...anteriores, cabecalho];
+};
+
 // --- Primeira leitura: de que tipo é cada coluna ---
 
 /**
  * @typedef {object} TabelaAberta
  * @property {(linhas: Linha[]) => void} contar Conta as células das próximas linhas.
- * @property {(fim: EventoFimDaTabela) => TabelaAnalisada} fechar Dá o veredito de cada coluna.
+ * @property {(fim: EventoFimDaTabela) => TabelaJulgada} fechar Dá o veredito de cada coluna.
  */
 
 /**
@@ -84,7 +111,8 @@ import { contarPessoas } from "./pessoas.js";
  * @param {EventoTabela} inicio O evento que a abriu no leitor.
  * @returns {TabelaAberta} A análise, ainda sem linhas.
  */
-const abrirTabela = ({ aba, nome, oculta, cabecalho, colunas: doCabecalho }) => {
+const abrirTabela = (inicio) => {
+  const { aba, nome, oculta, cabecalho, colunas: doCabecalho } = inicio;
   // Um lugar por posição, criado na primeira célula: uma linha pode passar do cabeçalho.
   /** @type {(Contadores | undefined)[]} */
   const contadores = [];
@@ -99,29 +127,54 @@ const abrirTabela = ({ aba, nome, oculta, cabecalho, colunas: doCabecalho }) => 
     }
   };
 
+  /**
+   * Julga, juntas, as linhas que não são de dados.
+   *
+   * @returns {Veredito} O que há nelas, sempre no meio de outros valores: elas não são uma coluna.
+   */
+  const julgarForaDosDados = () => {
+    const daqui = criarContadores();
+    for (const { valores } of linhasForaDosDados(inicio)) {
+      for (const valor of valores) contarCelula(daqui, valor);
+    }
+    return julgar(daqui, []);
+  };
+
   /** @type {TabelaAberta["fechar"]} */
   const fechar = ({ completa, totalDeLinhas, totalDeColunas, ocultasAlemDoCabecalho, avisos }) => {
     const ocultasAlem = new Set(ocultasAlemDoCabecalho);
+    const foraDosDados = julgarForaDosDados();
+    /** @type {TabelaJulgada["vereditos"]} */
+    const vereditos = new Map();
+    const colunas = Array.from({ length: totalDeColunas }, (_, indice) => {
+      const posicao = indice + 1;
+      const coluna = doCabecalho[indice];
+      const daColuna = contadores[indice] ?? criarContadores();
+      const veredito = julgar(daColuna);
+      if (veredito.achados.length > 0) vereditos.set(posicao, veredito);
+      return {
+        posicao,
+        ...nomeDaColuna(coluna?.nome ?? null, cabecalho),
+        oculta: coluna?.oculta ?? ocultasAlem.has(posicao),
+        preenchidas: daColuna.preenchidas,
+        achados: veredito.achados,
+        coincidencias: veredito.coincidencias,
+      };
+    });
     return {
-      aba,
-      ...nomeDaAba(nome),
-      oculta,
-      cabecalho,
-      completa,
-      totalDeLinhas,
-      colunas: Array.from({ length: totalDeColunas }, (_, indice) => {
-        const posicao = indice + 1;
-        const coluna = doCabecalho[indice];
-        const daColuna = contadores[indice] ?? criarContadores();
-        return {
-          posicao,
-          ...nomeDaColuna(coluna?.nome ?? null, cabecalho),
-          oculta: coluna?.oculta ?? ocultasAlem.has(posicao),
-          preenchidas: daColuna.preenchidas,
-          achados: julgar(daColuna),
-        };
-      }),
-      avisos,
+      tabela: {
+        aba,
+        ...nomeDaAba(nome),
+        oculta,
+        cabecalho,
+        completa,
+        totalDeLinhas,
+        colunas,
+        foraDosDados: foraDosDados.achados,
+        avisos,
+      },
+      vereditos,
+      foraDosDados,
     };
   };
 
@@ -133,12 +186,12 @@ const abrirTabela = ({ aba, nome, oculta, cabecalho, colunas: doCabecalho }) => 
  *
  * @param {Blob} blob O arquivo.
  * @param {Partial<Limites>} reducoes Limites menores.
- * @returns {Promise<{ tabelas: TabelaAnalisada[], avisos: Aviso[] } | { motivo: MotivoDeRecusa }>}
- *   As tabelas, ainda sem os distintos, ou a recusa do leitor.
+ * @returns {Promise<{ julgadas: TabelaJulgada[], avisos: Aviso[] } | { motivo: MotivoDeRecusa }>}
+ *   As tabelas julgadas, ou a recusa do leitor.
  */
 const julgarArquivo = async (blob, reducoes) => {
-  /** @type {TabelaAnalisada[]} */
-  const tabelas = [];
+  /** @type {TabelaJulgada[]} */
+  const julgadas = [];
   /** @type {Aviso[]} */
   let avisos = [];
   /** @type {TabelaAberta | null} */
@@ -152,7 +205,7 @@ const julgarArquivo = async (blob, reducoes) => {
         aberta?.contar(evento.linhas);
         break;
       case "fim-da-tabela":
-        if (aberta) tabelas.push(aberta.fechar(evento));
+        if (aberta) julgadas.push(aberta.fechar(evento));
         break;
       case "fim":
         avisos = evento.avisos;
@@ -161,35 +214,35 @@ const julgarArquivo = async (blob, reducoes) => {
         return { motivo: evento.motivo };
     }
   }
-  return { tabelas, avisos };
+  return { julgadas, avisos };
 };
 
-// --- Segunda leitura: quantos valores distintos há ---
-
-/**
- * As tabelas de distintos de uma coluna, uma por tipo achado nela.
- *
- * @typedef {Partial<Record<Tipo, Distintos>>} DistintosDaColuna
- */
+// --- Segunda leitura: quantos valores distintos há, e em que linhas ---
 
 /**
  * Abre a contagem de uma tabela que já foi julgada.
  *
- * @param {TabelaAnalisada | undefined} tabela O que a primeira leitura disse dela.
+ * @param {EventoTabela} inicio O evento que a abriu no leitor.
+ * @param {TabelaJulgada | undefined} julgada O que a primeira leitura disse dela.
  * @param {Record<Tipo, Distintos>} doArquivo Os distintos do arquivo, que recebem os dela.
  * @param {Uint32Array} sementes As da análise.
  * @returns {{ contar: (linhas: Linha[]) => void, fechar: () => void }} A contagem. Fechá-la escreve
  *   o total em cada achado da tabela.
  */
-const abrirContagem = (tabela, doArquivo, sementes) => {
-  const listadas = (tabela?.colunas ?? []).filter(({ achados }) => achados.length > 0);
-  // Só as colunas do resultado têm lugar aqui: as outras não são nem olhadas.
-  /** @type {(DistintosDaColuna | undefined)[]} */
+const abrirContagemDaTabela = (inicio, julgada, doArquivo, sementes) => {
+  // Só as colunas com achado têm lugar aqui: as outras não são nem olhadas.
+  /** @type {(ContagemDaColuna | undefined)[]} */
   const porColuna = [];
-  for (const { posicao, achados } of listadas) {
-    porColuna[posicao - 1] = Object.fromEntries(
-      achados.map(({ tipo }) => [tipo, criarDistintos(sementes)]),
-    );
+  for (const [posicao, veredito] of julgada?.vereditos ?? []) {
+    porColuna[posicao - 1] = abrirContagem(veredito, doArquivo, sementes);
+  }
+
+  if (julgada && julgada.foraDosDados.achados.length > 0) {
+    const foraDosDados = abrirContagem(julgada.foraDosDados, doArquivo, sementes);
+    for (const { numero, valores } of linhasForaDosDados(inicio)) {
+      for (const valor of valores) foraDosDados.contar(valor, numero);
+    }
+    foraDosDados.fechar();
   }
 
   /**
@@ -197,18 +250,10 @@ const abrirContagem = (tabela, doArquivo, sementes) => {
    * @returns {void}
    */
   const contar = (linhas) => {
-    if (listadas.length === 0) return;
-    for (const { posicoes, valores } of linhas) {
+    if (porColuna.length === 0) return;
+    for (const { numero, posicoes, valores } of linhas) {
       for (const [indice, valor] of valores.entries()) {
-        const daColuna = porColuna[/** @type {number} */ (posicoes[indice]) - 1];
-        if (!daColuna) continue;
-        const texto = comoTexto(valor).trim();
-        const tipo = tipoDaCelula(texto);
-        const doTipo = tipo === null ? undefined : daColuna[tipo];
-        if (tipo === null || !doTipo) continue;
-        const numero = comoNumero(semPontuacao(texto), sementes);
-        doTipo.guardar(numero);
-        doArquivo[tipo].guardar(numero);
+        porColuna[/** @type {number} */ (posicoes[indice]) - 1]?.contar(valor, numero);
       }
     }
   };
@@ -217,37 +262,33 @@ const abrirContagem = (tabela, doArquivo, sementes) => {
    * @returns {void}
    */
   const fechar = () => {
-    for (const { posicao, achados } of listadas) {
-      for (const achado of achados) {
-        const doTipo = porColuna[posicao - 1]?.[achado.tipo];
-        if (doTipo) achado.distintos = doTipo.contar();
-      }
-    }
+    for (const daColuna of porColuna) daColuna?.fechar();
   };
 
   return { contar, fechar };
 };
 
 /**
- * Lê um arquivo de novo e conta os valores distintos das colunas listadas.
+ * Lê um arquivo de novo e conta os valores distintos do que foi achado.
  *
  * @param {Blob} blob O arquivo.
- * @param {TabelaAnalisada[]} tabelas O que a primeira leitura disse; os achados recebem os totais.
+ * @param {TabelaJulgada[]} julgadas O que a primeira leitura disse; os achados recebem os totais.
  * @param {Record<Tipo, Distintos>} doArquivo Os distintos do arquivo, a preencher.
  * @param {Uint32Array} sementes As da análise.
  * @param {Partial<Limites>} reducoes Limites menores.
  * @returns {Promise<MotivoDeRecusa | null>} A recusa do leitor, se o arquivo deixou de poder ser
  *   lido entre as duas leituras; `null` se foi lido.
  */
-const contarArquivo = async (blob, tabelas, doArquivo, sementes, reducoes) => {
-  /** @type {ReturnType<typeof abrirContagem> | null} */
+const contarArquivo = async (blob, julgadas, doArquivo, sementes, reducoes) => {
+  /** @type {ReturnType<typeof abrirContagemDaTabela> | null} */
   let aberta = null;
   for await (const evento of lerPlanilha(blob, reducoes)) {
     switch (evento.tipo) {
       case "tabela":
-        // Pela posição da aba, e não pela ordem: uma aba pode falhar só numa das leituras.
-        aberta = abrirContagem(
-          tabelas.find(({ aba }) => aba === evento.aba),
+        aberta = abrirContagemDaTabela(
+          evento,
+          // Pela posição da aba, e não pela ordem: uma aba pode falhar só numa das leituras.
+          julgadas.find(({ tabela }) => tabela.aba === evento.aba),
           doArquivo,
           sementes,
         );
@@ -279,14 +320,14 @@ const contarArquivo = async (blob, tabelas, doArquivo, sementes, reducoes) => {
 const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
   const julgado = await julgarArquivo(blob, reducoes);
   if ("motivo" in julgado) return { tipo: "recusa", arquivo, motivo: julgado.motivo };
-  const { tabelas, avisos } = julgado;
+  const { julgadas, avisos } = julgado;
 
   const doArquivo = { cpf: criarDistintos(sementes), cnpj: criarDistintos(sementes) };
-  const haOQueContar = tabelas.some(({ colunas }) =>
-    colunas.some(({ achados }) => achados.length > 0),
+  const haOQueContar = julgadas.some(
+    ({ vereditos, foraDosDados }) => vereditos.size > 0 || foraDosDados.achados.length > 0,
   );
   if (haOQueContar) {
-    const motivo = await contarArquivo(blob, tabelas, doArquivo, sementes, reducoes);
+    const motivo = await contarArquivo(blob, julgadas, doArquivo, sementes, reducoes);
     if (motivo !== null) return { tipo: "recusa", arquivo, motivo };
   }
 
@@ -295,7 +336,7 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
     tipo: "planilha",
     arquivo,
     procurados: [...PROCURADOS],
-    tabelas,
+    tabelas: julgadas.map(({ tabela }) => tabela),
     distintos,
     pessoas: contarPessoas(distintos),
     avisos,
@@ -303,7 +344,7 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
 };
 
 /**
- * Diz quais colunas de cada planilha são de um dos tipos procurados, e de quantas pessoas.
+ * Diz quais colunas de cada planilha têm um dos tipos procurados, e de quantas pessoas.
  *
  * O próximo arquivo só é lido quando o próximo item é pedido.
  *
