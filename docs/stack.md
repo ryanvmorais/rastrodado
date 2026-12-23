@@ -17,6 +17,11 @@ Prettier · ESLint (com as guardas) · tsc (JSDoc)
         │
         ▼
 pre-commit · job `qualidade` do CI · hooks do Claude Code (Prettier, ESLint e tsc)
+
+test/navegadores/ (node:test + Playwright)  ──►  o motor no Chromium, no Firefox e no WebKit
+        │
+        ▼
+job `navegadores` do CI
 ```
 
 ---
@@ -87,6 +92,16 @@ Formata JavaScript, JSON, YAML e Markdown. O `pnpm format:check` falha se algum 
 
 **Docs:** [Prettier (em inglês)](https://prettier.io/docs/).
 
+### Playwright
+
+Abre o Chromium, o Firefox e o WebKit (o motor do Safari) e roda o leitor dentro de cada um. O `test/navegadores/leitor.navegador.js` compara os eventos com os do Node, com um CSV de cada codificação e um XLSX. A página recebe os módulos por interceptação, sem servidor, e qualquer outra requisição é recusada. É só a biblioteca `playwright`: quem executa os testes continua sendo o `node:test`.
+
+**Por que este:** a descompactação, os decodificadores de texto e o `Blob` são de cada navegador, e o Node não mostra a diferença entre eles. Alternativas descartadas: testar só no Node, e o `@playwright/test`, um segundo executor. Trade-off: os navegadores são baixados à parte e são os atuais, não os mais antigos que o motor atende. Por isso o teste fica fora do pre-commit, e o job dele não é exigido na `main`.
+
+**Estudar:** `page.route` com `fulfill` e `abort`, `locator.evaluate` (a função roda na página e não enxerga o arquivo do teste), `setInputFiles`, `playwright install`.
+
+**Docs:** [Playwright: biblioteca (em inglês)](https://playwright.dev/docs/library).
+
 ### Git: o índice e os hooks
 
 O Git faz parte dos testes. As guardas de conteúdo leem o índice (`git ls-files` e `git cat-file --batch`), que é o que o próximo commit vai levar, e não a pasta. O hook de `.githooks/pre-commit` roda o portão antes de cada commit, e o script `prepare` o liga no `pnpm install`, com `core.hooksPath`.
@@ -103,7 +118,7 @@ O Git faz parte dos testes. As guardas de conteúdo leem o índice (`git ls-file
 
 ### GitHub Actions
 
-O CI tem o job `qualidade` (o mesmo portão do pre-commit) e o job `seguranca` (`pnpm audit`, que reprova a partir de severidade alta). Toda Action é fixada pelo SHA do commit, com a versão em comentário, e o runner tem versão fixa.
+O CI tem o job `qualidade` (o mesmo portão do pre-commit), o job `seguranca` (`pnpm audit`, que reprova a partir de severidade alta) e o job `navegadores` (o teste do Playwright). Toda Action é fixada pelo SHA do commit, com a versão em comentário, e o runner tem versão fixa.
 
 **Por que este:** é grátis em repositório público e fica ao lado do código. Alternativa descartada: fixar cada Action pela tag, que pode ser movida e trocar o código que roda no CI sem ninguém ver. Trade-off: o SHA não diz a versão, e por isso ela vai em comentário.
 

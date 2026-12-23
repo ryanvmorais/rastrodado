@@ -1,9 +1,11 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
-# Pipeline de CI (GitHub Actions). Dois jobs independentes, para a falha de um não esconder a
-# do outro:
-#   qualidade  o mesmo portão do pre-commit local (.githooks/pre-commit): Prettier, ESLint, tsc e
-#              os testes, num ambiente instalado a partir do lockfile
-#   seguranca  `pnpm audit --audit-level high` sobre o lockfile
+# Pipeline de CI (GitHub Actions). Três jobs independentes, para a falha de um não esconder a
+# dos outros:
+#   qualidade    o mesmo portão do pre-commit local (.githooks/pre-commit): Prettier, ESLint, tsc e
+#                os testes, num ambiente instalado a partir do lockfile
+#   seguranca    `pnpm audit --audit-level high` sobre o lockfile
+#   navegadores  as mesmas planilhas lidas no Chromium, no Firefox e no WebKit; informa, sem ser
+#                exigido na `main`
 name: CI
 
 on:
@@ -86,3 +88,33 @@ jobs:
         # moderada aparecem no log sem reprovar, porque toda dependência é de desenvolvimento e
         # nenhuma chega ao navegador.
         run: pnpm audit --audit-level high
+
+  navegadores:
+    name: navegadores
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instalar o pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Instalar o Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Instalar as dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Instalar os navegadores
+        # Na versão que o Playwright do lockfile pede, com as bibliotecas do sistema de cada um.
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
+
+      - name: Testes nos navegadores
+        run: pnpm test:navegadores

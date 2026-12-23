@@ -31,6 +31,10 @@ node --test test/digitos.test.js
 # Roda só os testes cujo nome casa com o padrão
 node --test --test-name-pattern="CNPJ" test/digitos.test.js
 
+# Lê as mesmas planilhas no Chromium, no Firefox e no WebKit; na primeira vez, baixe-os antes
+pnpm exec playwright install chromium firefox webkit
+pnpm test:navegadores
+
 # Procura vulnerabilidade conhecida nas dependências, como o job `seguranca` (usa a rede)
 pnpm audit --audit-level high
 ```
@@ -80,9 +84,13 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 ## Qualidade e automação
 
 - **Pre-commit** (`.githooks/pre-commit`): o portão inteiro, em modo de verificação. O script `prepare` o liga no `pnpm install`.
-- **CI** (`ci.yml`): o job `qualidade` roda o mesmo portão, e o job `seguranca`, o `pnpm audit`, que reprova só a partir de severidade alta.
+- **CI** (`ci.yml`): o job `qualidade` roda o mesmo portão, e o job `seguranca`, o `pnpm audit`, que reprova só a partir de severidade alta. O job `navegadores` roda o `pnpm test:navegadores` e informa, sem bloquear o merge.
 
   > Cuidado: o check exigido na `main` é preso ao nome do job. Renomear o `qualidade` ou o `seguranca` trava todo PR até o ruleset ser atualizado.
+
+- **Teste nos navegadores** (`test/navegadores/`): fica fora do `pnpm test` e do pre-commit, porque pede os navegadores do Playwright. Rode-o depois de mudar como o motor lê os bytes, o texto ou a compactação.
+
+  > Cuidado: o tamanho dos pedaços em que um navegador entrega um arquivo muda de uma leitura para a outra. Um teste que precise de um corte o faz com o `ArquivoAosPoucos`, de `test/ajudas/blob-controlado.js`.
 
 - **CodeQL e `dependency-review`** (`codeql.yml`, `dependency-review.yml`): informam, sem bloquear o merge.
 - **Hooks do Claude Code** (`.claude/`): `proteger-gerados` recusa a edição do `pnpm-lock.yaml`, `formatar` passa o Prettier no arquivo editado, e `validar` roda o ESLint e o `tsc` no fim do turno, se há `.js` ou `.mjs` alterado. Os testes ficam com o pre-commit, porque podem estar vermelhos de propósito no meio de uma mudança.

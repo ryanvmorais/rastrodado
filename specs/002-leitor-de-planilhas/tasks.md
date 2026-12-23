@@ -102,9 +102,9 @@ PR: 1 de 1.
 
 Entrega: o CI confere que Chromium, Firefox e WebKit dão o mesmo resultado do Node.
 
-- [ ] `package.json` e `pnpm-lock.yaml`: `playwright` em `devDependencies` e o script `test:navegadores`; `docs/stack.md`: o Playwright. — RNF-03, RNF-04, ADR-11
-- [ ] `test/navegadores/leitor.navegador.js`: um CSV de cada codificação e um XLSX grande o bastante para vir em vários pedaços, com os módulos entregues por interceptação e qualquer outra requisição recusada; visto falhando com um resultado esperado trocado. — RNF-03, ADR-11
-- [ ] `.github/workflows/ci.yml`: o job `navegadores`, sem ser exigido na `main`; `CLAUDE.md` e `CONTRIBUTING.md`: o comando e o que ele pede. — RNF-03, ADR-11
+- [x] `package.json` e `pnpm-lock.yaml`: `playwright` em `devDependencies` e o script `test:navegadores`; `docs/stack.md`: o Playwright. — RNF-03, RNF-04, ADR-11
+- [x] `test/navegadores/leitor.navegador.js`: um CSV de cada codificação e um XLSX grande o bastante para vir em vários pedaços, com os módulos entregues por interceptação e qualquer outra requisição recusada; visto falhando com um resultado esperado trocado. — RNF-03, ADR-11
+- [x] `.github/workflows/ci.yml`: o job `navegadores`, sem ser exigido na `main`; `CLAUDE.md` e `CONTRIBUTING.md`: o comando e o que ele pede. — RNF-03, ADR-11
 - [ ] Portão e o job `navegadores` verde no PR.
 
 ## Etapa 8 — Variações do formato e segundo leitor
