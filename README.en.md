@@ -12,7 +12,7 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is meant for people who look after these spreadsheets and do not write code, and for the data protection officer (DPO) who needs to know what was in a file. It is also for people who write code and want the same answer in a script: there is a single engine, in JavaScript, for the browser and for Node.
 
-> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation (the guarantees below, with tests) and two parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number) and the reading of spreadsheets. The latter reads CSV and, from XLSX, the numbers and the text written in the cell itself; text in the separate list where Excel stores almost all of it is not read. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation (the guarantees below, with tests) and two parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number) and the reading of spreadsheets. The latter reads CSV and XLSX, with every sheet and whatever is hidden in them; comments, text boxes, images and charts are not read. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 

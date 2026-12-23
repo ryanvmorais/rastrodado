@@ -1,19 +1,31 @@
 /**
  * @file Do XML de uma aba para linhas e células.
  *
- * Lê só o que está em `sheetData`: o resto da parte traz formatação, filtros e posições de objetos,
- * e alguns desses elementos têm o mesmo nome dos das células. A célula ou a linha sem endereço fica
- * na posição seguinte à anterior.
+ * Lê as colunas ocultas e o que está em `sheetData`: o resto da parte traz formatação, filtros e
+ * posições de objetos, e alguns desses elementos têm o mesmo nome dos das células. A célula ou a
+ * linha sem endereço fica na posição seguinte à anterior.
  */
 
 // @ts-check
 
 import { FalhaDeLeitura, LimiteAtingido } from "../avisos.js";
+import { criarTextoFormatado, desfazerEscape } from "./textos.js";
 import { criarLeitorDeXml, lerAtributo } from "./xml.js";
 
 /** @import { Limites } from "../limites.js" */
 /** @import { LinhaLida, Valor } from "../tabela.js" */
 /** @import { OuvinteDeXml } from "./xml.js" */
+
+/**
+ * O que a aba precisa do resto do arquivo e o que ela conta a quem a lê.
+ *
+ * @typedef {object} OuvinteDaFolha
+ * @property {(indice: number) => string | undefined} acharTexto Acha um texto na lista do arquivo;
+ *   `undefined` se ele não está nela.
+ * @property {() => void} aoFaltarResultado Chamado em cada fórmula sem resultado salvo.
+ * @property {(primeira: number, ultima: number) => void} aoOcultarColunas Chamado em cada faixa de
+ *   colunas ocultas, antes das linhas.
+ */
 
 const LINHA = /^[1-9]\d*$/;
 // As letras da coluna e o número da linha, como em "AB12".
@@ -23,6 +35,10 @@ const ANTES_DO_A = "A".charCodeAt(0) - 1;
 
 // Mais estrito que o `Number`, que aceita também "0x10", "Infinity" e o texto vazio.
 const NUMERO = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+
+// As duas formas que o padrão aceita. O Excel grava a primeira.
+const VERDADEIROS = ["1", "true"];
+const FALSOS = ["0", "false"];
 
 /**
  * Lê a coluna do endereço de uma célula.
@@ -42,30 +58,64 @@ const lerColuna = (endereco) => {
 };
 
 /**
- * Lê o valor de uma célula pelo tipo gravado.
+ * Lê um número.
  *
- * @param {string | null} tipo O tipo; sem ele, a célula é numérica.
- * @param {string} texto O que ela traz.
- * @returns {Valor} O número, ou o texto se ela não é numérica ou não se lê como número.
+ * @param {string} texto O que a célula traz.
+ * @returns {Valor} O número, ou o texto se ele não se lê como número.
  */
-const lerValor = (tipo, texto) => {
-  const eNumerica = tipo === null || tipo === "n";
-  if (!eNumerica || !NUMERO.test(texto.trim())) return texto;
+const lerNumero = (texto) => {
+  if (!NUMERO.test(texto.trim())) return texto;
   const numero = Number(texto);
   // Um expoente que não cabe viraria infinito, e o que está no arquivo se perderia.
   return Number.isFinite(numero) ? numero : texto;
 };
 
 /**
+ * Lê o valor que uma célula traz nela mesma, pelo tipo gravado.
+ *
+ * @param {string | null} tipo O tipo; sem ele, a célula é numérica.
+ * @param {string} texto O que ela traz, nunca vazio.
+ * @returns {Valor} O valor. O que não combina com o tipo sai como texto, para não se perder.
+ */
+const lerValor = (tipo, texto) => {
+  switch (tipo) {
+    case null:
+    case "n":
+      return lerNumero(texto);
+    case "b":
+      if (VERDADEIROS.includes(texto)) return true;
+      return FALSOS.includes(texto) ? false : texto;
+    case "e":
+      return { erro: texto };
+    case "str":
+    case "inlineStr":
+      return desfazerEscape(texto);
+    default:
+      return texto;
+  }
+};
+
+/**
+ * Diz se um elemento `col` descreve colunas que não aparecem.
+ *
+ * @param {string} atributos Os dele.
+ * @returns {boolean} `true` também para a largura zero, que o Excel trata como oculta.
+ */
+const estaOculta = (atributos) => {
+  if (VERDADEIROS.includes(lerAtributo(atributos, "hidden") ?? "")) return true;
+  const largura = lerAtributo(atributos, "width");
+  return largura !== null && Number(largura) === 0;
+};
+
+/**
  * Cria quem monta as linhas a partir dos elementos do XML.
  *
  * @param {Limites} limites Os limites da leitura.
- * @param {() => void} aoFaltarTexto Chamado em cada célula que aponta para um texto que não pôde
- *   ser lido.
+ * @param {OuvinteDaFolha} daFolha Quem tem os textos e recebe o que não é linha.
  * @returns {{ ouvinte: OuvinteDeXml, retirar: () => LinhaLida[] }} O que o leitor de XML chama, e
  *   como pegar as linhas que se completaram desde a última vez.
  */
-const criarMontagem = (limites, aoFaltarTexto) => {
+const criarMontagem = (limites, daFolha) => {
   /** @type {LinhaLida[]} */
   let prontas = [];
   let nosDados = false;
@@ -78,14 +128,14 @@ const criarMontagem = (limites, aoFaltarTexto) => {
   /** @type {Valor[]} */
   let valores = [];
 
-  // A célula aberta. O texto escrito nela vem em `is`, em um ou mais `t`; o resto, em `v`.
+  // A célula aberta. O texto escrito nela vem em `is`; o resto, em `v`.
   /** @type {string | null} */
   let tipo = null;
   let valor = "";
-  let escrito = "";
-  /** @type {"v" | "t" | null} */
-  let lendo = null;
-  let naFonetica = false;
+  let temValor = false;
+  let temFormula = false;
+  let lendoValor = false;
+  const escrito = criarTextoFormatado();
 
   /**
    * Começa uma linha.
@@ -121,46 +171,74 @@ const criarMontagem = (limites, aoFaltarTexto) => {
     coluna = indicada;
     tipo = lerAtributo(atributos, "t");
     valor = "";
-    escrito = "";
+    temValor = false;
+    temFormula = false;
+  };
+
+  /**
+   * Lê a célula que terminou.
+   *
+   * @returns {Valor | undefined} O valor; vazio ou `undefined` se ela não tem um.
+   */
+  const lerCelula = () => {
+    const texto = escrito.retirar();
+    if (texto !== "") return texto;
+    if (valor !== "") {
+      return tipo === "s" ? daFolha.acharTexto(Number(valor)) : lerValor(tipo, valor);
+    }
+    // O texto vazio também é um resultado, como o de `=""`, e o Excel o grava num `v` sem nada.
+    if (temFormula && !(tipo === "str" && temValor)) daFolha.aoFaltarResultado();
+    return undefined;
   };
 
   /** Põe na linha o valor da célula que terminou, se ela tem um. */
   const fecharCelula = () => {
-    if (tipo === "s") {
-      // Sem valor, a célula só tem formatação.
-      if (valor !== "") aoFaltarTexto();
-      return;
-    }
-    const lido = escrito === "" ? lerValor(tipo, valor) : escrito;
-    if (lido === "") return;
+    const lido = lerCelula();
+    if (lido === undefined || lido === "") return;
     posicoes.push(coluna);
     valores.push(lido);
+  };
+
+  /**
+   * Conta a quem lê a aba as colunas ocultas de um elemento `col`.
+   *
+   * @param {string} atributos Os dele.
+   */
+  const lerColunas = (atributos) => {
+    if (!estaOculta(atributos)) return;
+    const primeira = Number(lerAtributo(atributos, "min"));
+    const ultima = Number(lerAtributo(atributos, "max"));
+    if (primeira >= 1 && ultima >= primeira) daFolha.aoOcultarColunas(primeira, ultima);
   };
 
   /** @type {OuvinteDeXml} */
   const ouvinte = {
     aoAbrir: (nome, atributos) => {
-      if (nome === "sheetData") nosDados = true;
-      if (!nosDados) return;
+      if (!nosDados) {
+        if (nome === "sheetData") nosDados = true;
+        else if (nome === "col") lerColunas(atributos);
+        return;
+      }
       if (nome === "c") abrirCelula(atributos);
-      else if (nome === "v") lendo = "v";
-      else if (nome === "t" && !naFonetica) lendo = "t";
-      else if (nome === "row") abrirLinha(atributos);
-      // A leitura em voz alta de um texto em japonês, que repete o texto da célula.
-      else if (nome === "rPh") naFonetica = true;
+      else if (nome === "v") {
+        temValor = true;
+        lendoValor = true;
+      } else if (nome === "row") abrirLinha(atributos);
+      else if (nome === "f") temFormula = true;
+      else escrito.abrir(nome);
     },
     aoLerTexto: (texto) => {
-      if (lendo === "v") valor += texto;
-      else if (lendo === "t") escrito += texto;
+      if (lendoValor) valor += texto;
+      else escrito.ler(texto);
     },
     aoFechar: (nome) => {
       if (!nosDados) return;
-      lendo = null;
       if (nome === "c") fecharCelula();
+      else if (nome === "v") lendoValor = false;
       else if (nome === "row")
         prontas.push({ linha: { numero, posicoes, valores }, largura: null });
-      else if (nome === "rPh") naFonetica = false;
       else if (nome === "sheetData") nosDados = false;
+      else escrito.fechar(nome);
     },
   };
 
@@ -179,15 +257,14 @@ const criarMontagem = (limites, aoFaltarTexto) => {
  *
  * @param {AsyncIterable<string>} textos Os pedaços do XML dela.
  * @param {Limites} limites Os limites da leitura.
- * @param {() => void} aoFaltarTexto Chamado em cada célula que aponta para um texto que não pôde
- *   ser lido.
+ * @param {OuvinteDaFolha} daFolha Quem tem os textos e recebe o que não é linha.
  * @returns {AsyncGenerator<LinhaLida[], void, undefined>} As linhas que se completaram em cada
  *   pedaço.
  * @throws {FalhaDeLeitura | LimiteAtingido} O que interrompeu a leitura, depois de entregues as
  *   linhas que vieram antes.
  */
-export async function* lerFolha(textos, limites, aoFaltarTexto) {
-  const { ouvinte, retirar } = criarMontagem(limites, aoFaltarTexto);
+export async function* lerFolha(textos, limites, daFolha) {
+  const { ouvinte, retirar } = criarMontagem(limites, daFolha);
   const leitor = criarLeitorDeXml(ouvinte, limites);
   for await (const texto of textos) {
     /** @type {{ erro: unknown } | null} */

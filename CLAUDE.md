@@ -8,7 +8,7 @@ O propósito do **Rastrodado** é dizer em quais colunas de uma planilha (CSV ou
 
 Stack: JavaScript puro (módulos ES, sem build e sem dependência em `public/`); Node 26 e pnpm 12 só para as ferramentas de desenvolvimento. Público, Apache-2.0, sem versão numerada.
 
-O que existe hoje é a fundação ([specs/001-fundacao/](specs/001-fundacao/)), com o portão de qualidade, as guardas de privacidade e o CI, e duas partes do motor: `public/js/motor/digitos.js`, que confere os dígitos verificadores de CPF e de CNPJ, e `public/js/motor/planilha/`, que lê CSV e XLSX e entrega tabelas ([specs/002-leitor-de-planilhas/](specs/002-leitor-de-planilhas/)). No XLSX, os textos da lista à parte, onde o Excel guarda quase todos, não são lidos, e saem num aviso. Não há página nem linha de comando no repositório.
+O que existe hoje é a fundação ([specs/001-fundacao/](specs/001-fundacao/)), com o portão de qualidade, as guardas de privacidade e o CI, e duas partes do motor: `public/js/motor/digitos.js`, que confere os dígitos verificadores de CPF e de CNPJ, e `public/js/motor/planilha/`, que lê CSV e XLSX e entrega tabelas ([specs/002-leitor-de-planilhas/](specs/002-leitor-de-planilhas/)). No XLSX, só as células são lidas, também as ocultas: comentários, caixas de texto, imagens e gráficos não são lidos. Não há página nem linha de comando no repositório.
 
 ## Comandos comuns
 

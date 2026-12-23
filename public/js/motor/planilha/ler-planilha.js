@@ -16,13 +16,16 @@ import { abrirBinario, recusaDoTexto } from "./formato.js";
 import { LIMITES } from "./limites.js";
 import { criarTabela } from "./tabela.js";
 import { lerFolha } from "./xlsx/folha.js";
-import { lerAbas } from "./xlsx/pasta.js";
+import { lerPasta } from "./xlsx/pasta.js";
+import { lerTextos } from "./xlsx/textos.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "./avisos.js" */
 /** @import { Codificacao } from "./csv/codificacao.js" */
 /** @import { LeitorDeLinhas } from "./csv/linhas.js" */
 /** @import { Limites } from "./limites.js" */
 /** @import { EventoDaTabela, LinhaLida, Tabela } from "./tabela.js" */
+/** @import { Aba } from "./xlsx/pasta.js" */
+/** @import { ListaDeTextos } from "./xlsx/textos.js" */
 /** @import { Zip } from "./xlsx/zip.js" */
 
 /**
@@ -128,7 +131,7 @@ async function* semIndicacao(lotes) {
  * @throws {unknown} Se o texto não é de uma planilha ou nenhuma linha pôde ser lida.
  */
 async function* lerCsv(blob, limites) {
-  const tabela = criarTabela(1, null, limites);
+  const tabela = criarTabela({ posicao: 1, nome: null, oculta: false }, limites);
   const codificacao = await descobrirCodificacao(blob);
   const textos = lerTexto(blob, codificacao, (quantidade) => {
     tabela.contar("caracteres-ilegiveis", quantidade);
@@ -156,6 +159,47 @@ async function* lerCsv(blob, limites) {
 // --- XLSX ---
 
 /**
+ * Lê uma aba.
+ *
+ * @param {Zip} zip O arquivo aberto.
+ * @param {Aba} aba A aba.
+ * @param {ListaDeTextos} lista Os textos que as células apontam.
+ * @param {Limites} limites Os limites da leitura.
+ * @returns {AsyncGenerator<EventoDaTabela, boolean, undefined>} Os eventos da tabela. Devolve
+ *   `false` se a aba não tem células, e por isso não virou uma.
+ * @throws {unknown} O que interrompeu a leitura, se não chegou nenhuma linha.
+ */
+async function* lerAba(zip, aba, lista, limites) {
+  if (!aba.entrada) throw new FalhaDeLeitura("parte-corrompida");
+  const tabela = criarTabela(aba, limites);
+  let usouLista = false;
+  const linhas = lerFolha(zip.lerTexto(aba.entrada), limites, {
+    acharTexto: (indice) => {
+      usouLista = true;
+      const texto = lista.textos[indice];
+      if (texto === undefined) tabela.contar("texto-ausente", 1);
+      return texto;
+    },
+    aoFaltarResultado: () => {
+      tabela.contar("formula-sem-resultado", 1);
+    },
+    aoOcultarColunas: tabela.ocultar,
+  });
+  const chegaram = yield* encherTabela(tabela, linhas);
+  if (!chegaram) return true;
+
+  // Se a lista não confere, nem os textos que saíram dela são certos: só no fim se sabe.
+  if (usouLista && lista.falha !== null) {
+    yield* tabela.interromper(lista.falha);
+    return true;
+  }
+  // Sem células, só vira tabela a aba que tem um aviso, que não teria onde sair.
+  if (!tabela.temLinhas() && !tabela.temAvisos()) return false;
+  yield* tabela.fechar();
+  return true;
+}
+
+/**
  * Lê um XLSX, uma aba depois da outra.
  *
  * A falha numa aba não impede a leitura das seguintes.
@@ -166,32 +210,25 @@ async function* lerCsv(blob, limites) {
  * @throws {unknown} Se o ZIP não é de uma planilha, ou se houve falha e nenhuma tabela saiu.
  */
 async function* lerXlsx(zip, limites) {
-  const abas = await lerAbas(zip, limites);
+  const { abas, textos } = await lerPasta(zip, limites);
   yield { tipo: "arquivo", formato: "xlsx", codificacao: null, separador: null };
+  const lista = await lerTextos(zip, textos, limites);
 
   /** @type {Aviso[]} */
   const avisos = [];
   /** @type {unknown[]} */
   const falhas = [];
   let saiuTabela = false;
-  for (const { posicao, nome, entrada } of abas) {
-    const tabela = criarTabela(posicao, nome, limites);
+  for (const aba of abas) {
     try {
-      if (!entrada) throw new FalhaDeLeitura("parte-corrompida");
-      const linhas = lerFolha(zip.lerTexto(entrada), limites, () => {
-        tabela.contar("texto-ausente", 1);
-      });
-      const chegaram = yield* encherTabela(tabela, linhas);
-      // A aba sem células não vira tabela, a menos que falte alguma coisa nela.
-      const viraTabela = tabela.temLinhas() || !tabela.completa();
-      if (chegaram && viraTabela) yield* tabela.fechar();
-      saiuTabela ||= viraTabela;
+      const virouTabela = yield* lerAba(zip, aba, lista, limites);
+      saiuTabela ||= virouTabela;
     } catch (erro) {
       falhas.push(erro);
       avisos.push({
         codigo: "aba-nao-lida",
-        aba: posicao,
-        motivo: avisoDaFalha(erro, posicao).codigo,
+        aba: aba.posicao,
+        motivo: avisoDaFalha(erro, aba.posicao).codigo,
       });
     }
   }

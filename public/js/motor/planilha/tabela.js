@@ -68,6 +68,8 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  * @property {boolean} completa `false` se falta alguma coisa: os avisos dizem o quê.
  * @property {number} totalDeLinhas Quantas linhas saíram nos lotes.
  * @property {number} totalDeColunas Inclui as que passam do cabeçalho.
+ * @property {number[]} ocultasAlemDoCabecalho As posições das colunas ocultas que têm dados e não
+ *   estão nas `colunas` da tabela, porque passam do cabeçalho. Sempre vazia no CSV.
  * @property {number | null} ultimaLinha O número da última linha lida; `null` se não houve nenhuma.
  * @property {Aviso[]} avisos Os avisos desta tabela.
  */
@@ -83,9 +85,20 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  *   tabela como incompleta, com o que já foi lido e o aviso do que houve.
  * @property {(codigo: CodigoContado, quantidade: number) => void} contar Soma a um aviso da tabela
  *   o que só quem lê os bytes vê.
+ * @property {(primeira: number, ultima: number) => void} ocultar Marca uma faixa de colunas como
+ *   oculta, antes de as linhas chegarem.
  * @property {OuvinteDeAspas} aspas Recebe o que só quem divide o texto em células vê.
  * @property {() => boolean} temLinhas `true` se já chegou alguma linha preenchida.
- * @property {() => boolean} completa `false` se algum aviso diz que falta algo na tabela.
+ * @property {() => boolean} temAvisos `true` se há algum aviso a dar sobre ela.
+ */
+
+/**
+ * De onde a tabela vem.
+ *
+ * @typedef {object} Origem
+ * @property {number} posicao A posição da aba no arquivo, a partir de 1.
+ * @property {string | null} nome O nome da aba; `null` no CSV.
+ * @property {boolean} oculta `true` se a aba está oculta no arquivo.
  */
 
 /**
@@ -102,14 +115,23 @@ const contarCaracteres = ({ valores }) =>
 /**
  * Cria a tabela de um CSV ou de uma aba.
  *
- * @param {number} aba A posição da aba no arquivo, a partir de 1.
- * @param {string | null} nome O nome da aba; `null` no CSV.
+ * @param {Origem} origem De onde ela vem.
  * @param {Limites} limites Os limites da leitura.
  * @returns {Tabela} A tabela, ainda sem linhas.
  */
-export const criarTabela = (aba, nome, limites) => {
+export const criarTabela = ({ posicao: aba, nome, oculta }, limites) => {
   const avisos = criarAvisos(aba, limites);
   let larguraEsperada = 0;
+
+  /**
+   * Um lugar por coluna, com 1 nas ocultas; `null` se não há nenhuma. As faixas do arquivo podem
+   * vir fora de ordem e se repetir, e uma lista delas cresceria sem fim.
+   *
+   * @type {Uint8Array | null}
+   */
+  let ocultas = null;
+  /** @type {Set<number>} */
+  const ocultasAlem = new Set();
 
   /**
    * As primeiras linhas, até o cabeçalho ser decidido; `null` depois que o evento `tabela` sai.
@@ -137,6 +159,18 @@ export const criarTabela = (aba, nome, limites) => {
   };
 
   /**
+   * Anota as colunas ocultas de uma linha que passam do cabeçalho.
+   *
+   * @param {Linha} linha A linha, com pelo menos uma célula preenchida.
+   */
+  const anotarOcultas = ({ posicoes }) => {
+    if (ocultas === null || (posicoes.at(-1) ?? 0) <= larguraEsperada) return;
+    for (const posicao of posicoes) {
+      if (posicao > larguraEsperada && ocultas[posicao - 1] === 1) ocultasAlem.add(posicao);
+    }
+  };
+
+  /**
    * Põe uma linha de dados no lote.
    *
    * @param {LinhaLida} lida A linha, com pelo menos uma célula preenchida.
@@ -146,6 +180,7 @@ export const criarTabela = (aba, nome, limites) => {
     if (largura !== null && largura !== larguraEsperada) avisos.contar("linhas-tortas");
     totalDeLinhas += 1;
     totalDeColunas = Math.max(totalDeColunas, linha.posicoes.at(-1) ?? 0);
+    anotarOcultas(linha);
 
     lote.push(linha);
     caracteresNoLote += contarCaracteres(linha);
@@ -168,6 +203,8 @@ export const criarTabela = (aba, nome, limites) => {
     const primeira = lidas[indice];
     larguraEsperada = primeira?.largura ?? primeira?.linha.posicoes.at(-1) ?? 0;
     totalDeColunas = larguraEsperada;
+    const anteriores = linhas.slice(0, indice);
+    anteriores.forEach(anotarOcultas);
 
     const doCabecalho = cabecalho === "ausente" ? undefined : primeira?.linha;
     /** @type {Map<number | undefined, string>} */
@@ -178,15 +215,15 @@ export const criarTabela = (aba, nome, limites) => {
       tipo: "tabela",
       aba,
       nome,
-      oculta: false,
+      oculta,
       cabecalho,
       linhaDoCabecalho: doCabecalho?.numero ?? null,
       colunas: Array.from({ length: larguraEsperada }, (_, i) => ({
         posicao: i + 1,
         nome: nomes.get(i + 1) ?? null,
-        oculta: false,
+        oculta: ocultas?.[i] === 1,
       })),
-      anteriores: linhas.slice(0, indice),
+      anteriores,
     };
 
     for (const lida of lidas.slice(doCabecalho ? indice + 1 : indice)) {
@@ -226,6 +263,7 @@ export const criarTabela = (aba, nome, limites) => {
       completa: avisos.completa(),
       totalDeLinhas,
       totalDeColunas,
+      ocultasAlemDoCabecalho: Array.from(ocultasAlem).sort((a, b) => a - b),
       ultimaLinha,
       avisos: avisos.listar(),
     };
@@ -242,6 +280,10 @@ export const criarTabela = (aba, nome, limites) => {
     fechar,
     interromper,
     contar: avisos.contar,
+    ocultar: (primeira, ultima) => {
+      ocultas ??= new Uint8Array(limites.colunas);
+      ocultas.fill(1, primeira - 1, ultima);
+    },
     aspas: {
       aoAcharSemPar: avisos.apontarAspa,
       aoIgnorar: (linha) => {
@@ -249,6 +291,6 @@ export const criarTabela = (aba, nome, limites) => {
       },
     },
     temLinhas: () => ultimaLinha !== null,
-    completa: avisos.completa,
+    temAvisos: () => avisos.listar().length > 0,
   };
 };
