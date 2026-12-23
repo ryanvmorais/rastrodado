@@ -71,7 +71,7 @@ describe("os valores distintos de uma coluna", () => {
         celulas: 4,
         emTexto: 0,
         recuperados: 0,
-        distintos: { total: 2 },
+        distintos: { total: 2, parcial: false },
         linhas: [],
       },
     ]);
@@ -95,7 +95,7 @@ describe("os valores distintos de uma coluna", () => {
         celulas: 6,
         emTexto: 0,
         recuperados: 0,
-        distintos: { total: 3 },
+        distintos: { total: 3, parcial: false },
         linhas: [],
       },
     ]);
@@ -112,7 +112,7 @@ describe("os valores distintos de uma coluna", () => {
         celulas: 3,
         emTexto: 0,
         recuperados: 0,
-        distintos: { total: 2 },
+        distintos: { total: 2, parcial: false },
         linhas: [],
       },
       {
@@ -121,7 +121,7 @@ describe("os valores distintos de uma coluna", () => {
         celulas: 3,
         emTexto: 0,
         recuperados: 0,
-        distintos: { total: 1 },
+        distintos: { total: 1, parcial: false },
         linhas: [],
       },
     ]);
@@ -156,7 +156,7 @@ describe("os valores distintos de uma coluna", () => {
         celulas: 6_000,
         emTexto: 0,
         recuperados: 0,
-        distintos: { total: 3_000 },
+        distintos: { total: 3_000, parcial: false },
         linhas: [],
       },
       {
@@ -165,7 +165,7 @@ describe("os valores distintos de uma coluna", () => {
         celulas: 6_000,
         emTexto: 0,
         recuperados: 0,
-        distintos: { total: 3_000 },
+        distintos: { total: 3_000, parcial: false },
         linhas: [],
       },
     ]);
@@ -204,10 +204,10 @@ describe("os valores distintos de um arquivo", () => {
       [[2], [2]],
     ]);
     assert.deepEqual(item.distintos, {
-      cpf: { total: 4 },
-      cnpj: { total: 2 },
-      email: { total: 0 },
-      telefone: { total: 0 },
+      cpf: { total: 4, parcial: false },
+      cnpj: { total: 2, parcial: false },
+      email: { total: 0, parcial: false },
+      telefone: { total: 0, parcial: false },
     });
   });
 });
@@ -225,7 +225,11 @@ describe("o total de pessoas", () => {
         `pessoa;empresa\n${primeiro};${empresa}\n${segundo};${outraEmpresa}\n${primeiro};${empresa}\n`,
       ]),
     );
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 0 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("não existe numa planilha só com CNPJ, em vez de ser zero", async () => {
@@ -233,10 +237,10 @@ describe("o total de pessoas", () => {
       new Blob([`empresa\n${montarCnpjs(3).join("\n")}\n`]),
     );
     assert.deepEqual(distintos, {
-      cpf: { total: 0 },
-      cnpj: { total: 3 },
-      email: { total: 0 },
-      telefone: { total: 0 },
+      cpf: { total: 0, parcial: false },
+      cnpj: { total: 3, parcial: false },
+      email: { total: 0, parcial: false },
+      telefone: { total: 0, parcial: false },
     });
     assert.deepEqual(pessoas, { base: null, total: null, linhasForaDaBase: 0 });
   });
@@ -279,10 +283,15 @@ describe("a segunda leitura", () => {
       new ArquivoAosPoucos(bytes, { falhaEm: 0 }),
       await contarPedidos(bytes),
     );
-    const [recusado, outro] = await juntarAnalise([sumido, new Blob([bytes])]);
+    const { itens } = await juntarAnalise([sumido, new Blob([bytes])]);
+    const [recusado, outro] = itens;
     assert.deepEqual(recusado, { tipo: "recusa", arquivo: 1, motivo: "leitura-interrompida" });
     assert.ok(outro?.tipo === "planilha");
-    assert.deepEqual(outro.pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 0 });
+    assert.deepEqual(outro.pessoas, {
+      base: "cpf",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("não troca as abas de lugar se uma delas só falha nela", async () => {
@@ -314,6 +323,18 @@ describe("a segunda leitura", () => {
       ),
     );
     assert.deepEqual(distintosPorAba(item)[1], [[], [2]]);
-    assert.deepEqual(item.distintos.cpf, { total: 2 });
+    assert.deepEqual(item.distintos.cpf, { total: 2, parcial: true });
+    // A aba que só a primeira leitura entregou fica no resultado, com o que faltou dito.
+    assert.deepEqual(
+      item.tabelas.map(({ completa }) => completa),
+      [false, true],
+    );
+    assert.deepEqual(item.tabelas[0]?.colunas[0]?.achados[0]?.distintos, {
+      total: 0,
+      parcial: true,
+    });
+    assert.deepEqual(item.avisos, [
+      { codigo: "aba-nao-lida", aba: 1, motivo: "leitura-interrompida" },
+    ]);
   });
 });

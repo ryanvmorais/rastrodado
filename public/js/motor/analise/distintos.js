@@ -11,12 +11,30 @@
 /**
  * @typedef {object} Contagem
  * @property {number} total Quantos.
+ * @property {boolean} parcial `true` se pode haver mais: os avisos dizem o porquê.
+ */
+
+/**
+ * O que todas as tabelas de uma análise dividem.
+ *
+ * @typedef {object} Reserva
+ * @property {Uint32Array} sementes O que muda de uma análise para a outra.
+ * @property {number} limite Quantos valores podem estar guardados ao mesmo tempo.
+ * @property {number} guardados Quantos estão, na soma das tabelas.
+ * @property {boolean} encheu `true` se um valor ficou de fora por falta de lugar, desde que quem a
+ *   usa a pôs em `false`.
  */
 
 /**
  * @typedef {object} Distintos
- * @property {(numero: number) => void} guardar Guarda um valor, se ele ainda não foi visto.
- * @property {() => Contagem} contar Diz quantos já foram guardados.
+ * @property {(numero: number) => void} guardar Guarda um valor, se ele ainda não foi visto e se há
+ *   lugar na reserva.
+ * @property {() => Contagem} contar Diz quantos já foram guardados, e se algum ficou de fora.
+ * @property {(aoAchar: (numero: number) => void) => void} percorrer Entrega cada valor guardado.
+ * @property {(outra: Distintos) => void} absorver Guarda também os valores de outra tabela, que
+ *   depois disso não serve mais.
+ * @property {() => void} descartar Devolve à reserva os lugares da tabela, que depois disso não
+ *   serve mais.
  */
 
 // As contas com bits só veem 32 deles: um número maior é tratado em duas partes.
@@ -42,8 +60,21 @@ const SO_ALGARISMOS = /^\d+$/;
  *
  * @returns {Uint32Array} Quatro números ímpares: multiplicar por um par perderia informação.
  */
-export const sortearSementes = () =>
+const sortearSementes = () =>
   crypto.getRandomValues(new Uint32Array(4)).map((semente) => semente | 1);
+
+/**
+ * Abre a reserva de uma análise.
+ *
+ * @param {number} limite Quantos valores podem estar guardados ao mesmo tempo.
+ * @returns {Reserva} A reserva, com todos os lugares livres.
+ */
+export const criarReserva = (limite) => ({
+  sementes: sortearSementes(),
+  limite,
+  guardados: 0,
+  encheu: false,
+});
 
 /**
  * Resume um texto num código de 53 bits, o que um número guarda sem arredondar.
@@ -81,13 +112,14 @@ export const comoNumero = (valor, sementes) =>
 /**
  * Cria uma tabela de valores distintos.
  *
- * @param {Uint32Array} sementes As da análise.
+ * @param {Reserva} reserva A da análise.
  * @returns {Distintos} A tabela, vazia.
  */
-export const criarDistintos = (sementes) => {
-  const [a = 1, b = 1] = sementes;
+export const criarDistintos = (reserva) => {
+  const [a = 1, b = 1] = reserva.sementes;
   let lugares = new Float64Array(LUGARES_INICIAIS);
   let total = 0;
+  let parcial = false;
 
   /**
    * @param {number} numero O valor.
@@ -122,10 +154,41 @@ export const criarDistintos = (sementes) => {
   const guardar = (numero) => {
     const lugar = acharLugar(numero);
     if (lugares[lugar] === numero) return;
+    // O primeiro entra mesmo sem lugar: o total zero diria que não há nenhum valor do tipo, e a
+    // base das pessoas passaria a ser outra.
+    if (total > 0 && reserva.guardados >= reserva.limite) {
+      parcial = true;
+      reserva.encheu = true;
+      return;
+    }
     lugares[lugar] = numero;
     total += 1;
+    reserva.guardados += 1;
     if (total > lugares.length * OCUPACAO_MAXIMA) dobrar();
   };
 
-  return { guardar, contar: () => ({ total }) };
+  /** @type {Distintos["contar"]} */
+  const contar = () => ({ total, parcial });
+
+  /** @type {Distintos["percorrer"]} */
+  const percorrer = (aoAchar) => {
+    for (const numero of lugares) {
+      if (numero !== VAZIO) aoAchar(numero);
+    }
+  };
+
+  /** @type {Distintos["descartar"]} */
+  const descartar = () => {
+    reserva.guardados -= total;
+  };
+
+  /** @type {Distintos["absorver"]} */
+  const absorver = (outra) => {
+    // Antes de guardar: os valores só mudam de tabela, e contá-los nas duas encheria a reserva.
+    outra.descartar();
+    outra.percorrer(guardar);
+    parcial ||= outra.contar().parcial;
+  };
+
+  return { guardar, contar, percorrer, absorver, descartar };
 };

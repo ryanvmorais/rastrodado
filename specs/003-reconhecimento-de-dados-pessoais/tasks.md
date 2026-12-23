@@ -96,12 +96,12 @@ PR: 1 de 1.
 
 Entrega: o item `conjunto` soma os arquivos, e toda contagem que pode estar incompleta diz isso.
 
-- [ ] `analisar-planilhas.js` e `pessoas.js`: o item `conjunto`, com os distintos, a base própria e os recusados. — RF-16, ADR-6
-- [ ] `analisar-planilhas.js`: a tabela completa só com as duas leituras completas, e `parcial` no arquivo e no conjunto. — RF-16, RF-19, ADR-1
-- [ ] `limites.js` e `distintos.js`: o limite de distintos, o aviso `limite-de-distintos` e as contagens abertas como parciais. — RNF-05, ADR-5
-- [ ] `test/analise/conjunto.test.js` e `test/analise/parcial.test.js`: pessoas em comum, bases diferentes, um arquivo recusado entre outros, tabela incompleta, arquivo que falha só na segunda leitura, o limite logo abaixo e logo acima, e os valores padrão. — RF-16, RF-19, RNF-05
-- [ ] `test/analise/hostil.test.js`: células enormes de cada forma difícil e arquivos com bytes trocados, com semente fixa: nenhuma exceção escapa e nenhuma saída repete o texto plantado. — RF-17, RNF-05
-- [ ] Portão.
+- [x] `analisar-planilhas.js` e `soma.js`: o item `conjunto`, com os distintos, a base própria e os recusados. — RF-16, ADR-6
+- [x] `analisar-planilhas.js`: a tabela completa só com as duas leituras completas, e `parcial` no arquivo e no conjunto. — RF-16, RF-19, ADR-1
+- [x] `limites.js` e `distintos.js`: o limite de distintos, o aviso `limite-de-distintos` e as contagens abertas como parciais. — RNF-05, ADR-5
+- [x] `test/analise/conjunto.test.js` e `test/analise/parcial.test.js`: pessoas em comum, bases diferentes, um arquivo recusado entre outros, tabela incompleta, arquivo que falha só na segunda leitura, o limite logo abaixo e logo acima, e os valores padrão. — RF-16, RF-19, RNF-05
+- [x] `test/analise/hostil.test.js`: células enormes de cada forma difícil e arquivos com bytes trocados, com semente fixa: nenhuma exceção escapa e nenhuma saída repete o texto plantado. — RF-17, RNF-05
+- [x] Portão: verde, com 1404 testes, 456 deles da análise.
 
 ## Etapa 7 — Os três navegadores
 

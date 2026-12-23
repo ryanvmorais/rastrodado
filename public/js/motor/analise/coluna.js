@@ -15,7 +15,7 @@ import { LINHAS_CITADAS } from "./limites.js";
 import { MARCAS } from "./pessoas.js";
 
 /** @import { Valor } from "../planilha/tabela.js" */
-/** @import { Contagem, Distintos } from "./distintos.js" */
+/** @import { Contagem, Distintos, Reserva } from "./distintos.js" */
 /** @import { Dado, Tipo, TipoComDistintos } from "./formas.js" */
 
 /**
@@ -241,7 +241,7 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
       celulas,
       emTexto,
       recuperados,
-      distintos: tipo === "cpf-mascarado" ? null : { total: 0 },
+      distintos: tipo === "cpf-mascarado" ? null : { total: 0, parcial: false },
       linhas: [],
     });
   }
@@ -254,7 +254,8 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
  * @typedef {object} ContagemDaColuna
  * @property {(valor: Valor, linha: number) => number} contar Conta uma célula, com o número da
  *   linha em que ela está. Devolve a combinação dos tipos que ela tem, pelas `MARCAS`.
- * @property {() => void} fechar Escreve os distintos em cada achado.
+ * @property {() => void} fechar Escreve os distintos em cada achado e devolve à reserva os lugares
+ *   deles.
  */
 
 /**
@@ -263,13 +264,13 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
  * @param {Veredito} veredito O dela; os achados recebem as linhas e os distintos.
  * @param {Record<TipoComDistintos, Distintos>} doArquivo Os distintos do arquivo, que recebem os
  *   dela.
- * @param {Uint32Array} sementes As da análise.
+ * @param {Reserva} reserva A da análise.
  * @returns {ContagemDaColuna} A contagem, ainda sem células.
  */
-export const abrirContagem = ({ achados, comSoltos, anunciaTelefone }, doArquivo, sementes) => {
+export const abrirContagem = ({ achados, comSoltos, anunciaTelefone }, doArquivo, reserva) => {
   /** @type {Partial<Record<Tipo, { achado: Achado, distintos: Distintos }>>} */
   const porTipo = Object.fromEntries(
-    achados.map((achado) => [achado.tipo, { achado, distintos: criarDistintos(sementes) }]),
+    achados.map((achado) => [achado.tipo, { achado, distintos: criarDistintos(reserva) }]),
   );
 
   /**
@@ -313,7 +314,7 @@ export const abrirContagem = ({ achados, comSoltos, anunciaTelefone }, doArquivo
 
       combinacao |= MARCAS[tipo];
       if (tipo !== "cpf-mascarado") {
-        const guardado = comoNumero(dado.valor, sementes);
+        const guardado = comoNumero(dado.valor, reserva.sementes);
         doTipo.distintos.guardar(guardado);
         doArquivo[tipo].guardar(guardado);
       }
@@ -329,6 +330,7 @@ export const abrirContagem = ({ achados, comSoltos, anunciaTelefone }, doArquivo
   const fechar = () => {
     for (const { achado, distintos } of Object.values(porTipo)) {
       if (achado.distintos !== null) achado.distintos = distintos.contar();
+      distintos.descartar();
     }
   };
 

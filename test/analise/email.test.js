@@ -28,7 +28,7 @@ const email = (distintos, campos) => ({
   celulas: 0,
   emTexto: 0,
   recuperados: 0,
-  distintos: { total: distintos },
+  distintos: { total: distintos, parcial: false },
   linhas: [],
   ...campos,
 });
@@ -177,7 +177,7 @@ describe("o e-mail no meio de um texto", () => {
     assert.deepEqual(tabelas[0]?.foraDosDados, [
       email(1, { veredito: "no-meio", emTexto: 1, linhas: [1] }),
     ]);
-    assert.deepEqual(distintos.email, { total: 1 });
+    assert.deepEqual(distintos.email, { total: 1, parcial: false });
   });
 });
 

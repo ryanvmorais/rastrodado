@@ -114,7 +114,7 @@ describe("a coluna com CPF mascarado", () => {
       "não informado",
     ]);
     assert.deepEqual(achados, [
-      { ...mascarado({ tipo: "cpf", celulas: 2 }), distintos: { total: 2 } },
+      { ...mascarado({ tipo: "cpf", celulas: 2 }), distintos: { total: 2, parcial: false } },
       mascarado({ celulas: 2 }),
     ]);
   });
@@ -122,7 +122,7 @@ describe("a coluna com CPF mascarado", () => {
   it("o traz no meio dos valores numa coluna de CPF", async () => {
     const { achados } = await analisarColuna([...montarCpfs(2), MASCARADO]);
     assert.deepEqual(achados, [
-      { ...mascarado({ tipo: "cpf", celulas: 2 }), distintos: { total: 2 } },
+      { ...mascarado({ tipo: "cpf", celulas: 2 }), distintos: { total: 2, parcial: false } },
       mascarado({ veredito: "no-meio", celulas: 1, linhas: [4] }),
     ]);
   });
@@ -147,7 +147,7 @@ describe("o CPF mascarado no meio de um texto", () => {
     assert.deepEqual(achados, [
       {
         ...mascarado({ tipo: "cpf", veredito: "no-meio", emTexto: 1, linhas: [4] }),
-        distintos: { total: 1 },
+        distintos: { total: 1, parcial: false },
       },
       mascarado({ veredito: "no-meio", emTexto: 3, linhas: [3, 4] }),
     ]);
@@ -181,10 +181,10 @@ describe("as linhas fora da base", () => {
       new Blob([`ordem;documento\n1;${MASCARADO}\n2;${OUTRO_MASCARADO}\n3;\n4;${MASCARADO}\n`]),
     );
     assert.deepEqual(distintos, {
-      cpf: { total: 0 },
-      cnpj: { total: 0 },
-      email: { total: 0 },
-      telefone: { total: 0 },
+      cpf: { total: 0, parcial: false },
+      cnpj: { total: 0, parcial: false },
+      email: { total: 0, parcial: false },
+      telefone: { total: 0, parcial: false },
     });
     assert.deepEqual(pessoas, { base: null, total: null, linhasForaDaBase: 3 });
   });
@@ -206,7 +206,11 @@ describe("as linhas fora da base", () => {
         ].join("\n"),
       ]),
     );
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 3 }, linhasForaDaBase: 2 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 3, parcial: false },
+      linhasForaDaBase: 2,
+    });
   });
 
   it("incluem as que estão acima dos dados", async () => {
@@ -240,6 +244,10 @@ describe("as linhas fora da base", () => {
       ]),
     );
     assert.equal(tabelas[0]?.colunas[0]?.coincidencias, 1);
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 1 }, linhasForaDaBase: 1 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 1, parcial: false },
+      linhasForaDaBase: 1,
+    });
   });
 });

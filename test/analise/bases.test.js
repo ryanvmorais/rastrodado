@@ -39,12 +39,16 @@ describe("a base das pessoas", () => {
       `${OUTRO_CPF};${CAIO}`,
     ]);
     assert.deepEqual(distintos, {
-      cpf: { total: 2 },
-      cnpj: { total: 0 },
-      email: { total: 3 },
-      telefone: { total: 0 },
+      cpf: { total: 2, parcial: false },
+      cnpj: { total: 0, parcial: false },
+      email: { total: 3, parcial: false },
+      telefone: { total: 0, parcial: false },
     });
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 0 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("é o e-mail se não há CPF, também com CNPJ e CPF mascarado", async () => {
@@ -54,7 +58,11 @@ describe("a base das pessoas", () => {
       `${CNPJ};${MASCARADO};${BIA}`,
       `${CNPJ};${MASCARADO};${ANA.toUpperCase()}`,
     ]);
-    assert.deepEqual(pessoas, { base: "email", total: { total: 2 }, linhasForaDaBase: 0 });
+    assert.deepEqual(pessoas, {
+      base: "email",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("é o e-mail se não há CPF, mesmo com mais telefones do que e-mails", async () => {
@@ -65,12 +73,16 @@ describe("a base das pessoas", () => {
       `${BIA};${OUTRO_CELULAR}`,
     ]);
     assert.deepEqual(distintos, {
-      cpf: { total: 0 },
-      cnpj: { total: 0 },
-      email: { total: 2 },
-      telefone: { total: 3 },
+      cpf: { total: 0, parcial: false },
+      cnpj: { total: 0, parcial: false },
+      email: { total: 2, parcial: false },
+      telefone: { total: 3, parcial: false },
     });
-    assert.deepEqual(pessoas, { base: "email", total: { total: 2 }, linhasForaDaBase: 0 });
+    assert.deepEqual(pessoas, {
+      base: "email",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("é o telefone se não há CPF nem e-mail, também com CNPJ e CPF mascarado", async () => {
@@ -80,7 +92,11 @@ describe("a base das pessoas", () => {
       `${CNPJ};${MASCARADO};${CELULAR}`,
       `${CNPJ};${MASCARADO};+55 11 98765 4321`,
     ]);
-    assert.deepEqual(pessoas, { base: "telefone", total: { total: 2 }, linhasForaDaBase: 0 });
+    assert.deepEqual(pessoas, {
+      base: "telefone",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("é o e-mail se os CPFs são só coincidência", async () => {
@@ -91,7 +107,11 @@ describe("a base das pessoas", () => {
       `${comVerificadorErrado(TERCEIRO_CPF)};${CAIO}`,
     ]);
     assert.equal(tabelas[0]?.colunas[0]?.coincidencias, 1);
-    assert.deepEqual(pessoas, { base: "email", total: { total: 3 }, linhasForaDaBase: 0 });
+    assert.deepEqual(pessoas, {
+      base: "email",
+      total: { total: 3, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("conta uma vez o e-mail que se repete em duas colunas ou em duas abas", async () => {
@@ -124,8 +144,12 @@ describe("a base das pessoas", () => {
         ),
       ]),
     );
-    assert.deepEqual(distintos.email, { total: 2 });
-    assert.deepEqual(pessoas, { base: "email", total: { total: 2 }, linhasForaDaBase: 0 });
+    assert.deepEqual(distintos.email, { total: 2, parcial: false });
+    assert.deepEqual(pessoas, {
+      base: "email",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 });
 
@@ -140,7 +164,11 @@ describe("as linhas fora da base", () => {
       `${MASCARADO};;;`,
       `;;sem dados;${CNPJ}`,
     ]);
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 3 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 3,
+    });
   });
 
   it("com a base CPF, são também as que só têm telefone", async () => {
@@ -152,7 +180,11 @@ describe("as linhas fora da base", () => {
       `;${OUTRO_CELULAR}`,
       ";sem telefone",
     ]);
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 2 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 2,
+    });
   });
 
   it("com a base e-mail, são as que só têm CPF mascarado ou telefone", async () => {
@@ -165,7 +197,11 @@ describe("as linhas fora da base", () => {
       `;;;${CELULAR}`,
       `${MASCARADO};;;${OUTRO_CELULAR}`,
     ]);
-    assert.deepEqual(pessoas, { base: "email", total: { total: 2 }, linhasForaDaBase: 3 });
+    assert.deepEqual(pessoas, {
+      base: "email",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 3,
+    });
   });
 
   it("com a base telefone, são as que só têm CPF mascarado", async () => {
@@ -176,7 +212,11 @@ describe("as linhas fora da base", () => {
       `;${CELULAR};`,
       `;;${CNPJ}`,
     ]);
-    assert.deepEqual(pessoas, { base: "telefone", total: { total: 2 }, linhasForaDaBase: 1 });
+    assert.deepEqual(pessoas, {
+      base: "telefone",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 1,
+    });
   });
 
   it("incluem a que está acima dos dados e só tem um e-mail", async () => {
@@ -186,6 +226,10 @@ describe("as linhas fora da base", () => {
       `1;${CPF};Recife`,
       `2;${OUTRO_CPF};Olinda`,
     ]);
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 1 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 2, parcial: false },
+      linhasForaDaBase: 1,
+    });
   });
 });

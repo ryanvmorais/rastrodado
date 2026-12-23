@@ -36,7 +36,7 @@ const coluna = (tipo, { celulas, recuperados, distintos }) => ({
   celulas,
   emTexto: 0,
   recuperados,
-  distintos: { total: distintos },
+  distintos: { total: distintos, parcial: false },
   linhas: [],
 });
 
@@ -182,13 +182,17 @@ describe("o mesmo documento com e sem o zero", () => {
       ],
     );
     assert.deepEqual(distintos, {
-      cpf: { total: 1 },
-      cnpj: { total: 1 },
-      email: { total: 0 },
-      telefone: { total: 0 },
+      cpf: { total: 1, parcial: false },
+      cnpj: { total: 1, parcial: false },
+      email: { total: 0, parcial: false },
+      telefone: { total: 0, parcial: false },
     });
     // A linha que só tem o CPF recuperado também entra na base.
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 1 }, linhasForaDaBase: 0 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 1, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 });
 
@@ -220,7 +224,14 @@ describe("o número curto fora de uma coluna do tipo", () => {
         recuperados,
         distintos,
       })),
-      [{ veredito: "no-meio", celulas: 3, recuperados: 0, distintos: { total: 3 } }],
+      [
+        {
+          veredito: "no-meio",
+          celulas: 3,
+          recuperados: 0,
+          distintos: { total: 3, parcial: false },
+        },
+      ],
     );
 
     const maioria = await analisarColuna([...inteiros, ...curtos.slice(1)]);

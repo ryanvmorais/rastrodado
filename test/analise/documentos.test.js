@@ -37,7 +37,7 @@ const coluna = (tipo, celulas) => ({
   celulas,
   emTexto: 0,
   recuperados: 0,
-  distintos: { total: celulas },
+  distintos: { total: celulas, parcial: false },
   linhas: [],
 });
 

@@ -101,7 +101,7 @@ describe("os valores da planilha", () => {
         celulas: 1,
         emTexto: 0,
         recuperados: 0,
-        distintos: { total: 1 },
+        distintos: { total: 1, parcial: false },
         linhas: [],
       },
     ]);
@@ -132,10 +132,8 @@ describe("os valores da planilha", () => {
         throw new Error(`${PESSOA} ${CPF_DA_CELULA}`);
       }
     }
-    const [falhou, outro] = await juntarAnalise([
-      new ArquivoQueFalha(["x"]),
-      new Blob(["idade\n31\n"]),
-    ]);
+    const { itens } = await juntarAnalise([new ArquivoQueFalha(["x"]), new Blob(["idade\n31\n"])]);
+    const [falhou, outro] = itens;
     assert.deepEqual(falhou, { tipo: "recusa", arquivo: 1, motivo: "falha-interna" });
     assert.equal(outro?.tipo, "planilha");
   });
