@@ -1,0 +1,108 @@
+/**
+ * @file Os códigos de aviso e de recusa do leitor, e a contagem dos avisos de uma tabela.
+ *
+ * Um aviso traz um código, posições e contagens, nunca um texto da planilha: quem o mostra ou o
+ * grava num log não tem como expor um dado pessoal. A frase para a pessoa é de quem usa o motor.
+ */
+
+// @ts-check
+
+/**
+ * Por que o arquivo não foi lido.
+ *
+ * @typedef {"vazio" | "tipo-desconhecido" | "xls-antigo" | "xlsb" | "ods" | "com-senha" | "html"
+ *   | "corrompido" | "leitura-interrompida" | "falha-interna"} MotivoDeRecusa
+ */
+
+/**
+ * Os avisos que são só uma contagem.
+ *
+ * @typedef {"texto-ausente" | "celula-cortada" | "linhas-tortas" | "caracteres-ilegiveis"
+ *   | "formula-sem-resultado"} CodigoContado
+ */
+
+/**
+ * As falhas que interrompem a leitura de uma tabela já começada.
+ *
+ * @typedef {"parte-corrompida" | "leitura-interrompida" | "falha-interna"} CodigoDeFalha
+ */
+
+/**
+ * @typedef {{ codigo: CodigoContado, aba: number, quantidade: number }
+ *   | { codigo: CodigoDeFalha, aba: number }
+ *   | { codigo: "limite", aba: number, limite: string }
+ *   | { codigo: "aspa-sem-par", aba: number, quantidade: number, linhas: number[] }
+ *   | { codigo: "aspas-ignoradas", aba: number, linha: number }
+ *   | { codigo: "conteudo-nao-lido", aba: number, conteudos: string[] }
+ *   | { codigo: "aba-nao-lida", aba: number, motivo: string }
+ *   | { codigo: "copia-de-dados", origens: string[] }} Aviso
+ */
+
+// Com um destes, falta alguma coisa na tabela. Os outros avisam sem que nada dela se perca.
+const DEIXAM_INCOMPLETA = new Set([
+  "limite",
+  "parte-corrompida",
+  "leitura-interrompida",
+  "texto-ausente",
+  "celula-cortada",
+  "falha-interna",
+]);
+
+/** Uma falha que o leitor prevê. Leva só o código: a mensagem do sistema pode citar o arquivo. */
+export class FalhaDeLeitura extends Error {
+  /**
+   * @param {"leitura-interrompida"} codigo O que houve.
+   */
+  constructor(codigo) {
+    super(codigo);
+    this.codigo = codigo;
+  }
+}
+
+/**
+ * Reduz qualquer erro a um código.
+ *
+ * @param {unknown} erro O que foi lançado.
+ * @returns {"leitura-interrompida" | "falha-interna"} O código da falha prevista; `falha-interna`
+ *   para o resto, que é erro do próprio leitor.
+ */
+export const codigoDaFalha = (erro) =>
+  erro instanceof FalhaDeLeitura ? erro.codigo : "falha-interna";
+
+/**
+ * @typedef {object} Avisos
+ * @property {(codigo: CodigoContado) => void} contar Soma uma ocorrência.
+ * @property {(aviso: Aviso) => void} registrar Guarda um aviso já pronto.
+ * @property {() => Aviso[]} listar Os avisos, um por código contado.
+ * @property {() => boolean} completa `false` se algum aviso diz que falta algo na tabela.
+ */
+
+/**
+ * Junta os avisos de uma tabela.
+ *
+ * @param {number} aba A posição da aba no arquivo, a partir de 1.
+ * @returns {Avisos} A contagem, ainda vazia.
+ */
+export const criarAvisos = (aba) => {
+  /** @type {Map<CodigoContado, number>} */
+  const contagens = new Map();
+  /** @type {Aviso[]} */
+  const prontos = [];
+
+  /** @returns {Aviso[]} Os contados e, depois deles, os prontos. */
+  const listar = () => [
+    ...Array.from(contagens, ([codigo, quantidade]) => ({ codigo, aba, quantidade })),
+    ...prontos,
+  ];
+
+  return {
+    contar: (codigo) => {
+      contagens.set(codigo, (contagens.get(codigo) ?? 0) + 1);
+    },
+    registrar: (aviso) => {
+      prontos.push(aviso);
+    },
+    listar,
+    completa: () => !listar().some(({ codigo }) => DEIXAM_INCOMPLETA.has(codigo)),
+  };
+};

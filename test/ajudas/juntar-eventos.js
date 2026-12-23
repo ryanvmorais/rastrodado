@@ -1,0 +1,85 @@
+/**
+ * @file Ajuda dos testes do leitor: junta os eventos de uma leitura num resultado só.
+ *
+ * Confere também a ordem deles, que é parte do contrato de `lerPlanilha`: um evento fora de lugar
+ * reprova o teste, seja qual for o tema dele.
+ */
+
+// @ts-check
+
+import assert from "node:assert/strict";
+
+/** @import { Aviso, MotivoDeRecusa } from "../../public/js/motor/planilha/avisos.js" */
+/** @import { Evento, EventoArquivo } from "../../public/js/motor/planilha/ler-planilha.js" */
+/** @import { EventoFimDaTabela, EventoTabela } from "../../public/js/motor/planilha/tabela.js" */
+/** @import { Linha } from "../../public/js/motor/planilha/tabela.js" */
+
+/**
+ * @typedef {object} TabelaJunta
+ * @property {EventoTabela} inicio O evento que abriu a tabela.
+ * @property {Linha[]} linhas As linhas de todos os lotes.
+ * @property {number[]} lotes Quantas linhas veio em cada lote.
+ * @property {EventoFimDaTabela} fim O evento que a fechou.
+ */
+
+/**
+ * @typedef {object} Leitura
+ * @property {EventoArquivo | null} arquivo `null` se a recusa veio antes dele.
+ * @property {TabelaJunta[]} tabelas As tabelas, na ordem.
+ * @property {Aviso[] | null} avisos Os do evento `fim`; `null` se a leitura foi recusada.
+ * @property {MotivoDeRecusa | null} recusa `null` se a leitura foi aceita.
+ */
+
+/**
+ * Percorre uma leitura até o fim.
+ *
+ * @param {AsyncIterable<Evento>} eventos O que `lerPlanilha` devolveu.
+ * @returns {Promise<Leitura>} O resultado.
+ * @throws {assert.AssertionError} Se um evento vem fora de ordem ou falta o último.
+ */
+export const juntarEventos = async (eventos) => {
+  /** @type {Leitura} */
+  const leitura = { arquivo: null, tabelas: [], avisos: null, recusa: null };
+  /** @type {Omit<TabelaJunta, "fim"> | null} */
+  let aberta = null;
+  let acabou = false;
+
+  for await (const evento of eventos) {
+    assert.equal(acabou, false, `"${evento.tipo}" veio depois do último evento`);
+    switch (evento.tipo) {
+      case "arquivo":
+        assert.equal(leitura.arquivo, null, "o arquivo veio duas vezes");
+        leitura.arquivo = evento;
+        break;
+      case "tabela":
+        assert.ok(leitura.arquivo, "a tabela veio antes do arquivo");
+        assert.equal(aberta, null, "a tabela veio antes do fim da anterior");
+        aberta = { inicio: evento, linhas: [], lotes: [] };
+        break;
+      case "linhas":
+        assert.ok(aberta, "as linhas vieram fora de uma tabela");
+        aberta.linhas.push(...evento.linhas);
+        aberta.lotes.push(evento.linhas.length);
+        break;
+      case "fim-da-tabela":
+        assert.ok(aberta, "o fim da tabela veio sem ela");
+        leitura.tabelas.push({ ...aberta, fim: evento });
+        aberta = null;
+        break;
+      case "recusa":
+        assert.equal(aberta, null, "a recusa veio dentro de uma tabela");
+        assert.deepEqual(leitura.tabelas, [], "a recusa veio depois de uma tabela");
+        leitura.recusa = evento.motivo;
+        acabou = true;
+        break;
+      case "fim":
+        assert.equal(aberta, null, "o fim veio dentro de uma tabela");
+        leitura.avisos = evento.avisos;
+        acabou = true;
+        break;
+    }
+  }
+
+  assert.equal(acabou, true, "a leitura acabou sem `fim` nem `recusa`");
+  return leitura;
+};

@@ -2,7 +2,7 @@
 
 **English** · [Português (Brasil)](README.md)
 
-![JavaScript](https://img.shields.io/badge/JavaScript-ES2024-F7DF1E?logo=javascript&logoColor=black)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black)
 [![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/rastrodado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/rastrodado/actions/workflows/ci.yml)
 ![license](https://img.shields.io/badge/license-Apache%202.0-blue?logo=apache&logoColor=white)
 
@@ -12,7 +12,7 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is meant for people who look after these spreadsheets and do not write code, and for the data protection officer (DPO) who needs to know what was in a file. It is also for people who write code and want the same answer in a script: there is a single engine, in JavaScript, for the browser and for Node.
 
-> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation: the guarantees below, with tests, and the check-digit validation of CPF and CNPJ (the Brazilian company number). Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation (the guarantees below, with tests) and two parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number) and the reading of CSV files in UTF-8. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 

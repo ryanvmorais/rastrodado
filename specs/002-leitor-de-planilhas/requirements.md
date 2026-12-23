@@ -1,6 +1,6 @@
 ---
 feature: Leitor de planilhas, de CSV e XLSX para tabelas, com aviso de tudo o que não foi lido
-status: aprovado
+status: em andamento
 date: 2026-12-22
 related:
   - 001-fundacao/requirements.md

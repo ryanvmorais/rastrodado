@@ -2,7 +2,7 @@
 
 **Português (Brasil)** · [English](README.en.md)
 
-![JavaScript](https://img.shields.io/badge/JavaScript-ES2024-F7DF1E?logo=javascript&logoColor=black)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black)
 [![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/rastrodado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/rastrodado/actions/workflows/ci.yml)
 ![license](https://img.shields.io/badge/license-Apache%202.0-blue?logo=apache&logoColor=white)
 
@@ -12,7 +12,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
 
-> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação: as garantias abaixo, com teste, e a conferência dos dígitos verificadores de CPF e de CNPJ. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e duas partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ e a leitura de CSV em UTF-8. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
