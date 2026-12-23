@@ -55,11 +55,11 @@ PR: 1 de 1.
 
 Entrega: o CPF e o CNPJ avulsos são achados, com as linhas, e a coincidência sai separada.
 
-- [ ] `formas.js`: CPF e CNPJ no meio de um texto, com as fronteiras do número e mais de um por célula. — RF-09
-- [ ] `coluna.js`: os passos 4 e 5 do veredito para os dois tipos, as 100 primeiras linhas e as coincidências. — RF-09, RF-10, ADR-3
-- [ ] `coluna.js` e `analisar-planilhas.js`: `foraDosDados`, com as linhas acima do cabeçalho e o próprio cabeçalho. — RF-12
-- [ ] `test/analise/no-meio.test.js`: observações com um e com dois documentos na frase, número colado a letra ou a outro número, coluna de códigos, 60% de "não informado", a maioria nos dois lados, mais de 100 linhas, título e nome de coluna com documento. — RF-09, RF-10, RF-12
-- [ ] Portão.
+- [x] `formas.js`: CPF e CNPJ no meio de um texto, com as fronteiras do número e mais de um por célula. — RF-09
+- [x] `coluna.js`: os passos 4 e 5 do veredito para os dois tipos, as 100 primeiras linhas e as coincidências. — RF-09, RF-10, ADR-3
+- [x] `coluna.js` e `analisar-planilhas.js`: `foraDosDados`, com as linhas acima do cabeçalho e o próprio cabeçalho. — RF-12
+- [x] `test/analise/no-meio.test.js`: observações com um e com dois documentos na frase, número colado a letra ou a outro número, coluna de códigos, 60% de "não informado", a maioria nos dois lados, mais de 100 linhas, título e nome de coluna com documento. — RF-09, RF-10, RF-12
+- [x] Portão: verde, com 1058 testes, 110 deles da análise.
 
 ## Etapa 4 — O CPF estragado
 

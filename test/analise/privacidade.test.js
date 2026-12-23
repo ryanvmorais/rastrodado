@@ -89,8 +89,22 @@ describe("os valores da planilha", () => {
     }
     // A coluna foi mesmo olhada: o silêncio não é o de uma planilha que ninguém analisou.
     assert.deepEqual(item.tabelas[0]?.colunas[0]?.achados, [
-      { tipo: "cpf", veredito: "coluna", celulas: 1, distintos: { total: 1 } },
+      {
+        tipo: "cpf",
+        veredito: "coluna",
+        celulas: 1,
+        emTexto: 0,
+        distintos: { total: 1 },
+        linhas: [],
+      },
     ]);
+    assert.deepEqual(
+      item.tabelas[0]?.foraDosDados.map(({ tipo, linhas }) => ({ tipo, linhas })),
+      [
+        { tipo: "cpf", linhas: [1] },
+        { tipo: "cnpj", linhas: [2] },
+      ],
+    );
   });
 
   it("não aparecem na recusa de uma falha do motor, que não para os outros arquivos", async () => {

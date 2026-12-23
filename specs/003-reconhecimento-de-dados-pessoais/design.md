@@ -360,11 +360,13 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 
 1. **O nome é procurado com mais largueza do que a célula (RF-18).** No nome de uma coluna ou de uma aba, o CPF e o CNPJ são achados também colados a uma letra (`CPF123...`) e com espaço, ponto, barra ou hífen no lugar de qualquer pontuação. O Excel não aceita a barra no nome de uma aba, e omitir um nome à toa custa menos do que mostrar um documento.
 2. **A célula só com espaços não conta como preenchida (RF-08, ADR-2).** Ela parece vazia para quem olha a planilha, e contá-la tiraria a maioria de uma coluna de documentos.
+3. **A vírgula também separa documentos (RF-09).** O achado não pode ser pedaço de um número com vírgula, mas uma lista escrita sem espaço, com um CPF colado à vírgula do outro, não é um número. Junto de um documento com pontuação, a vírgula nunca é a das casas decimais. Junto de um solto, ela separa uma lista só se tem 11 algarismos ou mais de cada lado.
 
 ## Notas de implementação
 
 - **Etapa 1:** o resultado só tem os campos que já são calculados. `emTexto`, `recuperados`, `distintos`, `linhas`, `coincidencias`, `foraDosDados`, `pessoas` e o item `conjunto` entram nas etapas que os calculam. Até a Etapa 3, uma coluna com a maioria de CPF e alguns CNPJs sai só como CPF.
 - **Etapa 2:** a `Contagem` só tem o `total`. O `parcial` entra na Etapa 6, com os limites e a tabela que sai incompleta de uma das leituras. O código de um CNPJ com letras é guardado como número negativo, e assim nunca coincide com um CNPJ numérico.
+- **Etapa 3:** numa coluna do tipo, os documentos no meio de um texto também contam, em `emTexto` e nos distintos, sem as linhas. Uma linha com dois achados é citada uma vez. As coincidências de `foraDosDados` não saem no resultado: elas são contadas por coluna.
 - **Medida da Etapa 2 (RNF-01, RNF-02):** planilhas sintéticas de 7 colunas, duas delas de CPF, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba.
 
   | Linhas   | Medidas | Tempo         | Pico de memória | Meta     |

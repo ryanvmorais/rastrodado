@@ -65,7 +65,14 @@ describe("os valores distintos de uma coluna", () => {
       segundo,
     ]);
     assert.deepEqual(achados, [
-      { tipo: "cpf", veredito: "coluna", celulas: 4, distintos: { total: 2 } },
+      {
+        tipo: "cpf",
+        veredito: "coluna",
+        celulas: 4,
+        emTexto: 0,
+        distintos: { total: 2 },
+        linhas: [],
+      },
     ]);
   });
 
@@ -81,7 +88,14 @@ describe("os valores distintos de uma coluna", () => {
       outroComLetras,
     ]);
     assert.deepEqual(achados, [
-      { tipo: "cnpj", veredito: "coluna", celulas: 6, distintos: { total: 3 } },
+      {
+        tipo: "cnpj",
+        veredito: "coluna",
+        celulas: 6,
+        emTexto: 0,
+        distintos: { total: 3 },
+        linhas: [],
+      },
     ]);
   });
 
@@ -90,8 +104,22 @@ describe("os valores distintos de uma coluna", () => {
     const [cnpj = ""] = montarCnpjs(1);
     const { achados } = await analisarColuna([cpf, cpf, outroCpf, cnpj, cnpj, cnpj]);
     assert.deepEqual(achados, [
-      { tipo: "cpf", veredito: "coluna", celulas: 3, distintos: { total: 2 } },
-      { tipo: "cnpj", veredito: "coluna", celulas: 3, distintos: { total: 1 } },
+      {
+        tipo: "cpf",
+        veredito: "coluna",
+        celulas: 3,
+        emTexto: 0,
+        distintos: { total: 2 },
+        linhas: [],
+      },
+      {
+        tipo: "cnpj",
+        veredito: "coluna",
+        celulas: 3,
+        emTexto: 0,
+        distintos: { total: 1 },
+        linhas: [],
+      },
     ]);
   });
 
@@ -118,8 +146,22 @@ describe("os valores distintos de uma coluna", () => {
     const documentos = [...cpfs, ...cnpjs];
     const { achados } = await analisarColuna([...documentos, ...[...documentos].reverse()]);
     assert.deepEqual(achados, [
-      { tipo: "cpf", veredito: "coluna", celulas: 6_000, distintos: { total: 3_000 } },
-      { tipo: "cnpj", veredito: "coluna", celulas: 6_000, distintos: { total: 3_000 } },
+      {
+        tipo: "cpf",
+        veredito: "coluna",
+        celulas: 6_000,
+        emTexto: 0,
+        distintos: { total: 3_000 },
+        linhas: [],
+      },
+      {
+        tipo: "cnpj",
+        veredito: "coluna",
+        celulas: 6_000,
+        emTexto: 0,
+        distintos: { total: 3_000 },
+        linhas: [],
+      },
     ]);
   });
 });
