@@ -133,7 +133,7 @@ Entrega: comentário, imagem, gráfico e cópia escondida de dados viram aviso.
 ## Etapa 10 — Arquivo danificado e limites
 
 Bloqueada por: Etapa 3, Etapa 6.
-PR: 1 de 1.
+PR: 1 de 1 (#14).
 
 Entrega: a leitura interrompida devolve o que leu, marcada como incompleta.
 
