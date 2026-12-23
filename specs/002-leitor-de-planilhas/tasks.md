@@ -34,7 +34,7 @@ Entrega: `lerPlanilha` lê um CSV em UTF-8 e devolve os eventos. Até a Etapa 2,
 ## Etapa 2 — Cabeçalho
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#5).
 
 Entrega: cada coluna sai com o nome, e a dúvida é declarada.
 
