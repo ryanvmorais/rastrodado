@@ -18,7 +18,7 @@ O teste não reconhece nome, e-mail, telefone nem um CPF que perdeu o zero à es
 
 ## Desenvolvimento
 
-O projeto usa [pnpm](https://pnpm.io/pt/). `pnpm install` instala as ferramentas de desenvolvimento (ESLint, Prettier, TypeScript como verificador de JSDoc e `@types/node`). O código de `public/` **não tem dependência nem build** e precisa continuar assim: o arquivo do repositório é o que se executa, e qualquer pessoa pode conferir o que ele faz.
+O projeto usa [pnpm](https://pnpm.io/pt/). `pnpm install` instala as ferramentas de desenvolvimento (ESLint, Prettier, TypeScript como verificador de JSDoc, `@types/node` e Playwright). O código de `public/` **não tem dependência nem build** e precisa continuar assim: o arquivo do repositório é o que se executa, e qualquer pessoa pode conferir o que ele faz.
 
 O preparo do ambiente e os comandos estão na seção [Desenvolvimento](README.md#desenvolvimento) do README.
 
@@ -39,6 +39,17 @@ git config --unset core.hooksPath
 ```
 
 Sem o hook, rode o portão antes de cada push. O próximo `pnpm install` que instalar algo liga o hook de novo.
+
+### O teste nos navegadores
+
+O motor precisa dar o mesmo resultado em qualquer navegador. Se você mudou como ele lê os bytes, o texto ou a compactação de um arquivo, rode também este teste, que lê as mesmas planilhas no Chromium, no Firefox e no WebKit:
+
+```bash
+pnpm exec playwright install chromium firefox webkit
+pnpm test:navegadores
+```
+
+O primeiro comando baixa os navegadores para uma pasta do Playwright, fora do repositório, e só é preciso na primeira vez e quando a versão do Playwright muda. No Linux, acrescente `--with-deps` para instalar também as bibliotecas do sistema, o que pede `sudo`. Se preferir, deixe para o CI: o job `navegadores` roda em todo pull request.
 
 ## Antes de abrir um pull request
 

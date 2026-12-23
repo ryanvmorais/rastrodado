@@ -11,54 +11,21 @@ import { describe, it } from "node:test";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { BlobControlado } from "../ajudas/blob-controlado.js";
+import {
+  BOM_BE,
+  BOM_LE,
+  BOM_UTF8,
+  montar,
+  utf16be,
+  utf16le,
+  utf8,
+  windows1252,
+} from "../ajudas/codificar.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { lerBytesDosDoisJeitos, linha, unicaTabela } from "../ajudas/ler-csv.js";
 
-const BOM_UTF8 = [0xef, 0xbb, 0xbf];
-const BOM_LE = [0xff, 0xfe];
-const BOM_BE = [0xfe, 0xff];
-
 // O que o decodificador põe no lugar de um byte que não entende.
 const ILEGIVEL = String.fromCharCode(0xfffd);
-
-/**
- * Junta números e listas de bytes num arquivo só.
- *
- * @param {...(number | Iterable<number>)} partes Os bytes, na ordem.
- * @returns {Uint8Array<ArrayBuffer>} O arquivo.
- */
-const montar = (...partes) =>
-  Uint8Array.from(partes.flatMap((parte) => (typeof parte === "number" ? [parte] : [...parte])));
-
-/**
- * @param {string} texto O texto.
- * @returns {Uint8Array} Ele em UTF-8.
- */
-const utf8 = (texto) => new TextEncoder().encode(texto);
-/**
- * @param {string} texto O texto.
- * @returns {Uint8Array} Ele em UTF-16, com o byte menor antes.
- */
-const utf16le = (texto) => Buffer.from(texto, "utf16le");
-/**
- * @param {string} texto O texto.
- * @returns {Uint8Array} Ele em UTF-16, com o byte maior antes.
- */
-const utf16be = (texto) => Buffer.from(texto, "utf16le").swap16();
-
-// Os caracteres fora do Latin-1 que o Windows-1252 põe entre 0x80 e 0x9F.
-const DO_WINDOWS = new Map([
-  ["€", 0x80],
-  ["\u201c", 0x93],
-  ["\u201d", 0x94],
-  ["\u2013", 0x96],
-]);
-/**
- * @param {string} texto O texto.
- * @returns {Uint8Array} Ele em Windows-1252.
- */
-const windows1252 = (texto) =>
-  Uint8Array.from(texto, (letra) => DO_WINDOWS.get(letra) ?? letra.charCodeAt(0));
 
 describe("a codificação", () => {
   const TEXTO = "ação;situação\nJosé \u201cZé\u201d \u2013 10 €;não\nÂngela;pôr à mão\n";
