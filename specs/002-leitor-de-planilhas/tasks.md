@@ -45,7 +45,7 @@ Entrega: cada coluna sai com o nome, e a dúvida é declarada.
 ## Etapa 3 — CSV como ele vem
 
 Bloqueada por: Etapa 2.
-PR: 2 (3a: codificação e recusa de texto que não é planilha; 3b: aspa perdida).
+PR: 2 (3a: codificação e recusa de texto que não é planilha, #6; 3b: aspa perdida).
 
 Entrega: o CSV exportado por sistemas antigos ou com aspas quebradas é lido sem perda silenciosa.
 
@@ -55,7 +55,7 @@ Entrega: o CSV exportado por sistemas antigos ou com aspas quebradas é lido sem
 - [ ] `csv/linhas.js`: a volta à linha de abertura, no fim do arquivo, no limite da célula e na aspa fora de lugar, com o limite de releitura e os avisos `aspa-sem-par` e `aspas-ignoradas`. — RF-08, ADR-7
 - [ ] `test/planilha/aspas.test.js`: aspa que nunca fecha, que encontra outra adiante, aspas soltas na mesma linha, arquivo só de aspas e a célula de várias linhas que não gera aviso. — RF-08, ADR-7
 - [ ] Ensaio com CSVs de portais de dados abertos, fora do repositório, para ajustar separador, cabeçalho e aspas; esses arquivos não entram no aceite da Etapa 11. — RF-04, RF-07, RF-08, RNF-06
-- [ ] Portão, em cada PR.
+- [ ] Portão, em cada PR. — 3a, 2026-12-22: 515 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 4 — Recusa explicada dos binários
 
