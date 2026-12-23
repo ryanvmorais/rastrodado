@@ -148,10 +148,10 @@ Entrega: a leitura interrompida devolve o que leu, marcada como incompleta.
 Bloqueada por: Etapa 7, Etapa 8, Etapa 9, Etapa 10.
 PR: 1 de 1.
 
-- [ ] Aceite dos CSVs: 50 arquivos inéditos, com no máximo 2 erros de separador ou cabeçalho e nenhuma linha perdida sem aviso; só as contagens nas notas. — RF-04, RF-07, RF-09, RNF-06
+- [x] Aceite dos CSVs: 50 arquivos inéditos, com no máximo 2 erros de separador ou cabeçalho e nenhuma linha perdida sem aviso; só as contagens nas notas. — RF-04, RF-07, RF-09, RNF-06
 - [ ] Aceite dos XLSX: arquivos inventados, salvos pelo Excel, pelo LibreOffice e pelo Google Planilhas, com todos os valores iguais aos digitados. — RF-11, RF-14, RNF-06
-- [ ] Medida final das metas e da memória perto dos 256 MB de textos; o limite baixa se passar do que o notebook aguenta. — RNF-01, RNF-02, ADR-9
-- [ ] `docs/stack.md`, `CLAUDE.md`, `README.md` e `README.en.md`: o leitor como existe, com os formatos aceitos e os recusados. — RF-01, RF-02
+- [x] Medida final das metas e da memória perto dos 256 MB de textos; o limite baixa se passar do que o notebook aguenta. — RNF-01, RNF-02, ADR-9
+- [x] `docs/stack.md`, `CLAUDE.md`, `README.md` e `README.en.md`: o leitor como existe, com os formatos aceitos e os recusados. — RF-01, RF-02
 - [ ] `design.md`: desvios e notas de implementação; cada requisito conferido contra o código e os testes por quem não os escreveu. — RF-01 a RF-17, RNF-01 a RNF-06
 - [ ] `status: concluído` nos três arquivos e no roadmap do `specs/README.md`.
 - [ ] Portão.

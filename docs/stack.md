@@ -34,9 +34,19 @@ O código do projeto. Os módulos ES (`import`/`export`) de `public/js/` são ca
 
 **Por que este:** o arquivo do repositório é o que se executa, e qualquer pessoa pode conferir nele que nada sai do computador. E o motor é um só para o navegador e para o Node: dois motores dariam duas respostas para a mesma planilha. Alternativas descartadas: Vite ou outro empacotador, e TypeScript compilado. Trade-off: sem minificação, e cada módulo é uma requisição.
 
-**Estudar:** `import`/`export`, `<script type="module">`, imports relativos com a extensão `.js`, o que existe no navegador e no Node ao mesmo tempo (`Blob`, `TextDecoder`, `DecompressionStream`).
+**Estudar:** `import`/`export`, `<script type="module">`, imports relativos com a extensão `.js`.
 
 **Docs:** [MDN: módulos JavaScript](https://developer.mozilla.org/pt-BR/docs/Web/JavaScript/Guide/Modules).
+
+### O que o navegador e o Node já trazem para ler arquivos
+
+O leitor de planilhas usa só recursos da plataforma. O `Blob` entrega o arquivo em pedaços, sem carregá-lo inteiro. O `TextDecoder` transforma os bytes em texto, em UTF-8, UTF-16 ou Windows-1252. O `DecompressionStream` descompacta as partes do XLSX, que é um ZIP com arquivos XML. A divisão do CSV, o diretório do ZIP e a leitura do XML são código do repositório.
+
+**Por que este:** nada de fora chega à página, e as linhas saem em lotes, sem ficarem todas na memória. Na medição do ADR-2 da [spec 002](../specs/002-leitor-de-planilhas/design.md), nenhuma das bibliotecas comparadas leu 1 milhão de linhas dentro de 1 GB. Alternativa descartada: uma biblioteca de CSV ou de XLSX copiada para `public/`, que não receberia correção pelo Dependabot. Trade-off: as variações do formato são nossas para tratar e testar.
+
+**Estudar:** `ReadableStream` e geradores assíncronos (`for await`), `Blob.slice`, `TextDecoder` com `stream: true` e `fatal: true`, o diretório central de um ZIP, CRC-32.
+
+**Docs:** [MDN: DecompressionStream (em inglês)](https://developer.mozilla.org/en-US/docs/Web/API/DecompressionStream), [MDN: TextDecoder (em inglês)](https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder).
 
 ### JSDoc com `// @ts-check` e TypeScript 7 como verificador
 

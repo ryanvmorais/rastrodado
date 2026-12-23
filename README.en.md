@@ -12,11 +12,19 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is meant for people who look after these spreadsheets and do not write code, and for the data protection officer (DPO) who needs to know what was in a file. It is also for people who write code and want the same answer in a script: there is a single engine, in JavaScript, for the browser and for Node.
 
-> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation (the guarantees below, with tests) and two parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number) and the reading of spreadsheets. The latter reads CSV and XLSX, with every sheet and whatever is hidden in them; comments, text boxes, images and charts are not read, and a warning tells which sheet has them. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation (the guarantees below, with tests) and two parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number) and the reading of CSV and XLSX spreadsheets. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 
 Could this number be a CPF or a CNPJ? That is the first question the engine answers. The [digitos.js](public/js/motor/digitos.js) module validates the two check digits, including those of the CNPJ with letters, and rejects a sequence of one repeated character, such as `00000000000`. Correct check digits do not prove that the document exists, only that it is not a random sequence.
+
+Before that, the spreadsheet has to be opened. The [ler-planilha.js](public/js/motor/planilha/ler-planilha.js) module reads CSV, TSV and TXT with separated columns, XLSX and XLSM, and recognizes the format by the content, not by the extension. It finds the encoding, the separator and the header row, and says when the header is uncertain. In an XLSX, it reads every sheet, including hidden rows, columns and sheets.
+
+What it does not read, it tells you:
+
+- **Rejected, with the reason:** old XLS, XLSB, ODS, password-protected files and HTML saved with a spreadsheet extension.
+- **Warned about, with the sheet:** comments, text boxes, images and charts. Only cells are read.
+- **Incomplete reading:** if the file is damaged or goes over one of the reader's limits, you get what was read, marked as incomplete.
 
 The engine runs the same way in the browser and in Node, with no libraries and no build step: the file in the repository is the one that runs, and anyone can read it.
 
