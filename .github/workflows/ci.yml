@@ -114,6 +114,9 @@ jobs:
 
       - name: Instalar os navegadores
         # Na versão que o Playwright do lockfile pede, com as bibliotecas do sistema de cada um.
+        # São uns 140 MB de pacotes do Ubuntu, que levam menos de um minuto. Se o servidor deles
+        # está lento, o passo falha cedo: rode o job de novo.
+        timeout-minutes: 5
         run: pnpm exec playwright install --with-deps chromium firefox webkit
 
       - name: Testes nos navegadores

@@ -98,7 +98,7 @@ Entrega: a planilha comum do Excel é lida por inteiro, dentro das metas.
 ## Etapa 7 — Os três navegadores
 
 Bloqueada por: Etapa 3, Etapa 6.
-PR: 1 de 1.
+PR: 1 de 1 (#11).
 
 Entrega: o CI confere que Chromium, Firefox e WebKit dão o mesmo resultado do Node.
 
