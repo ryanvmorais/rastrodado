@@ -1,0 +1,202 @@
+/**
+ * @file Testes do que o resultado da análise nunca traz: um valor da planilha, nem o nome de uma
+ * coluna ou de uma aba que seja, ele mesmo, um dado.
+ *
+ * Os números plantados são os fictícios do projeto. A busca é por pedaços de 5 caracteres, com e
+ * sem a pontuação, no resultado inteiro: um campo novo que os traga reprova sem que o teste o
+ * conheça.
+ */
+
+// @ts-check
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
+import { BlobControlado } from "../ajudas/blob-controlado.js";
+import { FICTICIOS } from "../ajudas/ficticios.js";
+import {
+  analisarColuna,
+  analisarCsv,
+  analisarUm,
+  juntarAnalise,
+} from "../ajudas/juntar-analise.js";
+import { juntarEventos } from "../ajudas/juntar-eventos.js";
+import {
+  comVerificadorErrado,
+  montarCnpjs,
+  montarCpfs,
+  pontuarCnpj,
+} from "../ajudas/montar-documentos.js";
+import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
+
+const [CPF_DO_TITULO = "", CPF_DA_CELULA = ""] = FICTICIOS.CPF;
+const [CNPJ_DA_ABA = "", CNPJ_DO_NOME = ""] = FICTICIOS.CNPJ;
+const PESSOA = "Zuleica Quixabeira";
+
+const TAMANHO_DO_PEDACO = 5;
+
+/**
+ * Corta um texto em todos os pedaços de 5 caracteres, com e sem a pontuação.
+ *
+ * @param {string} texto O texto.
+ * @returns {string[]} Os pedaços.
+ */
+const cortar = (texto) =>
+  [texto, texto.replace(/[^0-9A-Za-z]/g, "")].flatMap((forma) =>
+    Array.from({ length: forma.length - TAMANHO_DO_PEDACO + 1 }, (_, inicio) =>
+      forma.slice(inicio, inicio + TAMANHO_DO_PEDACO),
+    ),
+  );
+
+/**
+ * Procura num resultado algum pedaço de um texto.
+ *
+ * @param {unknown} resultado O resultado, com qualquer forma.
+ * @param {string} texto O que procurar.
+ * @returns {boolean} `true` se há pelo menos um.
+ */
+const aparece = (resultado, texto) => {
+  const escrito = JSON.stringify(resultado);
+  return cortar(texto).some((pedaco) => escrito.includes(pedaco));
+};
+
+describe("os valores da planilha", () => {
+  it("não aparecem no resultado, estejam onde estiverem", async () => {
+    const linhas = [
+      celulaDeTexto("A1", `${PESSOA} ${CPF_DO_TITULO}`),
+      celulaDeTexto("A2", "documento") +
+        celulaDeTexto("B2", "idade") +
+        celulaDeTexto("C2", `contrato ${CNPJ_DO_NOME}`),
+      `${celulaDeTexto("A3", CPF_DA_CELULA)}<c r="B3"><v>31</v></c>${celulaDeTexto("C3", PESSOA)}`,
+    ].map((celulas, indice) => `<row r="${indice + 1}">${celulas}</row>`);
+    const conteudo = montarFolha(linhas.join(""));
+    const arquivo = new Blob([
+      montarZip(partesComAbas([{ nome: `Loja ${CNPJ_DA_ABA}`, conteudo }])),
+    ]);
+    const lido = await juntarEventos(lerPlanilha(arquivo));
+    const item = await analisarUm(arquivo);
+
+    for (const [oQue, texto] of [
+      ["o nome da pessoa", PESSOA],
+      ["o CPF do título", CPF_DO_TITULO],
+      ["o CPF da célula", CPF_DA_CELULA],
+      ["o CNPJ da aba", CNPJ_DA_ABA],
+      ["o CNPJ do nome da coluna", CNPJ_DO_NOME],
+    ]) {
+      assert.equal(aparece(lido, String(texto)), true, `${oQue} não estava na planilha`);
+      assert.equal(aparece(item, String(texto)), false, `${oQue} apareceu no resultado`);
+    }
+    // A coluna foi mesmo olhada: o silêncio não é o de uma planilha que ninguém analisou.
+    assert.deepEqual(item.tabelas[0]?.colunas[0]?.achados, [
+      { tipo: "cpf", veredito: "coluna", celulas: 1 },
+    ]);
+  });
+
+  it("não aparecem na recusa de uma falha do motor, que não para os outros arquivos", async () => {
+    /** Um arquivo que falha antes de o leitor poder tratar o erro. */
+    class ArquivoQueFalha extends Blob {
+      /** @returns {number} Nunca. */
+      get size() {
+        throw new Error(`${PESSOA} ${CPF_DA_CELULA}`);
+      }
+    }
+    const [falhou, outro] = await juntarAnalise([
+      new ArquivoQueFalha(["x"]),
+      new Blob(["idade\n31\n"]),
+    ]);
+    assert.deepEqual(falhou, { tipo: "recusa", arquivo: 1, motivo: "falha-interna" });
+    assert.equal(outro?.tipo, "planilha");
+  });
+
+  it("não aparecem se a leitura é interrompida, nem a mensagem do sistema", async () => {
+    const bytes = new TextEncoder().encode(`idade;nota\n31;${PESSOA}\n42;`);
+    const falha = new Error(`não abriu ${CPF_DA_CELULA}`);
+    const item = await analisarUm(new BlobControlado([bytes], falha));
+    assert.equal(aparece(item, PESSOA), false);
+    assert.equal(aparece(item, CPF_DA_CELULA), false);
+    assert.deepEqual(item.tabelas[0]?.avisos, [{ codigo: "leitura-interrompida", aba: 1 }]);
+    assert.equal(item.tabelas[0]?.colunas[1]?.preenchidas, 1);
+  });
+});
+
+describe("o nome da coluna", () => {
+  const [cpf = ""] = montarCpfs(1);
+  const [cnpj = ""] = montarCnpjs(1);
+  const [cnpjComLetras = ""] = montarCnpjs(1, "Z7");
+
+  for (const { caso, nome } of [
+    { caso: "um CPF pontuado", nome: `contrato de ${CPF_DA_CELULA}` },
+    { caso: "um CPF só com os algarismos", nome: `contrato ${cpf} antigo` },
+    { caso: "um CPF colado a uma palavra", nome: `cpf${cpf}` },
+    { caso: "um CPF depois de outro número", nome: `${comVerificadorErrado(cpf)} e ${cpf}` },
+    { caso: "um CNPJ pontuado", nome: `contrato de ${CNPJ_DA_ABA}` },
+    { caso: "um CNPJ colado a uma palavra", nome: `CNPJ${cnpj}` },
+    {
+      caso: "um CNPJ com espaço no lugar da barra",
+      nome: `loja ${pontuarCnpj(cnpj).replace("/", " ")}`,
+    },
+    { caso: "um CNPJ com letras", nome: `contrato ${cnpjComLetras}` },
+    {
+      caso: "um CNPJ com letras minúsculas",
+      nome: `contrato ${pontuarCnpj(cnpjComLetras).toLowerCase()}`,
+    },
+  ]) {
+    it(`é omitido se traz ${caso}`, async () => {
+      const coluna = await analisarColuna(["1", "2"], nome);
+      // Só se há nome: a falha não pode escrever o documento no log.
+      assert.deepEqual(
+        { posicao: coluna.posicao, temNome: coluna.nome !== null, motivo: coluna.nomeOmitido },
+        { posicao: 2, temNome: false, motivo: "contem-dado" },
+      );
+    });
+  }
+
+  for (const { caso, nome } of [
+    { caso: "anuncia um documento sem trazê-lo", nome: "CPF ou CNPJ" },
+    { caso: "tem um ano", nome: "valor em 2024" },
+    { caso: "traz um número que não confere", nome: `lote ${comVerificadorErrado(cpf)}` },
+    { caso: "traz um CPF com um algarismo a mais", nome: `lote ${cpf}0` },
+  ]) {
+    it(`aparece se ${caso}`, async () => {
+      const coluna = await analisarColuna(["1", "2"], nome);
+      assert.equal(coluna.nome === nome, true, "o nome não veio como na planilha");
+      assert.equal(coluna.nomeOmitido, null);
+    });
+  }
+
+  it("é omitido em todas as colunas se o cabeçalho é incerto", async () => {
+    const { cabecalho, colunas } = await analisarCsv(`${PESSOA};;Recife\nAna;Lima;Olinda\n`);
+    assert.equal(cabecalho, "incerto");
+    assert.deepEqual(
+      colunas.map(({ posicao, nome, nomeOmitido }) => ({ posicao, nome, nomeOmitido })),
+      [
+        { posicao: 1, nome: null, nomeOmitido: "cabecalho-incerto" },
+        // Sem nome na planilha, não há o que omitir.
+        { posicao: 2, nome: null, nomeOmitido: null },
+        { posicao: 3, nome: null, nomeOmitido: "cabecalho-incerto" },
+      ],
+    );
+  });
+});
+
+describe("o nome da aba", () => {
+  it("é omitido só se traz um dado", async () => {
+    const conteudo = montarFolha(
+      `<row r="1">${celulaDeTexto("A1", "idade")}</row><row r="2"><c r="A2"><v>31</v></c></row>`,
+    );
+    const abas = [
+      { nome: "Clientes", conteudo },
+      // O Excel não aceita a barra no nome de uma aba.
+      { nome: `Loja ${CNPJ_DA_ABA.replace("/", "-")}`, conteudo },
+    ];
+    const { tabelas } = await analisarUm(new Blob([montarZip(partesComAbas(abas))]));
+    assert.deepEqual(
+      tabelas.map(({ aba, nome, nomeOmitido }) => ({ aba, nome, nomeOmitido })),
+      [
+        { aba: 1, nome: "Clientes", nomeOmitido: null },
+        { aba: 2, nome: null, nomeOmitido: "contem-dado" },
+      ],
+    );
+  });
+});

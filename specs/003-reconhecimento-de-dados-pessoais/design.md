@@ -1,6 +1,6 @@
 ---
 feature: Reconhecimento de dados pessoais nas colunas de uma planilha, com a contagem de pessoas
-status: aprovado
+status: em andamento
 date: 2026-12-23
 related:
   - 003-reconhecimento-de-dados-pessoais/requirements.md
@@ -355,3 +355,12 @@ Nenhum teste chama os módulos internos. As partes podem mudar de lugar sem muda
 ### Conferência à mão
 
 As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do RNF-03 são conferidos coluna a coluna, fora da suíte. As notas de implementação registram só números.
+
+## Desvios
+
+1. **O nome é procurado com mais largueza do que a célula (RF-18).** No nome de uma coluna ou de uma aba, o CPF e o CNPJ são achados também colados a uma letra (`CPF123...`) e com espaço, ponto, barra ou hífen no lugar de qualquer pontuação. O Excel não aceita a barra no nome de uma aba, e omitir um nome à toa custa menos do que mostrar um documento.
+2. **A célula só com espaços não conta como preenchida (RF-08, ADR-2).** Ela parece vazia para quem olha a planilha, e contá-la tiraria a maioria de uma coluna de documentos.
+
+## Notas de implementação
+
+- **Etapa 1:** o resultado só tem os campos que já são calculados. `emTexto`, `recuperados`, `distintos`, `linhas`, `coincidencias`, `foraDosDados`, `pessoas` e o item `conjunto` entram nas etapas que os calculam. Até a Etapa 3, uma coluna com a maioria de CPF e alguns CNPJs sai só como CPF.

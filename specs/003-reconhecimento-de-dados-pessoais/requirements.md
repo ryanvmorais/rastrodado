@@ -1,6 +1,6 @@
 ---
 feature: Reconhecimento de dados pessoais nas colunas de uma planilha, com a contagem de pessoas
-status: aprovado
+status: em andamento
 date: 2026-12-23
 related:
   - 001-fundacao/requirements.md
