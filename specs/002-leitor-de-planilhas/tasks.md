@@ -110,7 +110,7 @@ Entrega: o CI confere que Chromium, Firefox e WebKit dão o mesmo resultado do N
 ## Etapa 8 — Variações do formato e segundo leitor
 
 Bloqueada por: Etapa 6.
-PR: 1 de 1.
+PR: 1 de 1 (#12).
 
 Entrega: o XLSX gravado por outros programas dá o mesmo resultado do gravado pelo Excel.
 
