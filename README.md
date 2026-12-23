@@ -12,7 +12,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
 
-> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento de CPF, de CNPJ e de e-mail nas colunas, com a contagem de pessoas. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento de CPF, de CNPJ, de e-mail e de telefone nas colunas, com a contagem de pessoas. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -27,6 +27,8 @@ O que ele não lê, ele diz:
 - **Leitura incompleta:** se o arquivo está danificado ou passa de um limite do leitor, sai o que foi lido, com essa marca.
 
 Com a planilha aberta, o [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js) diz quais colunas têm CPF, CNPJ, e-mail ou telefone e de quantas pessoas são os dados. Ele julga a coluna inteira, não o valor: ela é de um tipo quando mais da metade das células preenchidas é dele, seja qual for o nome dela. O dado avulso, no meio das observações ou num título acima da tabela, sai à parte, com os números das linhas. Já os poucos códigos sem pontuação que passam por acaso no cálculo são contados como coincidência. O documento que perdeu os zeros à esquerda, porque a planilha o gravou como número, é reconhecido na coluna que já é do tipo dele. O CPF mascarado, como `***.258.369-**`, sai como um tipo próprio e não conta como pessoa. O telefone é reconhecido com o DDD, com ou sem pontuação; sem o DDD, só na coluna cujo nome também anuncia telefone. Já a coluna cujo nome anuncia um dado que não está nela, como uma "CPF" só com códigos, gera um aviso. As pessoas são os CPFs diferentes do arquivo inteiro: o que se repete em outra linha, coluna ou aba, com ou sem pontuação, conta uma vez. Sem nenhum CPF inteiro, valem os e-mails diferentes e, sem nenhum e-mail, os telefones; o resultado sempre diz qual dos três foi contado. Ao lado do total vem o número de linhas que têm dado de alguém e ficaram fora dele, como a que só traz um CPF mascarado. Sem nenhum dos três, ele diz que não há como contar pessoas, em vez de dizer zero. O resultado traz posições e contagens, nunca o valor de uma célula, e omite o nome da coluna que contém um desses dados.
+
+Vários arquivos podem ser analisados juntos. Cada um tem o seu resultado, e o total do conjunto conta uma vez quem aparece em mais de um. Se um arquivo foi recusado ou lido só em parte, as contagens a que pode faltar algo saem marcadas como parciais: elas são o mínimo, não o total.
 
 O motor roda igual no navegador e no Node, sem biblioteca e sem build: o arquivo do repositório é o que se executa, e qualquer pessoa pode lê-lo.
 

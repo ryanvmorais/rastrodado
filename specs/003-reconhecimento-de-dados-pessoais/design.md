@@ -27,13 +27,15 @@ public/js/motor/analise/
   formas.js                     as formas de cada tipo, numa célula inteira e no meio de um texto
   coluna.js                     os contadores de uma coluna e o veredito
   nomes.js                      o que o nome anuncia, e quando ele é omitido
-  distintos.js                  a tabela de valores distintos e o limite dela
+  distintos.js                  a tabela de valores distintos e a reserva de lugares que todas dividem
+  soma.js                       os distintos e as linhas de um arquivo, e os do conjunto
   pessoas.js                    a base, o total e as linhas fora dela
   limites.js                    os valores dos limites, com o motivo de cada um
 test/
   ajudas/
     montar-documentos.js        calcula, ao rodar, CPFs e CNPJs de verificador certo
     juntar-analise.js           junta o que o gerador entrega num objeto só, para comparar
+    estragar.js                 estraga um arquivo em pontos sorteados, para os testes hostis
   analise/
     *.test.js                   um arquivo por tema dos requisitos
   navegadores/
@@ -46,11 +48,11 @@ Mudam também `package.json`, `specs/README.md`, `docs/stack.md`, os dois README
 
 ### O que o gerador entrega
 
-| Item       | Campos                                                                            | Quando                                        |
-| ---------- | --------------------------------------------------------------------------------- | --------------------------------------------- |
-| `planilha` | `arquivo`, `procurados`, `tabelas`, `distintos`, `pessoas`, `avisos`              | um por arquivo lido, na ordem da lista        |
-| `recusa`   | `arquivo`, `motivo`                                                               | no lugar da `planilha`, se o leitor o recusou |
-| `conjunto` | `arquivos` (quantos), `recusados`, `procurados`, `distintos`, `pessoas`, `avisos` | último, também com um arquivo só              |
+| Item       | Campos                                                                             | Quando                                        |
+| ---------- | ---------------------------------------------------------------------------------- | --------------------------------------------- |
+| `planilha` | `arquivo`, `procurados`, `tabelas`, `distintos`, `pessoas`, `avisos`               | um por arquivo lido, na ordem da lista        |
+| `recusa`   | `arquivo`, `motivo`                                                                | no lugar da `planilha`, se o leitor o recusou |
+| `conjunto` | `arquivos` e `recusados` (quantos), `procurados`, `distintos`, `pessoas`, `avisos` | último, também com um arquivo só ou nenhum    |
 
 `arquivo` é a posição na lista, a partir de 1. O nome do arquivo não entra no resultado: quem chamou já o tem. `procurados` traz sempre os cinco tipos, também quando nada foi achado (RF-07). Os motivos de recusa são os da spec 002.
 
@@ -113,12 +115,12 @@ Mudam também `package.json`, `specs/README.md`, `docs/stack.md`, os dois README
 
 ### Avisos
 
-Os do leitor passam como vieram (RF-19). A análise acrescenta dois, também só com códigos e posições:
+Os do leitor passam como vieram (RF-19), e o que só a segunda leitura deu entra depois deles. A análise acrescenta dois, também só com códigos e posições:
 
-| Código                | Campos                  | O que houve                                                              |
-| --------------------- | ----------------------- | ------------------------------------------------------------------------ |
-| `nome-contradito`     | `aba`, `coluna`, `tipo` | o nome anuncia o tipo, e nenhum valor da coluna foi reconhecido como tal |
-| `limite-de-distintos` |                         | a tabela de distintos encheu, e as contagens dali em diante são parciais |
+| Código                | Campos                  | O que houve                                                                      |
+| --------------------- | ----------------------- | -------------------------------------------------------------------------------- |
+| `nome-contradito`     | `aba`, `coluna`, `tipo` | o nome anuncia o tipo, e nenhum valor da coluna foi reconhecido como tal         |
+| `limite-de-distintos` |                         | faltou lugar para guardar um valor, e as contagens em que ele falta são parciais |
 
 ### Limites
 
@@ -128,7 +130,7 @@ Os do leitor passam como vieram (RF-19). A análise acrescenta dois, também só
 | Linhas citadas por achado   | 100           | serve para começar a revisão; `celulas` e `emTexto` contam todas                                         |
 | Zeros à esquerda devolvidos | CPF 3, CNPJ 2 | com 3 zeros a menos, um CNPJ tem os 11 dígitos de um CPF                                                 |
 
-O limite de distintos vale para a soma do que está guardado no momento: colunas da tabela aberta, arquivo e conjunto. Os da leitura são os da spec 002. Os valores e os motivos moram em `limites.js` (RNF-05).
+O limite de distintos vale para a soma do que está guardado no momento: colunas da tabela aberta, arquivo e conjunto. O aviso sai no item do arquivo e, se o total de todos também é parcial por causa dele, no do conjunto. Os da leitura são os da spec 002. Os valores e os motivos moram em `limites.js` (RNF-05).
 
 ## Componentes
 
@@ -136,7 +138,7 @@ O limite de distintos vale para a soma do que está guardado no momento: colunas
 
 Percorre os arquivos em ordem, um por vez, e faz as duas leituras de cada um. A segunda não acontece se a primeira não achou nada para contar. É também a fronteira de erro da análise: uma falha dela vira `recusa` com `falha-interna`, sem a mensagem original (RF-17).
 
-Uma tabela só está completa se saiu completa das duas leituras. Se a segunda parar antes da primeira, como num arquivo apagado no meio, as tabelas que faltaram ficam incompletas. A tabela incompleta torna parciais as contagens dela, do arquivo e do conjunto; um arquivo recusado torna parcial a do conjunto (RF-16, RF-19).
+Uma tabela só está completa se saiu completa das duas leituras. Se a segunda parar antes da primeira, como num arquivo apagado no meio, as tabelas que faltaram ficam incompletas. A tabela incompleta torna parciais as contagens dela, do arquivo e do conjunto; um arquivo recusado torna parcial a do conjunto (RF-16, RF-19). A aba que o leitor não conseguiu ler nem em parte não vira tabela, e também torna parciais as do arquivo; a de gráfico, de diálogo ou de macro, não, porque não guarda dados.
 
 ### Formas (`formas.js`)
 
@@ -197,7 +199,11 @@ Cada tabela guarda um número por valor, num `Float64Array` com endereçamento a
 | CNPJ com letras | um código de 53 bits do texto em maiúsculas                        |
 | E-mail          | um código de 53 bits do texto em minúsculas                        |
 
-Há uma tabela por coluna e tipo, descartada no fim da tabela da planilha; uma por tipo para o arquivo, descartada no fim dele; e uma por tipo para o conjunto. O valor é distinto em cada nível (RF-13, RF-16).
+Há uma tabela por coluna e tipo, descartada no fim da tabela da planilha; uma por tipo para o arquivo; e uma por tipo para o conjunto. O valor é distinto em cada nível (RF-13, RF-16).
+
+A do arquivo é juntada à do conjunto no fim dele (`soma.js`), a menor na maior. Assim, o que foi contado num arquivo que falhou no meio não chega ao total, e com um arquivo só nada é copiado: a tabela dele passa a ser a do conjunto.
+
+O primeiro valor de cada tabela entra mesmo com o limite atingido. Sem isso, um CPF que só aparece depois dele deixaria o total em zero, e a base passaria a ser o e-mail.
 
 ### Pessoas (`pessoas.js`)
 
@@ -365,6 +371,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 5. **O número que faz parte de um e-mail não é documento (RF-03, RF-09).** Em `12345678909@example.com`, só o e-mail é achado. Um celular usado como endereço passa no cálculo do CPF 1 vez em 100, e um só bastaria para a base das pessoas deixar de ser o e-mail.
 6. **O telefone só com espaços ou pontos entre as partes conta como solto (RF-04).** `11 98765 4321` não tem nenhuma das marcas da tabela das formas, nem é só algarismos. Ele vale na célula inteira, e não no meio de um texto, onde pode ser uma sequência de números quaisquer.
 7. **A maiúscula também separa as palavras de um nome (RF-04, RF-11).** Em `foneCliente` e `nrCel`, comuns em exportação de sistema, `fone` e `cel` são palavras. Sem isso, uma coluna de telefones sem DDD com um nome desses passaria por limpa.
+8. **No limite, só fica parcial a contagem que perdeu um valor (ADR-5).** O ADR fala em todas as contagens abertas. A que já tinha os valores que chegaram depois dele está completa, e dizer o contrário tiraria a certeza de um número certo.
 
 ## Notas de implementação
 
@@ -375,6 +382,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 - **Etapa 5, e-mail:** o endereço aceita letras com acento, que um domínio `.br` pode ter, e segue os tamanhos máximos do padrão: 64 caracteres antes do arroba e 63 em cada nível do domínio. Esses máximos também limitam o tempo de uma célula enorme: com 1 milhão de caracteres, cerca de 0,1 s no Node. O e-mail não entra na soma da coluna de documentos misturados. A base passa para ele só quando não há nenhum CPF inteiro.
 - **Etapa 5, telefone:** o número sem DDD aceita também o celular antigo, porque o nome da coluna já é exigido. O hífen junto de outro algarismo é fronteira: sem ela, os dois verificadores de um CPF seriam o DDD do número ao lado. O telefone com pontuação é retirado do texto antes da procura dos documentos, como o e-mail; em `+55 11987654321`, os 11 algarismos do fim não são outro número. Na conta que aceita os poucos telefones soltos, um CPF sem pontuação é um número que não é telefone.
 - **Etapa 5, nome desmentido:** sai um aviso por tipo anunciado que a coluna não tem, e a coluna sem nenhum valor não gera aviso.
+- **Etapa 6:** com uma leitura interrompida só na segunda vez, `celulas` é da primeira leitura, inteira, e os distintos são os que a segunda alcançou, como parciais. O arquivo que não pode mais ser lido na segunda sai como recusado. Nos casos hostis, 200 mil caracteres de cada forma difícil levam até 0,2 s no Node.
 - **Medida da Etapa 2 (RNF-01, RNF-02):** planilhas sintéticas de 7 colunas, duas delas de CPF, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba.
 
   | Linhas   | Medidas | Tempo         | Pico de memória | Meta     |
