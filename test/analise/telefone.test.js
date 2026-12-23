@@ -245,6 +245,42 @@ describe("o telefone sem DDD", () => {
 });
 
 // ---------------------------------------------------------------------------
+// DOIS NÚMEROS COM O COMEÇO EM COMUM
+// ---------------------------------------------------------------------------
+
+describe("o telefone seguido do final de outro", () => {
+  for (const valor of [
+    "3333-4444/5555",
+    "33334444/5555",
+    "98765-4321/5555",
+    "(11) 3333-4444/5555",
+    "1133334444/5555",
+  ]) {
+    it(`conta como a célula inteira em "${valor}" se o nome da coluna anuncia telefone`, async () => {
+      const { achados } = await analisarColuna([valor], "telefone");
+      assert.deepEqual(achados, [telefone(1, { celulas: 1 })]);
+    });
+  }
+
+  it("não é reconhecido sem DDD se a coluna tem outro nome", async () => {
+    const { achados, preenchidas } = await analisarColuna(["3333-4444/5555"]);
+    assert.deepEqual({ achados, preenchidas }, { achados: [], preenchidas: 1 });
+  });
+
+  it("é o mesmo telefone que o escrito sem o outro final", async () => {
+    const { achados } = await analisarColuna(["3333-4444/5555", "3333-4444"], "telefone");
+    assert.deepEqual(achados, [telefone(1, { celulas: 2 })]);
+  });
+
+  for (const valor of ["3333-4444/55555", "3333-4444/5555-6", "1333-4444/5555"]) {
+    it(`não é reconhecido em "${valor}", mesmo com o nome`, async () => {
+      const { achados, preenchidas } = await analisarColuna([valor], "telefone");
+      assert.deepEqual({ achados, preenchidas }, { achados: [], preenchidas: 1 });
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // OS POUCOS TELEFONES SEM PONTUAÇÃO
 // O cabeçalho é a linha 1: a primeira célula da coluna está na linha 2.
 // ---------------------------------------------------------------------------

@@ -168,10 +168,8 @@ const NUMERO = `(?:${CELULAR}|${FIXO_OU_CELULAR_ANTIGO})`;
 // Com o DDD, no meio de um texto ou não. O hífen junto de outro algarismo faz do trecho um pedaço
 // de um código maior: sem essa fronteira, os verificadores de um CPF passariam por DDD. O parêntese
 // do 55 só vale com o par: o que abre a lista de pontos de um mapa não é marca de telefone.
-const TELEFONES = new RegExp(
-  String.raw`(?<!${COLADO}|\d[.-])(?:(?:\(\+?55\)|\+?55)${ENTRE_PARTES})?(?:\(0?${DDD}\)|0?${DDD})${ENTRE_PARTES}${NUMERO}(?!${COLADO}|[.-]\d)`,
-  "g",
-);
+const COM_DDD = String.raw`(?:(?:\(\+?55\)|\+?55)${ENTRE_PARTES})?(?:\(0?${DDD}\)|0?${DDD})${ENTRE_PARTES}${NUMERO}`;
+const TELEFONES = new RegExp(String.raw`(?<!${COLADO}|\d[.-])${COM_DDD}(?!${COLADO}|[.-]\d)`, "g");
 
 // O que diz que é um telefone, e não um código: os parênteses, o hífen ou o "+" do código do país.
 const MARCA_DE_TELEFONE = /[(+-]/;
@@ -182,6 +180,10 @@ const TELEFONE_SOLTO = new RegExp(
   `^(?:55${ENTRE_PARTES})?${DDD}${ENTRE_PARTES}(?:${CELULAR}|${FIXO})$`,
 );
 const TELEFONE_SEM_DDD = new RegExp(`^${NUMERO}$`);
+
+// Em "3333-4444/5555", o segundo número do mesmo lugar só traz o final, que sozinho não é um
+// telefone.
+const COM_OUTRO_FINAL = new RegExp(String.raw`^(${COM_DDD}|${NUMERO})/\d{4}$`);
 
 // O código do país e o zero que se disca antes do DDD. Com menos de 10 algarismos depois dele, o
 // "55" do começo é um DDD.
@@ -327,12 +329,13 @@ const acharNumeros = (texto, semDddTambem) => {
 /**
  * Acha tudo o que tem a forma de um dos tipos procurados numa célula.
  *
- * @param {string} texto O valor, sem espaços nas pontas.
+ * @param {string} celula O valor, sem espaços nas pontas.
  * @param {boolean} semDddTambem Se um número sem DDD também pode ser telefone: só o nome da coluna
- *   o distingue de um código.
+ *   o distingue de um código. Pela mesma razão, só com ele o final de outro número é ignorado.
  * @returns {readonly Dado[]} Os documentos, também os que não conferem, os telefones e os e-mails.
  */
-export const acharDados = (texto, semDddTambem) => {
+export const acharDados = (celula, semDddTambem) => {
+  const texto = semDddTambem ? celula.replace(COM_OUTRO_FINAL, "$1") : celula;
   // Quase nenhuma célula tem um "@", e procurá-lo custa muito menos do que o padrão inteiro.
   const enderecos = texto.includes("@") ? texto.match(EMAILS) : null;
   if (enderecos === null) return acharNumeros(texto, semDddTambem);

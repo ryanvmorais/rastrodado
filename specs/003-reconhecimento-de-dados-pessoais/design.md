@@ -378,6 +378,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 10. **O CPF e o CNPJ digitados à mão também são achados (RF-01, RF-02, RF-09).** Em `99,999,999/9999-99` e `999 999 999-99`, a vírgula ou o espaço está no lugar do ponto, e a barra ou o hífen ainda marca o documento. Só com espaços, ele conta como solto. O nome de uma coluna ou de uma aba com essas escritas também é omitido (RF-18).
 11. **O nome que anuncia CPF ou CNPJ faz o número curto contar para a maioria (RF-05).** O design a contava sem os recuperados, e uma coluna em que todos os documentos perderam os zeros passava por limpa. O requisito mudou junto, com o nome e os valores exigidos ao mesmo tempo.
 12. **`fax` também anuncia telefone, e o nome com `ddd` não gera o aviso de telefone (RF-04, RF-11).** Quem separa o DDD numa coluna não errou o nome dela. O nome continua ajudando a reconhecer o telefone.
+13. **O final de outro número não tira a célula da conta dos telefones (RF-04, RF-08).** Em `3333-4444/5555`, dois números do mesmo lugar dividem o começo. Se o nome da coluna anuncia telefone, a célula conta como um telefone inteiro, o primeiro, e uma coluna só deles é listada como coluna de telefone. Com outro nome, `3333-4444/2026` pode ser o número de um processo.
 
 ## Notas de implementação
 
