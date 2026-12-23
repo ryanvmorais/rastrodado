@@ -364,3 +364,12 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 ## Notas de implementação
 
 - **Etapa 1:** o resultado só tem os campos que já são calculados. `emTexto`, `recuperados`, `distintos`, `linhas`, `coincidencias`, `foraDosDados`, `pessoas` e o item `conjunto` entram nas etapas que os calculam. Até a Etapa 3, uma coluna com a maioria de CPF e alguns CNPJs sai só como CPF.
+- **Etapa 2:** a `Contagem` só tem o `total`. O `parcial` entra na Etapa 6, com os limites e a tabela que sai incompleta de uma das leituras. O código de um CNPJ com letras é guardado como número negativo, e assim nunca coincide com um CNPJ numérico.
+- **Medida da Etapa 2 (RNF-01, RNF-02):** planilhas sintéticas de 7 colunas, duas delas de CPF, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba.
+
+  | Linhas   | Medidas | Tempo         | Pico de memória | Meta     |
+  | -------- | ------- | ------------- | --------------- | -------- |
+  | 100 mil  | 3       | 2,3 s         | 212 a 226 MB    | até 5 s  |
+  | 1 milhão | 2       | 20,5 e 21,2 s | 837 e 933 MB    | até 1 GB |
+
+  O ADR-1 e o ADR-5 ficam como estão. Com 1 milhão de linhas, a folga de memória é pequena, e a medida se repete na Etapa 9, com os cinco tipos.

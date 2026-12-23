@@ -78,6 +78,8 @@ describe("os itens", () => {
           avisos: [],
         },
       ],
+      distintos: { cpf: { total: 0 }, cnpj: { total: 0 } },
+      pessoas: { base: null, total: null },
       avisos: [],
     });
   });

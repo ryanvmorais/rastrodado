@@ -47,7 +47,7 @@ const NO_NOME = [
  * @param {string} texto O documento.
  * @returns {string} Só os algarismos e as letras, em maiúsculas.
  */
-const semPontuacao = (texto) => texto.replace(/[ ./-]/g, "").toUpperCase();
+export const semPontuacao = (texto) => texto.replace(/[ ./-]/g, "").toUpperCase();
 
 /**
  * Diz de que tipo é uma célula inteira.
