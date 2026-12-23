@@ -1,7 +1,8 @@
 /**
  * @file Ajuda dos testes da análise: junta o que `analisarPlanilhas` entrega, para comparar.
  *
- * Confere também a ordem dos itens, que é parte do contrato: um por arquivo, na ordem da lista.
+ * Confere também o que é parte do contrato em qualquer teste: um item por arquivo, na ordem da
+ * lista, e o do conjunto no fim, que com um arquivo só tem os totais dele.
  */
 
 // @ts-check
@@ -10,39 +11,55 @@ import assert from "node:assert/strict";
 
 import { analisarPlanilhas } from "../../public/js/motor/analise/analisar-planilhas.js";
 
-/** @import { Item, ItemPlanilha } from "../../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ColunaAnalisada } from "../../public/js/motor/analise/analisar-planilhas.js" */
+/** @import { ItemConjunto } from "../../public/js/motor/analise/analisar-planilhas.js" */
+/** @import { ItemDeArquivo } from "../../public/js/motor/analise/analisar-planilhas.js" */
+/** @import { ItemPlanilha } from "../../public/js/motor/analise/analisar-planilhas.js" */
+/** @import { Reducoes } from "../../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { TabelaAnalisada } from "../../public/js/motor/analise/analisar-planilhas.js" */
-/** @import { Limites } from "../../public/js/motor/planilha/limites.js" */
 
 /**
  * Analisa vários arquivos.
  *
  * @param {Blob[]} arquivos Os arquivos.
- * @param {Partial<Limites>} [reducoes] Limites menores.
- * @returns {Promise<Item[]>} Os itens, um por arquivo.
+ * @param {Reducoes} [reducoes] Limites menores.
+ * @returns {Promise<{ itens: ItemDeArquivo[], conjunto: ItemConjunto }>} Os itens, um por arquivo,
+ *   e o do conjunto.
  */
 export const juntarAnalise = async (arquivos, reducoes) => {
-  /** @type {Item[]} */
+  /** @type {ItemDeArquivo[]} */
   const itens = [];
-  for await (const item of analisarPlanilhas(arquivos, reducoes)) itens.push(item);
+  /** @type {ItemConjunto | null} */
+  let conjunto = null;
+  for await (const item of analisarPlanilhas(arquivos, reducoes)) {
+    assert.equal(conjunto, null, "houve um item depois do conjunto");
+    if (item.tipo === "conjunto") conjunto = item;
+    else itens.push(item);
+  }
   assert.deepEqual(
     itens.map(({ arquivo }) => arquivo),
     arquivos.map((_, indice) => indice + 1),
   );
-  return itens;
+  assert.ok(conjunto, "faltou o item do conjunto");
+  return { itens, conjunto };
 };
 
 /**
  * Analisa um arquivo que o leitor aceita.
  *
  * @param {Blob} arquivo O arquivo.
- * @param {Partial<Limites>} [reducoes] Limites menores.
+ * @param {Reducoes} [reducoes] Limites menores.
  * @returns {Promise<ItemPlanilha>} O item dele.
  */
 export const analisarUm = async (arquivo, reducoes) => {
-  const [item] = await juntarAnalise([arquivo], reducoes);
+  const { itens, conjunto } = await juntarAnalise([arquivo], reducoes);
+  const [item] = itens;
   assert.ok(item?.tipo === "planilha", "o arquivo foi recusado");
+  assert.deepEqual(
+    { distintos: conjunto.distintos, pessoas: conjunto.pessoas },
+    { distintos: item.distintos, pessoas: item.pessoas },
+    "o conjunto de um arquivo só não tem os totais dele",
+  );
   return item;
 };
 
@@ -50,7 +67,7 @@ export const analisarUm = async (arquivo, reducoes) => {
  * Analisa um CSV escrito no teste.
  *
  * @param {string} texto O conteúdo.
- * @param {Partial<Limites>} [reducoes] Limites menores.
+ * @param {Reducoes} [reducoes] Limites menores.
  * @returns {Promise<TabelaAnalisada>} A tabela dele.
  */
 export const analisarCsv = async (texto, reducoes) => {

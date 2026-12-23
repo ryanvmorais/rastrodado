@@ -38,7 +38,7 @@ const noMeio = (tipo, linhas, { celulas = 0, emTexto = 0, distintos }) => ({
   celulas,
   emTexto,
   recuperados: 0,
-  distintos: { total: distintos },
+  distintos: { total: distintos, parcial: false },
   linhas,
 });
 
@@ -102,12 +102,16 @@ describe("o documento numa coluna de texto livre", () => {
       ]),
     );
     assert.deepEqual(distintos, {
-      cpf: { total: 3 },
-      cnpj: { total: 0 },
-      email: { total: 0 },
-      telefone: { total: 0 },
+      cpf: { total: 3, parcial: false },
+      cnpj: { total: 0, parcial: false },
+      email: { total: 0, parcial: false },
+      telefone: { total: 0, parcial: false },
     });
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 3 }, linhasForaDaBase: 0 });
+    assert.deepEqual(pessoas, {
+      base: "cpf",
+      total: { total: 3, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("tem no máximo as 100 primeiras linhas citadas, e todas contadas", async () => {
@@ -215,10 +219,10 @@ describe("o número sem pontuação", () => {
         { achados: [], coincidencias: 2 },
       );
       assert.deepEqual(item.distintos, {
-        cpf: { total: 0 },
-        cnpj: { total: 0 },
-        email: { total: 0 },
-        telefone: { total: 0 },
+        cpf: { total: 0, parcial: false },
+        cnpj: { total: 0, parcial: false },
+        email: { total: 0, parcial: false },
+        telefone: { total: 0, parcial: false },
       });
       assert.deepEqual(item.pessoas, { base: null, total: null, linhasForaDaBase: 0 });
     });
@@ -323,7 +327,7 @@ describe("a coluna de um tipo", () => {
         celulas: 3,
         emTexto: 1,
         recuperados: 0,
-        distintos: { total: 4 },
+        distintos: { total: 4, parcial: false },
         linhas: [],
       },
     ]);
@@ -352,7 +356,7 @@ describe("a coluna de um tipo", () => {
         celulas: 3,
         emTexto: 0,
         recuperados: 0,
-        distintos: { total: 3 },
+        distintos: { total: 3, parcial: false },
         linhas: [],
       },
       noMeio("cnpj", [5], { celulas: 1, distintos: 1 }),
@@ -384,12 +388,16 @@ describe("o que está acima dos dados", () => {
     );
     // O CPF do título que está também na coluna conta uma vez.
     assert.deepEqual(item.distintos, {
-      cpf: { total: 3 },
-      cnpj: { total: 1 },
-      email: { total: 0 },
-      telefone: { total: 0 },
+      cpf: { total: 3, parcial: false },
+      cnpj: { total: 1, parcial: false },
+      email: { total: 0, parcial: false },
+      telefone: { total: 0, parcial: false },
     });
-    assert.deepEqual(item.pessoas, { base: "cpf", total: { total: 3 }, linhasForaDaBase: 0 });
+    assert.deepEqual(item.pessoas, {
+      base: "cpf",
+      total: { total: 3, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("nunca é uma coluna do tipo, mesmo com mais documentos do que nomes", async () => {

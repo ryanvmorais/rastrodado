@@ -15,6 +15,7 @@ import { inspect } from "node:util";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { BOM_LE, montar, utf16le, utf8, windows1252 } from "../ajudas/codificar.js";
+import { criarSorteio, estragar } from "../ajudas/estragar.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import {
   celulaDaLista,
@@ -35,46 +36,8 @@ const PLANTADO = PLANTADAS.join(" ");
 // texto como outro qualquer.
 const ASSINATURA = 4;
 
-/**
- * Cria um sorteio que dá sempre a mesma sequência (o algoritmo é o mulberry32).
- *
- * @param {number} semente De onde ela parte.
- * @returns {(ate: number) => number} Sorteia um inteiro, de 0 até antes do número dado.
- */
-const criarSorteio = (semente) => {
-  let estado = semente;
-  return (ate) => {
-    estado = (estado + 0x6d2b79f5) | 0;
-    let t = Math.imul(estado ^ (estado >>> 15), 1 | estado);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return Math.floor((((t ^ (t >>> 14)) >>> 0) / 2 ** 32) * ate);
-  };
-};
-
-/**
- * @callback Dano
- * @param {Buffer} bytes O conteúdo certo, que não muda.
- * @param {number} ponto Onde o dano acontece.
- * @param {(ate: number) => number} sortear O sorteio, para o tamanho dele.
- * @returns {Buffer} O conteúdo estragado.
- */
-
-/** @type {Record<string, Dano>} */
-const DANOS = {
-  cortado: (bytes, ponto) => bytes.subarray(0, ponto),
-  "com um byte trocado": (bytes, ponto, sortear) => {
-    const trocados = Buffer.from(bytes);
-    // Nunca pelo mesmo: somar de 1 a 255 sempre muda o byte.
-    trocados[ponto] = ((bytes[ponto] ?? 0) + 1 + sortear(255)) % 256;
-    return trocados;
-  },
-  "com um trecho zerado": (bytes, ponto, sortear) =>
-    Buffer.from(bytes).fill(0, ponto, Math.min(ponto + 1 + sortear(40), bytes.length)),
-  "com um trecho a menos": (bytes, ponto, sortear) =>
-    Buffer.concat([bytes.subarray(0, ponto), bytes.subarray(ponto + 1 + sortear(40))]),
-  "com um trecho repetido": (bytes, ponto, sortear) =>
-    Buffer.concat([bytes.subarray(0, ponto + 1 + sortear(40)), bytes.subarray(ponto)]),
-};
+// Fixa: a falha de hoje se repete na próxima vez, no mesmo ponto.
+const SEMENTE = 20_261_223;
 
 /**
  * Lê um arquivo estragado e confere o que vale para todos.
@@ -102,26 +65,6 @@ const lerEstragado = async (bytes, onde) => {
     assert.equal(ditos.includes(palavra), false, `um aviso repetiu a planilha: ${onde}`);
   }
   return leitura;
-};
-
-/**
- * Lê o arquivo com cada dano, em pontos sorteados.
- *
- * @param {Uint8Array} inteiro O conteúdo certo.
- * @param {number} quantos Quantos pontos em cada dano.
- * @param {(leitura: Leitura, bytes: Uint8Array, onde: string) => void} conferir Confere o que é
- *   próprio do formato.
- */
-const estragar = async (inteiro, quantos, conferir) => {
-  const sortear = criarSorteio(20_261_223);
-  for (const [dano, aplicar] of Object.entries(DANOS)) {
-    for (let i = 0; i < quantos; i += 1) {
-      const ponto = ASSINATURA + sortear(inteiro.length - ASSINATURA);
-      const bytes = Uint8Array.from(aplicar(Buffer.from(inteiro), ponto, sortear));
-      const onde = `${dano}, no byte ${ponto} de ${inteiro.length}`;
-      conferir(await lerEstragado(bytes, onde), bytes, onde);
-    }
-  }
 };
 
 /**
@@ -181,11 +124,12 @@ describe("um XLSX estragado em qualquer ponto", () => {
 
       let comAviso = 0;
       let recusadas = 0;
-      await estragar(bytes, 150, (leitura, _, onde) => {
+      for (const estragado of estragar(bytes, 150, criarSorteio(SEMENTE), ASSINATURA)) {
+        const leitura = await lerEstragado(estragado.bytes, estragado.onde);
         if (leitura.recusa !== null) recusadas += 1;
-        else if (semNenhumAviso(leitura)) assert.deepEqual(leitura, certa, onde);
+        else if (semNenhumAviso(leitura)) assert.deepEqual(leitura, certa, estragado.onde);
         else comAviso += 1;
-      });
+      }
       // Sem isto, um leitor que recusasse tudo passaria.
       assert.ok(comAviso > 50, `só ${comAviso} leituras saíram com aviso`);
       assert.ok(recusadas > 50, `só ${recusadas} foram recusadas`);
@@ -197,16 +141,10 @@ describe("um XLSX estragado em qualquer ponto", () => {
     const sortear = criarSorteio(7);
     let lidas = 0;
     for (const { nome, conteudo } of PARTES) {
-      const inteiro = Buffer.from(conteudo);
-      for (const [dano, aplicar] of Object.entries(DANOS)) {
-        for (let i = 0; i < 25; i += 1) {
-          const ponto = sortear(inteiro.length);
-          const estragado = aplicar(inteiro, ponto, sortear);
-          const partes = PARTES.map((p) => (p.nome === nome ? { ...p, conteudo: estragado } : p));
-          const onde = `${nome} ${dano}, no byte ${ponto}`;
-          const { recusa } = await lerEstragado(montarZip(partes), onde);
-          if (recusa === null) lidas += 1;
-        }
+      for (const { bytes, onde } of estragar(Buffer.from(conteudo), 25, sortear)) {
+        const partes = PARTES.map((p) => (p.nome === nome ? { ...p, conteudo: bytes } : p));
+        const { recusa } = await lerEstragado(montarZip(partes), `${nome} ${onde}`);
+        if (recusa === null) lidas += 1;
       }
     }
     assert.ok(lidas > 100, `só ${lidas} foram lidas`);
@@ -225,8 +163,9 @@ describe("um CSV estragado em qualquer ponto", () => {
   ]) {
     it(`tem nas células todo o texto que restou: ${caso}`, async () => {
       let lidas = 0;
-      await estragar(bytes, 150, ({ arquivo, tabelas, recusa }, estragados, onde) => {
-        if (recusa !== null) return;
+      for (const estragado of estragar(bytes, 150, criarSorteio(SEMENTE), ASSINATURA)) {
+        const { arquivo, tabelas, recusa } = await lerEstragado(estragado.bytes, estragado.onde);
+        if (recusa !== null) continue;
         lidas += 1;
         const separador = arquivo?.separador ?? "\n";
         /**
@@ -236,10 +175,10 @@ describe("um CSV estragado em qualquer ponto", () => {
          */
         const soConteudo = (texto) => texto.replace(/["\r\n]/g, "").replaceAll(separador, "");
         // Não há como saber que um CSV foi cortado ou mudado: vale o que está nos bytes.
-        const noArquivo = new TextDecoder(arquivo?.codificacao ?? "utf-8").decode(estragados);
+        const noArquivo = new TextDecoder(arquivo?.codificacao ?? "utf-8").decode(estragado.bytes);
         const nasCelulas = tabelas.flatMap(({ todas }) => todas.flatMap(({ valores }) => valores));
-        assert.equal(soConteudo(nasCelulas.join("")), soConteudo(noArquivo), onde);
-      });
+        assert.equal(soConteudo(nasCelulas.join("")), soConteudo(noArquivo), estragado.onde);
+      }
       assert.ok(lidas > 300, `só ${lidas} foram lidas`);
     });
   }

@@ -3,30 +3,48 @@
  *
  * `analisarPlanilhas` lê cada arquivo pelo leitor e diz o que cada coluna guarda e de quantas
  * pessoas são os dados. São duas leituras: só no fim da primeira se sabe de que tipo é uma coluna,
- * e a segunda conta os valores dela. O resultado traz tipos, contagens, posições e o nome da coluna
- * ou da aba, quando ele não é, ele mesmo, um dado; nenhum valor de célula.
+ * e a segunda conta os valores dela. Depois do último arquivo, diz o total do conjunto, em que a
+ * pessoa que está em dois deles conta uma vez.
+ *
+ * O resultado traz tipos, contagens, posições e o nome da coluna ou da aba, quando ele não é, ele
+ * mesmo, um dado; nenhum valor de célula.
  */
 
 // @ts-check
 
 import { lerPlanilha } from "../planilha/ler-planilha.js";
 import { abrirContagem, contarCelula, criarContadores, julgar } from "./coluna.js";
-import { criarDistintos, sortearSementes } from "./distintos.js";
+import { criarReserva } from "./distintos.js";
 import { PROCURADOS } from "./formas.js";
+import { VALORES_GUARDADOS } from "./limites.js";
 import { anunciaTelefone, nomeDaAba, nomeDaColuna, tiposDesmentidos } from "./nomes.js";
-import { contarPessoas, criarCombinacoes } from "./pessoas.js";
+import { criarSoma, juntarSoma, passouDoLimite, totalizar } from "./soma.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "../planilha/avisos.js" */
 /** @import { Cabecalho } from "../planilha/cabecalho.js" */
 /** @import { Limites } from "../planilha/limites.js" */
 /** @import { EventoFimDaTabela, EventoTabela, Linha } from "../planilha/tabela.js" */
 /** @import { Achado, ContagemDaColuna, Contadores, Veredito } from "./coluna.js" */
-/** @import { Contagem, Distintos } from "./distintos.js" */
+/** @import { Contagem, Reserva } from "./distintos.js" */
 /** @import { Tipo, TipoComDistintos } from "./formas.js" */
+/** @import { LimitesDaAnalise } from "./limites.js" */
 /** @import { AvisoDeNome } from "./nomes.js" */
 /** @import { Pessoas } from "./pessoas.js" */
+/** @import { Soma } from "./soma.js" */
 
-/** @typedef {Aviso | AvisoDeNome} AvisoDaAnalise */
+/**
+ * Faltou lugar para guardar os valores distintos: as contagens parciais são um "pelo menos".
+ *
+ * @typedef {{ codigo: "limite-de-distintos" }} AvisoDeLimite
+ */
+
+/** @typedef {Aviso | AvisoDeNome} AvisoDaTabela */
+
+/**
+ * Os limites que os testes reduzem: os da leitura e os da análise.
+ *
+ * @typedef {Partial<Limites & LimitesDaAnalise>} Reducoes
+ */
 
 /**
  * @typedef {object} ColunaAnalisada
@@ -46,11 +64,12 @@ import { contarPessoas, criarCombinacoes } from "./pessoas.js";
  * @property {"contem-dado" | null} nomeOmitido Por que o nome não veio.
  * @property {boolean} oculta Se a aba está oculta.
  * @property {Cabecalho} cabecalho Como no leitor.
- * @property {boolean} completa `false` se faltou algo na leitura: as contagens são parciais.
+ * @property {boolean} completa `false` se faltou algo numa das duas leituras: as contagens são
+ *   parciais.
  * @property {number} totalDeLinhas As linhas de dados.
  * @property {ColunaAnalisada[]} colunas Todas, também as sem achado e as além do cabeçalho.
  * @property {Achado[]} foraDosDados O que há nas linhas acima do cabeçalho e no próprio cabeçalho.
- * @property {AvisoDaAnalise[]} avisos Os do leitor e, depois, os da análise.
+ * @property {AvisoDaTabela[]} avisos Os do leitor e, depois, os da análise.
  */
 
 /**
@@ -62,7 +81,8 @@ import { contarPessoas, criarCombinacoes } from "./pessoas.js";
  * @property {Record<TipoComDistintos, Contagem>} distintos Os valores diferentes do arquivo
  *   inteiro: o que se repete noutra coluna ou noutra aba conta uma vez.
  * @property {Pessoas} pessoas De quantas pessoas são os dados.
- * @property {Aviso[]} avisos Os do leitor que não pertencem a uma tabela.
+ * @property {(Aviso | AvisoDeLimite)[]} avisos Os do leitor que não pertencem a uma tabela e,
+ *   depois, o do limite.
  */
 
 /**
@@ -72,7 +92,24 @@ import { contarPessoas, criarCombinacoes } from "./pessoas.js";
  * @property {MotivoDeRecusa} motivo Por que o arquivo não foi analisado.
  */
 
-/** @typedef {ItemPlanilha | ItemRecusa} Item */
+/**
+ * O total de todos os arquivos.
+ *
+ * @typedef {object} ItemConjunto
+ * @property {"conjunto"} tipo O nome do item.
+ * @property {number} arquivos Quantos há na lista, com os recusados.
+ * @property {number} recusados Quantos foram recusados: o total não inclui nenhum deles.
+ * @property {Tipo[]} procurados Os tipos procurados.
+ * @property {Record<TipoComDistintos, Contagem>} distintos Os valores diferentes: o que se repete
+ *   noutro arquivo conta uma vez.
+ * @property {Pessoas} pessoas De quantas pessoas são os dados. A base pode não ser a de cada
+ *   arquivo.
+ * @property {AvisoDeLimite[]} avisos O do limite, se o total é parcial por causa dele.
+ */
+
+/** @typedef {ItemPlanilha | ItemRecusa} ItemDeArquivo */
+
+/** @typedef {ItemDeArquivo | ItemConjunto} Item */
 
 /**
  * Uma tabela depois da primeira leitura.
@@ -204,12 +241,20 @@ const abrirTabela = (inicio) => {
 };
 
 /**
+ * Um arquivo depois da primeira leitura.
+ *
+ * @typedef {object} ArquivoJulgado
+ * @property {TabelaJulgada[]} julgadas As tabelas, na ordem do arquivo.
+ * @property {Aviso[]} avisos Os que não pertencem a uma tabela.
+ */
+
+/**
  * Lê um arquivo e julga as colunas dele.
  *
  * @param {Blob} blob O arquivo.
- * @param {Partial<Limites>} reducoes Limites menores.
- * @returns {Promise<{ julgadas: TabelaJulgada[], avisos: Aviso[] } | { motivo: MotivoDeRecusa }>}
- *   As tabelas julgadas, ou a recusa do leitor.
+ * @param {Reducoes} reducoes Limites menores.
+ * @returns {Promise<ArquivoJulgado | { motivo: MotivoDeRecusa }>} As tabelas julgadas, ou a recusa
+ *   do leitor.
  */
 const julgarArquivo = async (blob, reducoes) => {
   /** @type {TabelaJulgada[]} */
@@ -242,29 +287,21 @@ const julgarArquivo = async (blob, reducoes) => {
 // --- Segunda leitura: quantos valores distintos há, e em que linhas ---
 
 /**
- * O que se conta no arquivo inteiro.
- *
- * @typedef {object} ContagemDoArquivo
- * @property {Record<TipoComDistintos, Distintos>} distintos Os valores distintos.
- * @property {number[]} combinacoes Quantas linhas há em cada combinação de tipos.
- */
-
-/**
  * Abre a contagem de uma tabela que já foi julgada.
  *
  * @param {EventoTabela} inicio O evento que a abriu no leitor.
  * @param {TabelaJulgada | undefined} julgada O que a primeira leitura disse dela.
- * @param {ContagemDoArquivo} doArquivo A do arquivo, que recebe a dela.
- * @param {Uint32Array} sementes As da análise.
+ * @param {Soma} doArquivo A soma do arquivo, que recebe a dela.
+ * @param {Reserva} reserva A da análise.
  * @returns {{ contar: (linhas: Linha[]) => void, fechar: () => void }} A contagem. Fechá-la escreve
  *   o total em cada achado da tabela.
  */
-const abrirContagemDaTabela = (inicio, julgada, doArquivo, sementes) => {
+const abrirContagemDaTabela = (inicio, julgada, doArquivo, reserva) => {
   // Só as colunas com achado têm lugar aqui: as outras não são nem olhadas.
   /** @type {(ContagemDaColuna | undefined)[]} */
   const porColuna = [];
   for (const [posicao, veredito] of julgada?.vereditos ?? []) {
-    porColuna[posicao - 1] = abrirContagem(veredito, doArquivo.distintos, sementes);
+    porColuna[posicao - 1] = abrirContagem(veredito, doArquivo.distintos, reserva);
   }
 
   /**
@@ -276,7 +313,7 @@ const abrirContagemDaTabela = (inicio, julgada, doArquivo, sementes) => {
   };
 
   if (julgada && julgada.foraDosDados.achados.length > 0) {
-    const foraDosDados = abrirContagem(julgada.foraDosDados, doArquivo.distintos, sementes);
+    const foraDosDados = abrirContagem(julgada.foraDosDados, doArquivo.distintos, reserva);
     for (const { numero, valores } of linhasForaDosDados(inicio)) {
       let combinacao = 0;
       for (const valor of valores) combinacao |= foraDosDados.contar(valor, numero);
@@ -312,92 +349,132 @@ const abrirContagemDaTabela = (inicio, julgada, doArquivo, sementes) => {
 };
 
 /**
+ * Acrescenta a uma lista os avisos que só a segunda leitura deu.
+ *
+ * O mesmo aviso pode vir com outra quantidade, se uma das leituras parou antes: fica o primeiro.
+ *
+ * @param {(Aviso | AvisoDeNome)[]} avisos A lista, que recebe os novos.
+ * @param {Aviso[]} daSegunda Os da segunda leitura.
+ * @returns {void}
+ */
+const acrescentarAvisos = (avisos, daSegunda) => {
+  /**
+   * @param {Aviso | AvisoDeNome} aviso Um aviso.
+   * @returns {string} O que o distingue dos outros da lista.
+   */
+  const chave = (aviso) => `${aviso.codigo} ${"aba" in aviso ? aviso.aba : ""}`;
+  const dados = new Set(avisos.map(chave));
+  avisos.push(...daSegunda.filter((aviso) => !dados.has(chave(aviso))));
+};
+
+/**
  * Lê um arquivo de novo e conta os valores distintos do que foi achado.
  *
  * @param {Blob} blob O arquivo.
- * @param {TabelaJulgada[]} julgadas O que a primeira leitura disse; os achados recebem os totais.
- * @param {ContagemDoArquivo} doArquivo A do arquivo, a preencher.
- * @param {Uint32Array} sementes As da análise.
- * @param {Partial<Limites>} reducoes Limites menores.
+ * @param {ArquivoJulgado} julgado O que a primeira leitura disse: os achados recebem os totais, e a
+ *   tabela em que esta leitura parou antes fica incompleta.
+ * @param {Soma} doArquivo A soma do arquivo, a preencher.
+ * @param {Reserva} reserva A da análise.
+ * @param {Reducoes} reducoes Limites menores.
  * @returns {Promise<MotivoDeRecusa | null>} A recusa do leitor, se o arquivo deixou de poder ser
  *   lido entre as duas leituras; `null` se foi lido.
  */
-const contarArquivo = async (blob, julgadas, doArquivo, sementes, reducoes) => {
+const contarArquivo = async (blob, { julgadas, avisos }, doArquivo, reserva, reducoes) => {
   /** @type {ReturnType<typeof abrirContagemDaTabela> | null} */
   let aberta = null;
+  /** @type {TabelaJulgada | undefined} */
+  let julgada;
+  // As que esta leitura ainda não entregou inteiras.
+  const faltam = new Set(julgadas);
   for await (const evento of lerPlanilha(blob, reducoes)) {
     switch (evento.tipo) {
       case "tabela":
-        aberta = abrirContagemDaTabela(
-          evento,
-          // Pela posição da aba, e não pela ordem: uma aba pode falhar só numa das leituras.
-          julgadas.find(({ tabela }) => tabela.aba === evento.aba),
-          doArquivo,
-          sementes,
-        );
+        // Pela posição da aba, e não pela ordem: uma aba pode falhar só numa das leituras.
+        julgada = julgadas.find(({ tabela }) => tabela.aba === evento.aba);
+        aberta = abrirContagemDaTabela(evento, julgada, doArquivo, reserva);
         break;
       case "linhas":
         aberta?.contar(evento.linhas);
         break;
       case "fim-da-tabela":
         aberta?.fechar();
+        if (!julgada) break;
+        acrescentarAvisos(julgada.tabela.avisos, evento.avisos);
+        if (evento.completa) faltam.delete(julgada);
+        break;
+      case "fim":
+        acrescentarAvisos(avisos, evento.avisos);
         break;
       case "recusa":
         return evento.motivo;
     }
   }
+  for (const { tabela } of faltam) tabela.completa = false;
   return null;
 };
 
 // --- O arquivo ---
 
+// Uma aba destas não guarda dados: é um gráfico, uma caixa de diálogo ou os comandos de uma macro.
+// Sem ela, não falta nada.
+const SEM_DADOS = new Set(["grafico", "macro", "dialogo"]);
+
 /**
- * Analisa um arquivo.
+ * Marca como parciais as contagens de uma tabela em que faltou algo.
+ *
+ * @param {TabelaAnalisada} tabela A tabela.
+ * @returns {void}
+ */
+const marcarParciais = ({ colunas, foraDosDados }) => {
+  for (const { distintos } of [...colunas.flatMap(({ achados }) => achados), ...foraDosDados]) {
+    if (distintos !== null) distintos.parcial = true;
+  }
+};
+
+/**
+ * Analisa um arquivo e, se ele foi lido, o põe na soma do conjunto.
  *
  * @param {Blob} blob O arquivo.
  * @param {number} arquivo A posição dele na lista, a partir de 1.
- * @param {Uint32Array} sementes As da análise.
- * @param {Partial<Limites>} reducoes Limites menores.
- * @returns {Promise<Item>} O resultado, ou a recusa do leitor.
+ * @param {Soma} doConjunto A soma do conjunto.
+ * @param {Reserva} reserva A da análise.
+ * @param {Reducoes} reducoes Limites menores.
+ * @returns {Promise<ItemDeArquivo>} O resultado, ou a recusa do leitor.
  */
-const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
+const analisarArquivo = async (blob, arquivo, doConjunto, reserva, reducoes) => {
   const julgado = await julgarArquivo(blob, reducoes);
   if ("motivo" in julgado) return { tipo: "recusa", arquivo, motivo: julgado.motivo };
   const { julgadas, avisos } = julgado;
 
-  /** @type {ContagemDoArquivo} */
-  const doArquivo = {
-    distintos: {
-      cpf: criarDistintos(sementes),
-      cnpj: criarDistintos(sementes),
-      email: criarDistintos(sementes),
-      telefone: criarDistintos(sementes),
-    },
-    combinacoes: criarCombinacoes(),
-  };
+  reserva.encheu = false;
+  const doArquivo = criarSoma(reserva);
   const haOQueContar = julgadas.some(
     ({ vereditos, foraDosDados }) => vereditos.size > 0 || foraDosDados.achados.length > 0,
   );
   if (haOQueContar) {
-    const motivo = await contarArquivo(blob, julgadas, doArquivo, sementes, reducoes);
+    const motivo = await contarArquivo(blob, julgado, doArquivo, reserva, reducoes);
     if (motivo !== null) return { tipo: "recusa", arquivo, motivo };
   }
 
-  const distintos = {
-    cpf: doArquivo.distintos.cpf.contar(),
-    cnpj: doArquivo.distintos.cnpj.contar(),
-    email: doArquivo.distintos.email.contar(),
-    telefone: doArquivo.distintos.telefone.contar(),
-  };
-  return {
+  const tabelas = julgadas.map(({ tabela }) => tabela);
+  const incompletas = tabelas.filter(({ completa }) => !completa);
+  for (const tabela of incompletas) marcarParciais(tabela);
+  // A aba que falhou antes da primeira linha não vira tabela: só o aviso diz que ela existe.
+  doArquivo.incompleta =
+    incompletas.length > 0 ||
+    avisos.some((aviso) => aviso.codigo === "aba-nao-lida" && !SEM_DADOS.has(aviso.motivo));
+
+  /** @type {ItemPlanilha} */
+  const item = {
     tipo: "planilha",
     arquivo,
     procurados: [...PROCURADOS],
-    tabelas: julgadas.map(({ tabela }) => tabela),
-    distintos,
-    pessoas: contarPessoas(distintos, doArquivo.combinacoes),
-    avisos,
+    tabelas,
+    ...totalizar(doArquivo),
+    avisos: reserva.encheu ? [...avisos, { codigo: "limite-de-distintos" }] : avisos,
   };
+  juntarSoma(doConjunto, doArquivo);
+  return item;
 };
 
 /**
@@ -406,22 +483,35 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
  * O próximo arquivo só é lido quando o próximo item é pedido.
  *
  * @param {Blob[]} arquivos Os arquivos; um `File` é um `Blob`.
- * @param {Partial<Limites>} [reducoes={}] Limites menores, só para os testes.
- * @returns {AsyncGenerator<Item, void, undefined>} Um item por arquivo, na ordem da lista. Nenhuma
- *   exceção escapa por causa do conteúdo de um arquivo.
+ * @param {Reducoes} [reducoes={}] Limites menores, só para os testes.
+ * @returns {AsyncGenerator<Item, void, undefined>} Um item por arquivo, na ordem da lista, e o do
+ *   conjunto, sempre o último. Nenhuma exceção escapa por causa do conteúdo de um arquivo.
  */
 export async function* analisarPlanilhas(arquivos, reducoes = {}) {
-  const sementes = sortearSementes();
+  const reserva = criarReserva(reducoes.valoresGuardados ?? VALORES_GUARDADOS);
+  const doConjunto = criarSoma(reserva);
+  let recusados = 0;
   for (const [indice, blob] of arquivos.entries()) {
     const arquivo = indice + 1;
-    /** @type {Item} */
+    /** @type {ItemDeArquivo} */
     let item;
     try {
-      item = await analisarArquivo(blob, arquivo, sementes, reducoes);
+      item = await analisarArquivo(blob, arquivo, doConjunto, reserva, reducoes);
     } catch {
       // A mensagem original fica de fora: ela poderia citar o conteúdo da planilha.
       item = { tipo: "recusa", arquivo, motivo: "falha-interna" };
     }
+    if (item.tipo === "recusa") recusados += 1;
     yield item;
   }
+  // O que há num arquivo recusado, ninguém sabe: o total é um "pelo menos".
+  doConjunto.incompleta ||= recusados > 0;
+  yield {
+    tipo: "conjunto",
+    arquivos: arquivos.length,
+    recusados,
+    procurados: [...PROCURADOS],
+    ...totalizar(doConjunto),
+    avisos: passouDoLimite(doConjunto) ? [{ codigo: "limite-de-distintos" }] : [],
+  };
 }

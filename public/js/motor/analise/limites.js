@@ -12,3 +12,15 @@ export const LINHAS_CITADAS = 100;
 // com 3 a menos, ele tem os 11 algarismos de um CPF.
 export const ZEROS_DO_CPF = 3;
 export const ZEROS_DO_CNPJ = 2;
+
+// Os valores distintos guardados ao mesmo tempo, na soma de todas as contagens abertas: cerca de
+// 255 MB. Sem ele, um conjunto enorme fecharia a aba do navegador por falta de memória, e a pessoa
+// perderia tudo; com ele, o total passa a ser um "pelo menos".
+export const VALORES_GUARDADOS = 15_000_000;
+
+/**
+ * Os limites da análise que os testes reduzem.
+ *
+ * @typedef {object} LimitesDaAnalise
+ * @property {number} valoresGuardados O que vale no lugar de `VALORES_GUARDADOS`.
+ */

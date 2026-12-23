@@ -35,7 +35,7 @@ const telefone = (distintos, campos) => ({
   celulas: 0,
   emTexto: 0,
   recuperados: 0,
-  distintos: { total: distintos },
+  distintos: { total: distintos, parcial: false },
   linhas: [],
   ...campos,
 });
@@ -306,8 +306,12 @@ describe("o celular que passa no cálculo do CPF", () => {
     const coluna = tabelas[0]?.colunas[0];
     assert.deepEqual(coluna?.achados, [telefone(6, { celulas: 6 })]);
     assert.equal(coluna.coincidencias, 0);
-    assert.deepEqual(distintos.cpf, { total: 0 });
-    assert.deepEqual(pessoas, { base: "telefone", total: { total: 6 }, linhasForaDaBase: 0 });
+    assert.deepEqual(distintos.cpf, { total: 0, parcial: false });
+    assert.deepEqual(pessoas, {
+      base: "telefone",
+      total: { total: 6, parcial: false },
+      linhasForaDaBase: 0,
+    });
   });
 
   it("é telefone também se é o único de 11 algarismos da coluna", async () => {
@@ -496,6 +500,6 @@ describe("o telefone no meio de um texto", () => {
     assert.deepEqual(tabelas[0]?.foraDosDados, [
       telefone(1, { veredito: "no-meio", emTexto: 1, linhas: [1] }),
     ]);
-    assert.deepEqual(distintos.telefone, { total: 1 });
+    assert.deepEqual(distintos.telefone, { total: 1, parcial: false });
   });
 });

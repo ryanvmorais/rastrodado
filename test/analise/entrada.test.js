@@ -16,7 +16,7 @@ import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/
 
 describe("os itens", () => {
   it("são um por arquivo, na ordem da lista, também com um recusado no meio", async () => {
-    const itens = await juntarAnalise([
+    const { itens } = await juntarAnalise([
       new Blob([`documento\n${montarCpfs(2).join("\n")}\n`]),
       new Blob(["%PDF-1.7\n"]),
       new Blob([]),
@@ -35,8 +35,20 @@ describe("os itens", () => {
     ]);
   });
 
-  it("não existem sem arquivos", async () => {
-    assert.deepEqual(await juntarAnalise([]), []);
+  it("são só o do conjunto se não há arquivos", async () => {
+    const nenhum = { total: 0, parcial: false };
+    assert.deepEqual(await juntarAnalise([]), {
+      itens: [],
+      conjunto: {
+        tipo: "conjunto",
+        arquivos: 0,
+        recusados: 0,
+        procurados: ["cpf", "cpf-mascarado", "cnpj", "email", "telefone"],
+        distintos: { cpf: nenhum, cnpj: nenhum, email: nenhum, telefone: nenhum },
+        pessoas: { base: null, total: null, linhasForaDaBase: 0 },
+        avisos: [],
+      },
+    });
   });
 
   it("só fazem o arquivo ser lido quando são pedidos", async () => {
@@ -81,10 +93,10 @@ describe("os itens", () => {
         },
       ],
       distintos: {
-        cpf: { total: 0 },
-        cnpj: { total: 0 },
-        email: { total: 0 },
-        telefone: { total: 0 },
+        cpf: { total: 0, parcial: false },
+        cnpj: { total: 0, parcial: false },
+        email: { total: 0, parcial: false },
+        telefone: { total: 0, parcial: false },
       },
       pessoas: { base: null, total: null, linhasForaDaBase: 0 },
       avisos: [],
@@ -125,7 +137,12 @@ describe("o que o leitor avisou", () => {
       [cortada.completa, cortada.avisos],
       [false, [{ codigo: "celula-cortada", aba: 1, quantidade: 2 }]],
     );
-    assert.deepEqual(cortada.colunas, inteira.colunas);
-    assert.equal(cortada.colunas[0]?.achados.length, 1);
+    assert.deepEqual(
+      cortada.colunas.map(({ preenchidas }) => preenchidas),
+      [2, 2],
+    );
+    const [daCortada, daInteira] = [cortada, inteira].map(({ colunas }) => colunas[0]?.achados[0]);
+    assert.deepEqual(daInteira?.distintos, { total: 2, parcial: false });
+    assert.deepEqual(daCortada, { ...daInteira, distintos: { total: 2, parcial: true } });
   });
 });
