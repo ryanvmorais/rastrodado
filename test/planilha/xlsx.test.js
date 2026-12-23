@@ -27,6 +27,7 @@ import {
 /** @import { Evento } from "../../public/js/motor/planilha/ler-planilha.js" */
 /** @import { Limites } from "../../public/js/motor/planilha/limites.js" */
 /** @import { Valor } from "../../public/js/motor/planilha/tabela.js" */
+/** @import { OpcoesDaLeitura } from "../ajudas/ler-xlsx.js" */
 /** @import { Parte } from "../ajudas/montar-xlsx.js" */
 
 const PASTA = "xl/workbook.xml";
@@ -139,7 +140,6 @@ describe("as abas", () => {
         { nome: "Vazia", conteudo: montarFolha("") },
         { nome: "Só formatação", conteudo: montarFolha('<row r="1"><c r="A1" s="1"/></row>') },
         { nome: "Notas &amp; &quot;recibos&quot;", conteudo: montarFolha(BETO) },
-        { nome: "_x005F_x0041_", conteudo: montarFolha(CAIO) },
       ]),
     );
     assert.deepEqual(
@@ -147,10 +147,16 @@ describe("as abas", () => {
       [
         { aba: 1, nome: "Clientes", todas: [LINHA_DA_ANA] },
         { aba: 4, nome: 'Notas & "recibos"', todas: [LINHA_DO_BETO] },
-        { aba: 5, nome: "_x0041_", todas: [LINHA_DO_CAIO] },
       ],
     );
     assert.deepEqual(avisos, []);
+  });
+
+  it("têm o escape do nome desfeito", async () => {
+    const partes = partesComAbas([{ nome: "_x005F_x0041_", conteudo: montarFolha(ANA) }]);
+    // O segundo leitor deixa o nome como está no arquivo. O Excel dá o mesmo que este.
+    const { inicio } = unicaTabela(await lerPartes(partes, {}, { segundoLeitor: "difere" }));
+    assert.equal(inicio.nome, "_x0041_");
   });
 
   it("todas vazias dão uma leitura aceita e sem tabela", async () => {
@@ -271,6 +277,9 @@ describe("as linhas e as células", () => {
         // O endereço que não existe não é defeito: ali, `r` pode ser qualquer coisa.
         '<controls><anchor><row>5</row></anchor></controls><row r="9"><c r="A9"><v>9</v></c></row>' +
           '<row r="x"/>',
+        {},
+        // O segundo leitor lê a linha 9, que está fora dos dados.
+        { segundoLeitor: "difere" },
       ),
     );
     assert.deepEqual(todas, [LINHA_DA_ANA]);
@@ -279,7 +288,9 @@ describe("as linhas e as células", () => {
 
   it("são só as dos dados também quando eles abrem e fecham num elemento só", async () => {
     const folha = `<worksheet><sheetData/>${ANA}</worksheet>`;
-    const leitura = await lerPartes(partesDoXlsx({ [FOLHA]: folha }));
+    // O segundo leitor lê a linha, que está fora dos dados.
+    const partes = partesDoXlsx({ [FOLHA]: folha });
+    const leitura = await lerPartes(partes, {}, { segundoLeitor: "difere" });
     assert.deepEqual(leitura.tabelas, []);
     assert.deepEqual(leitura.avisos, []);
   });
@@ -290,11 +301,13 @@ describe("as variações do XML", () => {
    * Lê o texto escrito numa célula.
    *
    * @param {string} conteudo O que vai dentro do `t`.
+   * @param {OpcoesDaLeitura} [opcoes] O que foge do comum.
    * @returns {Promise<Valor[] | undefined>} Os valores da única linha.
    */
-  const lerTexto = async (conteudo) =>
-    unicaTabela(await lerLinhas(`<row r="1">${celulaDeTexto("A1", conteudo)}</row>`)).todas[0]
-      ?.valores;
+  const lerTexto = async (conteudo, opcoes) => {
+    const linhas = `<row r="1">${celulaDeTexto("A1", conteudo)}</row>`;
+    return unicaTabela(await lerLinhas(linhas, "", {}, opcoes)).todas[0]?.valores;
+  };
 
   for (const { caso, conteudo, valor } of [
     {
@@ -317,7 +330,7 @@ describe("as variações do XML", () => {
     { caso: "um comentário", conteudo: "a<!-- <t>x</t> -> -- > -->b", valor: "ab" },
     { caso: "o menor comentário", conteudo: "a<!---->b", valor: "ab" },
     { caso: "um comentário que começa como o fecho", conteudo: "a<!--> x -->b", valor: "ab" },
-    { caso: "uma instrução", conteudo: "a<?x <t> > ?>b", valor: "ab" },
+    { caso: "uma instrução", conteudo: "a<?x y='1'?>b", valor: "ab" },
     { caso: "acentos e emoji", conteudo: "São João 🙂", valor: "São João 🙂" },
     { caso: "um sinal de maior", conteudo: "a > b", valor: "a > b" },
   ]) {
@@ -325,6 +338,12 @@ describe("as variações do XML", () => {
       assert.deepEqual(await lerTexto(conteudo), [valor]);
     });
   }
+
+  it("não mudam o texto: uma instrução com um sinal de maior no meio", async () => {
+    // O segundo leitor a acaba nele, e o resto vira texto. O Excel dá o mesmo que este.
+    const valores = await lerTexto("a<?x <t> > ?>b", { segundoLeitor: "difere" });
+    assert.deepEqual(valores, ["ab"]);
+  });
 
   for (const { caso, linhas } of [
     {
@@ -424,6 +443,17 @@ describe("a parte malformada", () => {
       assert.deepEqual(fim.avisos, [CORROMPIDA]);
     }
   });
+
+  for (const { caso, conteudo } of [
+    { caso: "um byte que não é de um texto", conteudo: [0xff] },
+    { caso: "um sinal de menor", conteudo: [0x3c] },
+    { caso: "a marca do UTF-16 e meio caractere", conteudo: [0xff, 0xfe, 0x3c] },
+  ]) {
+    it(`recusa o arquivo como corrompido se a única aba é só ${caso}`, async () => {
+      const partes = partesDoXlsx({ [FOLHA]: Uint8Array.from(conteudo) });
+      assert.equal((await lerPartes(partes)).recusa, "corrompido");
+    });
+  }
 });
 
 describe("o que o ZIP diz de cada parte", () => {

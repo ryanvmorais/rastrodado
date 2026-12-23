@@ -10,14 +10,14 @@
 // @ts-check
 
 import { ArquivoRecusado, FalhaDeLeitura, LimiteAtingido } from "../avisos.js";
-import { lerBytes, lerTrecho } from "../bytes.js";
+import { descobrirPeloBom, juntar, lerBytes, lerTrecho } from "../bytes.js";
 import { somarCrc32 } from "./crc32.js";
 
 /** @import { Limites } from "../limites.js" */
 
 /**
  * @typedef {object} Entrada
- * @property {string} nome O caminho da parte dentro do ZIP.
+ * @property {string} nome O caminho da parte dentro do ZIP, sempre com `/`.
  * @property {boolean} cifrada `true` se ela só se abre com senha.
  * @property {number} metodo Como foi compactada.
  * @property {number} crc32 A soma de verificação do conteúdo.
@@ -61,6 +61,9 @@ const NO_CAMPO_EXTRA = 0xffffffff;
 const CAMPO_ZIP64 = 0x0001;
 
 const BIT_DE_CIFRADA = 0x0001;
+
+// Os bytes que distinguem o UTF-16 do UTF-8 no começo de uma parte.
+const BYTES_DO_BOM = 2;
 
 /**
  * Lê um número de oito bytes.
@@ -170,9 +173,10 @@ const lerEntrada = (diretorio, posicao) => {
   const tamanho = lerValor(20);
   const inicio = lerValor(42);
 
-  const nome = new TextDecoder().decode(
-    new Uint8Array(diretorio.buffer, inicioDoNome, bytesDoNome),
-  );
+  // Há programas do Windows que gravam os caminhos com a barra dele, e o Excel os abre.
+  const nome = new TextDecoder()
+    .decode(new Uint8Array(diretorio.buffer, inicioDoNome, bytesDoNome))
+    .replaceAll("\\", "/");
   const cifrada = (diretorio.getUint16(posicao + 8, true) & BIT_DE_CIFRADA) !== 0;
   const metodo = diretorio.getUint16(posicao + 10, true);
   const crc32 = diretorio.getUint32(posicao + 16, true);
@@ -338,7 +342,8 @@ export const abrirZip = async (blob, limites) => {
   };
 
   /**
-   * Entrega o texto de uma parte. O Office só grava XML em UTF-8.
+   * Entrega o texto de uma parte. O Office grava XML em UTF-8, mas abre também o UTF-16, que o
+   * padrão aceita e que sempre tem BOM.
    *
    * @param {Entrada} entrada A parte.
    * @param {number} [maximo=Infinity] Os bytes que ela pode ter.
@@ -348,21 +353,34 @@ export const abrirZip = async (blob, limites) => {
    * @throws {LimiteAtingido} Se a parte passa do limite dela ou do de todas.
    */
   const lerTexto = async function* (entrada, maximo = Infinity) {
-    const decodificador = new TextDecoder("utf-8", { fatal: true });
+    /** @type {TextDecoder | null} */
+    let decodificador = null;
+    // O começo da parte, enquanto não chegam os bytes que dizem a codificação.
+    /** @type {Uint8Array} */
+    let comeco = new Uint8Array(0);
     /**
-     * @param {Uint8Array} [bytes] Os próximos; nenhum, no fim da parte.
+     * @param {Uint8Array} bytes Os próximos.
+     * @param {boolean} continua `false` no fim da parte.
      * @returns {string} O texto deles.
      */
-    const decodificar = (bytes) => {
+    const decodificar = (bytes, continua) => {
+      decodificador ??= new TextDecoder(descobrirPeloBom(bytes) ?? "utf-8", { fatal: true });
       try {
-        return decodificador.decode(bytes, { stream: bytes !== undefined });
+        return decodificador.decode(bytes, { stream: continua });
       } catch {
         throw new FalhaDeLeitura("parte-corrompida");
       }
     };
-    for await (const bytes of lerParte(entrada, maximo)) yield decodificar(bytes);
+    for await (const bytes of lerParte(entrada, maximo)) {
+      if (decodificador) {
+        yield decodificar(bytes, true);
+        continue;
+      }
+      comeco = juntar([comeco, bytes]);
+      if (comeco.length >= BYTES_DO_BOM) yield decodificar(comeco, true);
+    }
     // Um caractere cortado no fim da parte só é percebido aqui.
-    decodificar();
+    yield decodificar(decodificador ? new Uint8Array(0) : comeco, false);
   };
 
   return {

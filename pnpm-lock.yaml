@@ -191,6 +191,9 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
+      '@xlsxflow/core':
+        specifier: ^1.2.1
+        version: 1.2.1
       eslint:
         specifier: ^10.17.0
         version: 10.17.0
@@ -414,6 +417,10 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@xlsxflow/core@1.2.1':
+    resolution: {integrity: sha512-3/1YDfES2zVb1my5olKlNQotzxFKieWKtSvnXDBdYJcPUUFQmaj/AOabCaKkc9qLkc12hPxbRyagn2KhqzftZQ==}
+    engines: {node: '>=20.12'}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -807,6 +814,8 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@xlsxflow/core@1.2.1': {}
 
   acorn-jsx@5.3.2(acorn@8.19.2):
     dependencies:

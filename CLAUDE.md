@@ -52,6 +52,7 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 | o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                         |
 | o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                             |
 | o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs  |
+| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor              |
 | planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                        |
 | texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                    |
 | um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas                                            |

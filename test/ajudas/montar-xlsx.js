@@ -33,6 +33,8 @@ import { crc32, deflateRawSync } from "node:zlib";
 /**
  * @typedef {object} OpcoesDoZip
  * @property {boolean} [zip64=false] `true` para gravar os números no formato dos arquivos grandes.
+ * @property {boolean} [tamanhosDepois=false] `true` para gravar a soma e os tamanhos de cada parte
+ *   depois dela, como faz quem monta o arquivo sem voltar atrás. No lugar de costume, ficam zeros.
  * @property {string} [comentario=""] O comentário do arquivo, que vem no fim de tudo.
  * @property {(certo: Diretorio) => Partial<Diretorio>} [trocarFim] Recebe o que o fim do diretório
  *   diria e devolve o que muda.
@@ -68,7 +70,7 @@ const escrever = (campos) => {
  */
 export const montarZip = (
   partes,
-  { zip64 = false, comentario = "", trocarFim = () => ({}) } = {},
+  { zip64 = false, tamanhosDepois = false, comentario = "", trocarFim = () => ({}) } = {},
 ) => {
   /** @type {Buffer[]} */
   const dados = [];
@@ -86,10 +88,15 @@ export const montarZip = (
     /** @type {[2 | 4, number][]} */
     const comuns = [
       [2, zip64 ? 45 : 20], // a versão que o leitor precisa conhecer
-      [2, cifrada ? 1 : 0],
+      [2, (cifrada ? 1 : 0) + (tamanhosDepois ? 8 : 0)],
       [2, metodo],
       [4, 0], // a data e a hora
+    ];
+    /** @type {[4, number][]} */
+    const medidas = [
       [4, soma],
+      [4, guardado.length],
+      [4, tamanho],
     ];
 
     // Com tamanho diferente do dos campos extras do diretório: o leitor não pode supor que são
@@ -103,14 +110,14 @@ export const montarZip = (
       Buffer.from("PK\x03\x04"),
       escrever([
         ...comuns,
-        [4, guardado.length],
-        [4, tamanho],
+        ...(tamanhosDepois ? medidas.map(() => /** @type {[4, number]} */ ([4, 0])) : medidas),
         [2, bytesDoNome.length],
         [2, extraDaParte.length],
       ]),
       bytesDoNome,
       extraDaParte,
       guardado,
+      ...(tamanhosDepois ? [Buffer.from("PK\x07\x08"), escrever(medidas)] : []),
     ]);
 
     // Um campo de outro tipo antes, porque o do ZIP64 pode não ser o primeiro.
@@ -132,6 +139,7 @@ export const montarZip = (
       escrever([
         [2, 45], // a versão de quem gravou
         ...comuns,
+        [4, soma],
         [4, zip64 ? NO_ZIP64 : guardado.length],
         [4, zip64 ? NO_ZIP64 : tamanho],
         [2, bytesDoNome.length],

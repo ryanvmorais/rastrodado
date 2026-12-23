@@ -9,6 +9,16 @@
 
 import { FalhaDeLeitura } from "./avisos.js";
 
+/** @typedef {"utf-8" | "utf-16le" | "utf-16be"} CodificacaoComBom */
+
+// A marca que alguns programas gravam no começo de um texto para dizer a codificação dele.
+/** @type {{ codificacao: CodificacaoComBom, bytes: number[] }[]} */
+const BOMS = [
+  { codificacao: "utf-8", bytes: [0xef, 0xbb, 0xbf] },
+  { codificacao: "utf-16le", bytes: [0xff, 0xfe] },
+  { codificacao: "utf-16be", bytes: [0xfe, 0xff] },
+];
+
 /**
  * Entrega os bytes do arquivo, pedaço por pedaço.
  *
@@ -63,3 +73,28 @@ export const lerTrecho = async (blob, inicio, tamanho) => {
  */
 export const temEm = (bytes, inicio, esperados) =>
   esperados.every((byte, indice) => bytes[inicio + indice] === byte);
+
+/**
+ * Junta pedaços de bytes num só.
+ *
+ * @param {Uint8Array[]} pedacos Os pedaços, na ordem.
+ * @returns {Uint8Array} Os bytes de todos.
+ */
+export const juntar = (pedacos) => {
+  const junto = new Uint8Array(pedacos.reduce((total, { length }) => total + length, 0));
+  let posicao = 0;
+  for (const pedaco of pedacos) {
+    junto.set(pedaco, posicao);
+    posicao += pedaco.length;
+  }
+  return junto;
+};
+
+/**
+ * Descobre a codificação de um texto pelo BOM.
+ *
+ * @param {Uint8Array} comeco Os primeiros bytes.
+ * @returns {CodificacaoComBom | undefined} A codificação; `undefined` se ele não tem um.
+ */
+export const descobrirPeloBom = (comeco) =>
+  BOMS.find(({ bytes }) => temEm(comeco, 0, bytes))?.codificacao;
