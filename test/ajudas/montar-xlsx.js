@@ -62,6 +62,34 @@ const escrever = (campos) => {
 };
 
 /**
+ * Estraga os bytes compactados de uma parte. O tamanho e o CRC-32 continuam os da parte certa.
+ *
+ * @param {Parte} parte A parte.
+ * @param {(bytes: Buffer) => Uint8Array} estragar Recebe os bytes compactados e devolve os que vão
+ *   para o arquivo.
+ * @returns {Parte} A parte estragada.
+ */
+export const estragarParte = ({ nome, conteudo }, estragar) => {
+  const original = Buffer.from(conteudo);
+  return {
+    nome,
+    conteudo: estragar(deflateRawSync(original)),
+    comprimida: false,
+    metodo: 8,
+    tamanho: original.length,
+    soma: crc32(original),
+  };
+};
+
+/**
+ * Corta os bytes de uma parte no meio, para o `estragarParte`.
+ *
+ * @param {Buffer} bytes Os bytes compactados.
+ * @returns {Buffer} A primeira metade.
+ */
+export const cortarNoMeio = (bytes) => bytes.subarray(0, Math.floor(bytes.length / 2));
+
+/**
  * Monta um ZIP.
  *
  * @param {Parte[]} partes As partes, na ordem.

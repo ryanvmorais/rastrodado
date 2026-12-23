@@ -11,13 +11,15 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { crc32, deflateRawSync } from "node:zlib";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
-import { comValores } from "../ajudas/ler-xlsx.js";
+import { unicaTabela } from "../ajudas/ler-csv.js";
+import { comValores, lerPartes } from "../ajudas/ler-xlsx.js";
 import {
   celulaDaLista,
+  cortarNoMeio,
+  estragarParte,
   montarFolha,
   montarTextos,
   montarZip,
@@ -61,21 +63,12 @@ const danificar = (partes, nome, estragar) => {
   const trocadas = partes.map((parte) => {
     if (parte.nome !== nome) return parte;
     achou = true;
-    const original = Buffer.from(parte.conteudo);
-    return {
-      nome,
-      conteudo: estragar(deflateRawSync(original)),
-      comprimida: false,
-      metodo: 8,
-      tamanho: original.length,
-      soma: crc32(original),
-    };
+    return estragarParte(parte, estragar);
   });
   assert.ok(achou, `o arquivo não tem a parte ${nome}`);
   return new Blob([montarZip(trocadas)]);
 };
 
-const cortar = (/** @type {Buffer} */ bytes) => bytes.subarray(0, Math.floor(bytes.length / 2));
 const trocarNoMeio = (/** @type {Buffer} */ bytes) => {
   const trocados = Buffer.from(bytes);
   // Um trecho inteiro, e não um byte: sozinho, ele poderia só mudar um número de lugar.
@@ -84,7 +77,7 @@ const trocarNoMeio = (/** @type {Buffer} */ bytes) => {
 };
 
 const DANOS = [
-  { caso: "cortada no meio", estragar: cortar },
+  { caso: "cortada no meio", estragar: cortarNoMeio },
   { caso: "com bytes trocados no meio", estragar: trocarNoMeio },
 ];
 
@@ -177,6 +170,58 @@ describe("a lista de textos danificada", () => {
         todas.slice(0, 1_000).map(({ valores }) => valores[0]),
         Array.from({ length: 1_000 }, (_, i) => `t${sortear(i)}`),
       );
+    });
+  }
+});
+
+describe("a aba com mais de uma falha", () => {
+  const DA_LISTA = `<row r="1">${celulaDaLista("A1", 0)}</row>`;
+  const LARGA = '<row r="2"><c r="E2"><v>1</v></c></row>';
+  const SEM_O_DESENHO = [{ tipo: "drawing", alvo: "../drawings/falta.xml" }];
+  const DA_ABA = { codigo: "parte-corrompida", aba: 1 };
+  const DAS_COLUNAS = { codigo: "limite", aba: 1, limite: "colunas" };
+
+  for (const { caso, linhas, soma, depoisDosTextos = "", relacoes, avisos } of [
+    {
+      caso: "a lista não confere, e as linhas passam de um limite",
+      linhas: DA_LISTA + LARGA,
+      soma: 1,
+      avisos: [DA_ABA, DAS_COLUNAS],
+    },
+    {
+      caso: "falta o desenho, e as linhas passam de um limite",
+      linhas: DA_LISTA + LARGA,
+      relacoes: SEM_O_DESENHO,
+      avisos: [DA_ABA, DAS_COLUNAS],
+    },
+    {
+      caso: "falta o desenho, e a lista passa de um limite",
+      linhas: DA_LISTA,
+      depoisDosTextos: `<x a="${"-".repeat(1_000)}"/>`,
+      relacoes: SEM_O_DESENHO,
+      avisos: [DA_ABA, { codigo: "limite", aba: 1, limite: "caracteresPorMarcacao" }],
+    },
+    {
+      caso: "falta o desenho, e a lista não confere: o mesmo aviso, uma vez",
+      linhas: DA_LISTA,
+      soma: 1,
+      relacoes: SEM_O_DESENHO,
+      avisos: [DA_ABA],
+    },
+  ]) {
+    it(`traz o aviso de cada uma: ${caso}`, async () => {
+      const partes = partesComAbas(
+        [{ nome: "Um", conteudo: montarFolha(linhas), ...(relacoes && { relacoes }) }],
+        montarTextos(`<si><t>Ana</t></si>${depoisDosTextos}`),
+      ).map((parte) =>
+        parte.nome === "xl/sharedStrings.xml" && soma !== undefined ? { ...parte, soma } : parte,
+      );
+      const { todas, fim } = unicaTabela(
+        await lerPartes(partes, { colunas: 4, caracteresPorMarcacao: 500 }),
+      );
+      assert.deepEqual(todas, [comValores(1, { 1: "Ana" })]);
+      assert.equal(fim.completa, false);
+      assert.deepEqual(fim.avisos, avisos);
     });
   }
 });

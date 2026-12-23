@@ -162,6 +162,28 @@ describe("o conteúdo fora das células", () => {
       },
       conteudos: ["comentarios", "imagens"],
     },
+    {
+      caso: "uma imagem no terceiro desenho antigo, onde o Excel grava no máximo dois",
+      relacoes: [1, 2, 3].map((n) => ({
+        tipo: "vmlDrawing",
+        alvo: `../drawings/vmlDrawing${n}.vml`,
+      })),
+      outras: {
+        "xl/drawings/_rels/vmlDrawing3.vml.rels": montarRelacoes([
+          { tipo: "image", alvo: "../media/image1.png" },
+        ]),
+      },
+      conteudos: ["imagens"],
+    },
+    {
+      caso: "uma imagem no segundo desenho, onde o padrão só aceita um",
+      relacoes: [1, 2].map((n) => ({ tipo: "drawing", alvo: `../drawings/drawing${n}.xml` })),
+      outras: {
+        "xl/drawings/drawing1.xml": montarDesenho(GRAFICO),
+        "xl/drawings/drawing2.xml": montarDesenho(IMAGEM),
+      },
+      conteudos: ["imagens", "graficos"],
+    },
   ]) {
     it(`gera o aviso, e as células são lidas: ${caso}`, async () => {
       conferir(await lerPartes(comRelacoes(relacoes, outras)), conteudos);
@@ -443,6 +465,8 @@ describe("a cópia de dados guardada no arquivo", () => {
   /**
    * Lê um arquivo que só tem a aba da tabela dinâmica: a de origem dos dados já foi apagada.
    *
+   * As cópias estão estragadas: se o leitor abrisse uma, a leitura não sairia inteira.
+   *
    * @param {RelacaoMontada[]} daPasta O que mais a pasta aponta.
    * @returns {Promise<Leitura>} O resultado.
    */
@@ -454,7 +478,14 @@ describe("a cópia de dados guardada no arquivo", () => {
         relacoes: [{ tipo: "pivotTable", alvo: "../pivotTables/pivotTable1.xml" }],
       },
     ];
-    return lerPartes(partesComAbas(abas, undefined, daPasta));
+    const guardadas = daPasta.filter((uma) => [DINAMICA, MODELO, EXTERNA].includes(uma));
+    const alvos = new Set(guardadas.map(({ alvo }) => alvo));
+    const copias = Array.from(alvos, (alvo) => ({
+      nome: `xl/${alvo}`,
+      conteudo: "<copia><v>Zuleica",
+      soma: 1,
+    }));
+    return lerPartes([...partesComAbas(abas, undefined, daPasta), ...copias]);
   };
 
   for (const { caso, daPasta, origens } of [

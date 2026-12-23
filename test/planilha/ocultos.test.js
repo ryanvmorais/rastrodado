@@ -145,7 +145,8 @@ describe("as colunas ocultas", () => {
 
   it("com dados além do cabeçalho saem no fim da tabela, em ordem e uma vez", async () => {
     const acima = '<row r="1"><c r="H1"><v>1</v></c></row>';
-    const nomes = celulaDeTexto("A2", "nome") + celulaDeTexto("B2", "idade");
+    const nomes =
+      celulaDeTexto("A2", "nome") + celulaDeTexto("B2", "idade") + celulaDeTexto("C2", "cidade");
     const cabecalho = `<row r="2">${nomes}</row>`;
     const dados = [
       '<c r="B3"><v>31</v></c><c r="E3"><v>1</v></c><c r="F3"><v>1</v></c>',
@@ -155,11 +156,11 @@ describe("as colunas ocultas", () => {
       // A coluna E tem dados e está à vista, e a G está oculta e vazia.
       '<col min="2" max="4" hidden="1"/><col min="6" max="8" hidden="1"/>',
       acima + cabecalho + dados.join(""),
-      // As três primeiras linhas decidem o cabeçalho, e a última chega depois dele.
-      { linhasDoCabecalho: 3 },
+      // As duas primeiras linhas decidem o cabeçalho, e as de dados chegam depois dele.
+      { linhasDoCabecalho: 2 },
     );
     assert.equal(tabela.inicio.linhaDoCabecalho, 2);
-    assert.deepEqual(ocultasDe(tabela), [2]);
+    assert.deepEqual(ocultasDe(tabela), [2, 3]);
     assert.deepEqual(tabela.fim.ocultasAlemDoCabecalho, [4, 6, 8]);
   });
 });
