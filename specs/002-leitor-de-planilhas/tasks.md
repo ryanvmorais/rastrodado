@@ -45,7 +45,7 @@ Entrega: cada coluna sai com o nome, e a dúvida é declarada.
 ## Etapa 3 — CSV como ele vem
 
 Bloqueada por: Etapa 2.
-PR: 2 (3a: codificação e recusa de texto que não é planilha, #6; 3b: aspa perdida).
+PR: 2 (3a: codificação e recusa de texto que não é planilha, #6; 3b: aspa perdida, #7).
 
 Entrega: o CSV exportado por sistemas antigos ou com aspas quebradas é lido sem perda silenciosa.
 
