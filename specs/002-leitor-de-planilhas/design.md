@@ -171,7 +171,7 @@ Decide nesta ordem (RF-01, RF-02):
 
 **Textos** (`textos.js`). Lê a lista de textos inteira antes das abas, juntando os trechos de formatação diferente e deixando de fora a anotação fonética. Desfaz o escape `_xHHHH_`, com que o Excel grava caracteres de controle. Se a leitura parar no meio, vale o que foi lido (RF-15).
 
-**Folha** (`folha.js`). Lê as colunas ocultas, que vêm antes dos dados, e depois as linhas. Célula ou linha sem endereço fica na posição seguinte à anterior. O tipo gravado decide o valor (RF-11, RF-12); um número que não se lê como número sai como texto.
+**Folha** (`folha.js`). Lê as colunas ocultas, que vêm antes dos dados, e depois as linhas. Célula ou linha sem endereço fica na posição seguinte à anterior. O tipo gravado decide o valor (RF-11, RF-12); um número que não se lê como número, ou um inteiro que perderia algarismos, sai como texto.
 
 ### Tabela e cabeçalho (`tabela.js`, `cabecalho.js`)
 
@@ -247,7 +247,7 @@ Só o protótipo ficou dentro do RNF-02.
 
 **Decisão.** Texto é `string`, número é `number`, lógico é `boolean` e erro é `{ erro }`.
 **Alternativas.** Um objeto `{ tipo, valor }` por célula.
-**Porquê.** São milhões de células, e o objeto só repetiria o que o `typeof` já diz. `String(12345678901)` sai por extenso, como pede o RF-11, e todo inteiro de até 15 dígitos é exato em `number`.
+**Porquê.** São milhões de células, e o objeto só repetiria o que o `typeof` já diz. `String(12345678901)` sai por extenso, como pede o RF-11, e todo inteiro de até 15 dígitos é exato em `number`. O inteiro mais longo, que perderia algarismos, sai como `string`.
 **Trade-off.** A forma como o número foi escrito no arquivo (`1.50` ou `1.5`) se perde; o valor, não.
 
 ### ADR-6 — O cabeçalho tem três respostas
@@ -408,6 +408,7 @@ As metas do RNF-01 e do RNF-02, os 50 CSVs inéditos e os XLSX salvos pelo Excel
 62. **No XLSX, as `colunas` da tabela vão até a última com dados na amostra do cabeçalho (RF-03, RF-04).** A célula vazia no fim do cabeçalho não é gravada, e a coluna sem nome ficava fora da lista, ao contrário do que o CSV dá. A que só aparece depois da amostra continua contada no `totalDeColunas`, e o desvio 35 vale para ela.
 63. **A tabela com mais de uma falha traz o aviso de cada uma, sem repetir (RF-15, RNF-05).** Só a primeira saía, e o limite da lista de textos ficava calado se a aba também parasse no meio.
 64. **Todos os desenhos que a aba aponta são vistos (RF-13, RNF-05).** O padrão aceita um, e o Excel grava até dois no formato antigo. Os que passavam disso eram ignorados sem aviso.
+65. **O inteiro longo que perderia algarismos sai como texto (RF-11, ADR-5).** Ele era arredondado sem aviso. O cenário foi acrescentado ao RF-11 na Etapa 11, e a decisão 9, que só contava com o Excel, foi ajustada. O critério é o número, escrito de volta, dar os mesmos algarismos: `12345678901234500000` continua número. O que já vem em notação científica ou com casas decimais também continua.
 
 ## Notas de implementação
 
@@ -457,5 +458,5 @@ As metas do RNF-01 e do RNF-02, os 50 CSVs inéditos e os XLSX salvos pelo Excel
 - **Aceite dos CSVs (Etapa 11):** 50 arquivos sorteados em 16 portais de dados abertos que o desenvolvimento não tinha usado, os maiores cortados numa quebra de linha perto dos 6 MB. O separador e a linha do cabeçalho de cada um foram anotados pelo texto cru, antes da leitura. Separador e codificação saíram certos nos 50, e o cabeçalho, em 49: num de dois níveis, abaixo de um título, saiu a segunda linha dele. As 324.261 linhas e todas as células são iguais às do módulo `csv` do Python, e nenhum arquivo gerou aviso. O cabeçalho saiu como achado em 46 e como incerto em 4. Outros dois arquivos sorteados, compactados com rótulo de CSV, foram recusados.
 - **Metas no leitor final (Etapa 11), no Chrome 159, no mesmo notebook e com as mesmas planilhas da Etapa 6:** a de 100 mil linhas levou 1,11 s, 1,12 s e 1,08 s, com pico de 144 MB no processo da aba. A de 1 milhão levou 9,5 s, com pico de 747 MB, numa rodada.
 - **Perto do limite da lista de textos (Etapa 11):** com 1 milhão de linhas e uma lista de 235 MB, o pico foi de 1.039 MB, e de 1.167 MB com um caractere fora do Latin-1 em cada texto longo, que faz o navegador usar dois bytes por letra. Com 12 milhões de textos de três letras, 227 MB, foi de 693 MB. As três leituras foram até o fim, com pelo menos 2 GB livres na máquina, e o limite continua em 256 MB (ADR-9).
-- **Conferência dos requisitos (Etapa 11):** feita sobre o código e os testes por quem não os escreveu. Dela saíram os desvios 62 a 64, o teste que estraga as cópias de dados para provar que não são abertas e, nos navegadores, uma aba que não confere, uma cortada no meio e um PDF. Os três navegadores dão o mesmo que o Node também nesses, em 69 testes.
-- **Sabotagens da Etapa 11:** 14, uma por vez e desfeitas, todas vermelhas: na pasta (3), nos avisos (1), na tabela (3), na entrada (4) e, só dentro da página, no motor que o navegador recebe (3). Todo teste novo ou mudado ficou vermelho em pelo menos uma.
+- **Conferência dos requisitos (Etapa 11):** feita sobre o código e os testes por quem não os escreveu. Dela saíram os desvios 62 a 65, o teste que estraga as cópias de dados para provar que não são abertas e, nos navegadores, uma aba que não confere, uma cortada no meio e um PDF. Os três navegadores dão o mesmo que o Node também nesses, em 69 testes.
+- **Sabotagens da Etapa 11:** 21, uma por vez e desfeitas, todas vermelhas: na folha (7), na pasta (3), nos avisos (1), na tabela (3), na entrada (4) e, só dentro da página, no motor que o navegador recebe (3). Todo teste novo ou mudado ficou vermelho em pelo menos uma.

@@ -86,6 +86,38 @@ describe("os números", () => {
     });
   }
 
+  // O segundo leitor os arredonda.
+  for (const { caso, gravado } of [
+    { caso: "um identificador de 20 dígitos", gravado: "12345678901234567890" },
+    { caso: "o primeiro que o número não guarda", gravado: "9007199254740993" },
+    { caso: "o negativo", gravado: "-12345678901234567890" },
+    { caso: "o que o número só escreve em notação científica", gravado: "1234567890123456789012" },
+  ]) {
+    it(`inteiros ficam como texto se perderiam algarismos: ${caso}`, async () => {
+      const celula = `<c r="A1"><v>${gravado}</v></c>`;
+      assert.equal(await lerCelula(celula, { segundoLeitor: "difere" }), gravado);
+    });
+  }
+
+  for (const { caso, gravado, valor } of [
+    { caso: "o maior que o número guarda", gravado: "9007199254740991", valor: 9007199254740991 },
+    { caso: "o que termina em zeros", gravado: "12345678901234500000", valor: 123456789012345e5 },
+    {
+      caso: "o que começa por zeros",
+      gravado: "+0012345678901234500000",
+      valor: 123456789012345e5,
+    },
+    {
+      caso: "o que já veio arredondado",
+      gravado: "1.2345678901234567E+19",
+      valor: 12345678901234567e3,
+    },
+  ]) {
+    it(`inteiros longos são números se nenhum algarismo se perde: ${caso}`, async () => {
+      assert.equal(await lerCelula(`<c r="A1"><v>${gravado}</v></c>`), valor);
+    });
+  }
+
   it("de até 15 dígitos em notação científica saem por extenso", async () => {
     const valor = await lerCelula('<c r="A1"><v>1.2345678901E10</v></c>');
     assert.equal(valor, 12_345_678_901);
