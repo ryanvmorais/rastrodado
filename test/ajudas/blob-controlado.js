@@ -156,3 +156,49 @@ export class ArquivoAosPoucos extends Blob {
     );
   }
 }
+
+/**
+ * Um arquivo que muda depois de algumas leituras, como o que é apagado no meio da análise.
+ *
+ * Quem lê pede bytes por `slice` e por `stream`, e os dois contam como pedido.
+ */
+export class ArquivoQueMuda extends Blob {
+  #antes;
+  #depois;
+  #mudaApos;
+
+  /** Quantas vezes já pediram bytes ao arquivo. */
+  pedidos = 0;
+
+  /**
+   * @param {Blob} antes O arquivo.
+   * @param {Blob} [depois=antes] O que ele passa a ser.
+   * @param {number} [mudaApos=Infinity] Quantos pedidos ainda são do primeiro.
+   */
+  constructor(antes, depois = antes, mudaApos = Infinity) {
+    super([antes]);
+    this.#antes = antes;
+    this.#depois = depois;
+    this.#mudaApos = mudaApos;
+  }
+
+  /** @returns {Blob} O arquivo que atende o próximo pedido. */
+  #atender() {
+    this.pedidos += 1;
+    return this.pedidos > this.#mudaApos ? this.#depois : this.#antes;
+  }
+
+  /**
+   * @param {number} [inicio] O primeiro byte.
+   * @param {number} [fim] O que vem depois do último.
+   * @returns {Blob} O trecho.
+   */
+  slice(inicio, fim) {
+    return this.#atender().slice(inicio, fim);
+  }
+
+  /** @returns {ReadableStream<any>} O fluxo. */
+  stream() {
+    return this.#atender().stream();
+  }
+}

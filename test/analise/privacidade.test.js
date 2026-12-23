@@ -89,7 +89,7 @@ describe("os valores da planilha", () => {
     }
     // A coluna foi mesmo olhada: o silêncio não é o de uma planilha que ninguém analisou.
     assert.deepEqual(item.tabelas[0]?.colunas[0]?.achados, [
-      { tipo: "cpf", veredito: "coluna", celulas: 1 },
+      { tipo: "cpf", veredito: "coluna", celulas: 1, distintos: { total: 1 } },
     ]);
   });
 

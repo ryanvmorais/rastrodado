@@ -12,7 +12,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
 
-> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento das colunas de CPF e de CNPJ. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento das colunas de CPF e de CNPJ, com a contagem de pessoas. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -26,7 +26,7 @@ O que ele não lê, ele diz:
 - **Aviso, com a aba:** comentários, caixas de texto, imagens e gráficos. Só as células são lidas.
 - **Leitura incompleta:** se o arquivo está danificado ou passa de um limite do leitor, sai o que foi lido, com essa marca.
 
-Com a planilha aberta, o [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js) diz quais colunas são de CPF ou de CNPJ. Ele julga a coluna inteira, não o valor: ela é de um tipo quando mais da metade das células preenchidas é dele, seja qual for o nome dela. O resultado traz posições e contagens, nunca o valor de uma célula, e omite o nome da coluna que contém um CPF ou um CNPJ. Ele ainda não acha o documento no meio de um texto, não procura e-mail nem telefone e não conta as pessoas.
+Com a planilha aberta, o [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js) diz quais colunas são de CPF ou de CNPJ e de quantas pessoas são os dados. Ele julga a coluna inteira, não o valor: ela é de um tipo quando mais da metade das células preenchidas é dele, seja qual for o nome dela. As pessoas são os CPFs diferentes do arquivo inteiro: o que se repete em outra linha, coluna ou aba, com ou sem pontuação, conta uma vez. Sem nenhuma coluna de CPF, ele diz que não há como contar pessoas, em vez de dizer zero. O resultado traz posições e contagens, nunca o valor de uma célula, e omite o nome da coluna que contém um CPF ou um CNPJ. Ele ainda não acha o documento no meio de um texto nem procura e-mail e telefone.
 
 O motor roda igual no navegador e no Node, sem biblioteca e sem build: o arquivo do repositório é o que se executa, e qualquer pessoa pode lê-lo.
 

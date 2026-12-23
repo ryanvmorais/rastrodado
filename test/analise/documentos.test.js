@@ -25,13 +25,18 @@ import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/
 /** @import { AbaMontada } from "../ajudas/montar-xlsx.js" */
 
 /**
- * Escreve o achado esperado numa coluna do tipo.
+ * Escreve o achado esperado numa coluna do tipo em que nenhum documento se repete.
  *
  * @param {Tipo} tipo O tipo.
  * @param {number} celulas Quantas células são dele.
  * @returns {Achado} O achado.
  */
-const coluna = (tipo, celulas) => ({ tipo, veredito: "coluna", celulas });
+const coluna = (tipo, celulas) => ({
+  tipo,
+  veredito: "coluna",
+  celulas,
+  distintos: { total: celulas },
+});
 
 /**
  * Repete um texto numa lista.

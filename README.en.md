@@ -12,7 +12,7 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is meant for people who look after these spreadsheets and do not write code, and for the data protection officer (DPO) who needs to know what was in a file. It is also for people who write code and want the same answer in a script: there is a single engine, in JavaScript, for the browser and for Node.
 
-> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation (the guarantees below, with tests) and three parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number), the reading of CSV and XLSX spreadsheets and the recognition of CPF and CNPJ columns. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation (the guarantees below, with tests) and three parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number), the reading of CSV and XLSX spreadsheets and the recognition of CPF and CNPJ columns, with a count of people. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 
@@ -26,7 +26,7 @@ What it does not read, it tells you:
 - **Warned about, with the sheet:** comments, text boxes, images and charts. Only cells are read.
 - **Incomplete reading:** if the file is damaged or goes over one of the reader's limits, you get what was read, marked as incomplete.
 
-Once the spreadsheet is open, [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js) tells you which columns hold CPFs or CNPJs. It judges the whole column, not the single value: a column is of a given type when more than half of its filled cells are, whatever its name says. The result has positions and counts, never the value of a cell, and it leaves out the name of a column that contains a CPF or a CNPJ. It does not yet find a document in the middle of a text, look for emails or phone numbers, or count people.
+Once the spreadsheet is open, [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js) tells you which columns hold CPFs or CNPJs, and how many people the data belongs to. It judges the whole column, not the single value: a column is of a given type when more than half of its filled cells are, whatever its name says. People are the different CPFs in the whole file: one that shows up again in another row, column or sheet, with or without punctuation, counts once. With no CPF column, it says there is no way to count people, instead of saying zero. The result has positions and counts, never the value of a cell, and it leaves out the name of a column that contains a CPF or a CNPJ. It does not yet find a document in the middle of a text or look for emails and phone numbers.
 
 The engine runs the same way in the browser and in Node, with no libraries and no build step: the file in the repository is the one that runs, and anyone can read it.
 

@@ -11,6 +11,7 @@ import { comoTexto } from "../planilha/cabecalho.js";
 import { PROCURADOS, tipoDaCelula } from "./formas.js";
 
 /** @import { Valor } from "../planilha/tabela.js" */
+/** @import { Contagem } from "./distintos.js" */
 /** @import { Tipo } from "./formas.js" */
 
 /**
@@ -18,6 +19,7 @@ import { PROCURADOS, tipoDaCelula } from "./formas.js";
  * @property {Tipo} tipo O que foi achado.
  * @property {"coluna"} veredito A coluna é do tipo.
  * @property {number} celulas As células que são, inteiras, do tipo.
+ * @property {Contagem} distintos Quantos valores diferentes há nelas.
  */
 
 /**
@@ -55,6 +57,7 @@ export const contarCelula = (contadores, valor) => {
  *
  * @param {Contadores} contadores Os contadores, depois da última linha.
  * @returns {Achado[]} Os tipos da coluna, na ordem dos procurados; vazia se ela não é de nenhum.
+ *   Os distintos saem zerados: só com o veredito dado se sabe quais valores contar.
  */
 export const julgar = ({ preenchidas, celulas }) => {
   /**
@@ -71,5 +74,10 @@ export const julgar = ({ preenchidas, celulas }) => {
     const soma = presentes.reduce((total, tipo) => total + celulas[tipo], 0);
     if (saoMaioria(soma)) tipos = presentes;
   }
-  return tipos.map((tipo) => ({ tipo, veredito: "coluna", celulas: celulas[tipo] }));
+  return tipos.map((tipo) => ({
+    tipo,
+    veredito: "coluna",
+    celulas: celulas[tipo],
+    distintos: { total: 0 },
+  }));
 };

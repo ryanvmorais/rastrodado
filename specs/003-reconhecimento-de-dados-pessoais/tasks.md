@@ -41,12 +41,12 @@ PR: 1 de 1.
 
 Entrega: cada arquivo sai com os CPFs e CNPJs distintos e com o total de pessoas, na base CPF.
 
-- [ ] `distintos.js`: a tabela de números, exata para CPF e CNPJ numérico e com código de 53 bits para CNPJ com letras. — RF-13, ADR-4
-- [ ] `analisar-planilhas.js`: a segunda leitura, que não acontece se a primeira não achou nada; os distintos por coluna e por arquivo. — RF-13, ADR-1
-- [ ] `pessoas.js`: a base CPF, e `null` em vez de zero quando não há base. — RF-14
-- [ ] `test/analise/contagem.test.js`: o mesmo CPF em linhas, colunas e abas diferentes, com e sem pontuação; planilha só com CNPJ; uma tabela que cresce várias vezes sem perder nem repetir valor. — RF-13, RF-14
-- [ ] Medida no Chrome com 100 mil e com 1 milhão de linhas, com o resultado nas notas do `design.md`. Se passar de 5 s ou de 1 GB, o ADR-1 e o ADR-5 são revistos antes da Etapa 3. — RNF-01, RNF-02
-- [ ] Portão.
+- [x] `distintos.js`: a tabela de números, exata para CPF e CNPJ numérico e com código de 53 bits para CNPJ com letras. — RF-13, ADR-4
+- [x] `analisar-planilhas.js`: a segunda leitura, que não acontece se a primeira não achou nada; os distintos por coluna e por arquivo. — RF-13, ADR-1
+- [x] `pessoas.js`: a base CPF, e `null` em vez de zero quando não há base. — RF-14
+- [x] `test/analise/contagem.test.js`: o mesmo CPF em linhas, colunas e abas diferentes, com e sem pontuação; planilha só com CNPJ; uma tabela que cresce várias vezes sem perder nem repetir valor. — RF-13, RF-14
+- [x] Medida no Chrome com 100 mil e com 1 milhão de linhas, com o resultado nas notas do `design.md`. Se passar de 5 s ou de 1 GB, o ADR-1 e o ADR-5 são revistos antes da Etapa 3. — RNF-01, RNF-02
+- [x] Portão: verde, com 1016 testes, 68 deles da análise.
 
 ## Etapa 3 — No meio dos valores
 
