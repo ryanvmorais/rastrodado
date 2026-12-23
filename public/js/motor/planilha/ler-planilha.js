@@ -83,13 +83,13 @@ async function* lerCsv(blob, tabela, limites) {
   try {
     const amostra = await lerAmostra(textos, limites);
     if (amostra.falha !== null && amostra.texto === "") throw amostra.falha;
-    const recusa = recusaDoTexto(amostra.texto);
+    const recusa = recusaDoTexto(amostra.texto, codificacao);
     if (recusa !== null) throw new ArquivoRecusado(recusa);
 
     const { separador, indicado } = descobrirSeparador(amostra.texto, limites);
     yield { tipo: "arquivo", formato: "csv", codificacao, separador };
 
-    const leitor = criarLeitorDeLinhas(separador);
+    const leitor = criarLeitorDeLinhas(separador, limites, tabela.aspas);
     // A linha da indicação `sep=` conta na numeração, mas não é da tabela.
     const daTabela = (/** @type {LinhaLida[]} */ lidas) =>
       indicado ? lidas.filter(({ linha }) => linha.numero > 1) : lidas;
@@ -98,7 +98,7 @@ async function* lerCsv(blob, tabela, limites) {
     // A linha cortada pela falha fica de fora: um valor pela metade não é o do arquivo.
     if (amostra.falha !== null) throw amostra.falha;
     for await (const texto of textos) yield* tabela.receber(daTabela(leitor.ler(texto)));
-    yield* tabela.receber(daTabela([leitor.terminar()]));
+    yield* tabela.receber(daTabela(leitor.terminar()));
     yield* tabela.fechar();
   } finally {
     // Quem para nos primeiros eventos ainda não entrou no `for await`, que faria isto sozinho.

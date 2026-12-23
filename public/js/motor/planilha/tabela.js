@@ -11,8 +11,9 @@
 import { criarAvisos } from "./avisos.js";
 import { acharCabecalho, comoTexto } from "./cabecalho.js";
 
-/** @import { Aviso, Avisos, CodigoDeFalha } from "./avisos.js" */
+/** @import { Aviso, CodigoContado, CodigoDeFalha } from "./avisos.js" */
 /** @import { Cabecalho } from "./cabecalho.js" */
+/** @import { OuvinteDeAspas } from "./csv/linhas.js" */
 /** @import { Limites } from "./limites.js" */
 
 /**
@@ -79,7 +80,9 @@ import { acharCabecalho, comoTexto } from "./cabecalho.js";
  * @property {() => Generator<EventoDaTabela, void, undefined>} fechar Entrega o que falta e o fim.
  * @property {(codigo: CodigoDeFalha) => Generator<EventoDaTabela, void, undefined>} interromper
  *   Fecha a tabela como incompleta, com o que já foi lido.
- * @property {Avisos["contar"]} contar Soma a um aviso da tabela o que só quem lê os bytes vê.
+ * @property {(codigo: CodigoContado, quantidade: number) => void} contar Soma a um aviso da tabela
+ *   o que só quem lê os bytes vê.
+ * @property {OuvinteDeAspas} aspas Recebe o que só quem divide o texto em células vê.
  * @property {() => boolean} temLinhas `true` se já chegou alguma linha preenchida.
  */
 
@@ -103,7 +106,7 @@ const contarCaracteres = ({ valores }) =>
  * @returns {Tabela} A tabela, ainda sem linhas.
  */
 export const criarTabela = (aba, nome, limites) => {
-  const avisos = criarAvisos(aba);
+  const avisos = criarAvisos(aba, limites);
   let larguraEsperada = 0;
 
   /**
@@ -237,6 +240,12 @@ export const criarTabela = (aba, nome, limites) => {
     fechar,
     interromper,
     contar: avisos.contar,
+    aspas: {
+      aoAcharSemPar: avisos.apontarAspa,
+      aoIgnorar: (linha) => {
+        avisos.registrar({ codigo: "aspas-ignoradas", aba, linha });
+      },
+    },
     temLinhas: () => ultimaLinha !== null,
   };
 };

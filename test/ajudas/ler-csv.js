@@ -31,11 +31,14 @@ export const ler = (texto, reducoes) => juntarEventos(lerPlanilha(new Blob([text
  * @param {number} caracteresDaAmostra O tamanho da primeira linha, que precisa ter o separador. Com
  *   a amostra de sempre, o arquivo inteiro caberia nela e chegaria às células de uma vez, mesmo
  *   entregue byte a byte.
+ * @param {Partial<Limites>} [reducoes={}] Limites menores, nas duas leituras.
  * @returns {Promise<Leitura>} O resultado.
  */
-export const lerBytesDosDoisJeitos = async (bytes, caracteresDaAmostra) => {
-  const inteiro = await juntarEventos(lerPlanilha(new Blob([bytes])));
-  const aosPoucos = await juntarEventos(lerPlanilha(byteAByte(bytes), { caracteresDaAmostra }));
+export const lerBytesDosDoisJeitos = async (bytes, caracteresDaAmostra, reducoes = {}) => {
+  const inteiro = await juntarEventos(lerPlanilha(new Blob([bytes]), reducoes));
+  const aosPoucos = await juntarEventos(
+    lerPlanilha(byteAByte(bytes), { ...reducoes, caracteresDaAmostra }),
+  );
   assert.deepEqual(aosPoucos, inteiro);
   return inteiro;
 };
@@ -44,12 +47,13 @@ export const lerBytesDosDoisJeitos = async (bytes, caracteresDaAmostra) => {
  * Lê um texto em UTF-8 de uma vez e um byte por vez, e confere que dá no mesmo.
  *
  * @param {string} texto O conteúdo.
+ * @param {Partial<Limites>} [reducoes] Limites menores, nas duas leituras.
  * @returns {Promise<Leitura>} O resultado.
  */
-export const lerDosDoisJeitos = async (texto) => {
+export const lerDosDoisJeitos = async (texto, reducoes) => {
   const primeiraQuebra = texto.search(/[\r\n]/);
   assert.ok(primeiraQuebra > 0, "o texto precisa de uma primeira linha com quebra");
-  return lerBytesDosDoisJeitos(new TextEncoder().encode(texto), primeiraQuebra);
+  return lerBytesDosDoisJeitos(new TextEncoder().encode(texto), primeiraQuebra, reducoes);
 };
 
 /**

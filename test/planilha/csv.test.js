@@ -3,7 +3,8 @@
  *
  * Tudo é observado por `lerPlanilha`: as partes internas podem mudar de lugar sem mudar um teste.
  * As planilhas são escritas aqui, com dados inventados. O papel da primeira linha é tema do
- * `cabecalho.test.js`: aqui se confere `todas`, que não depende dele.
+ * `cabecalho.test.js`: aqui se confere `todas`, que não depende dele. A aspa fora de lugar é tema
+ * do `aspas.test.js`.
  */
 
 // @ts-check
@@ -145,13 +146,42 @@ describe("o separador", () => {
   }
 
   it("é o que dá mais colunas, se dois dividem o mesmo número de linhas", async () => {
-    const leitura = await ler("a,b;c;d\ne,f;g;h\n");
-    assert.equal(leitura.arquivo?.separador, ";");
+    // O título deixa a primeira linha fora da conta, e o ponto e vírgula vem antes na preferência.
+    const leitura = await ler("Clientes\na;b,c,d\ne;f,g,h\n");
+    assert.equal(leitura.arquivo?.separador, ",");
   });
 
   it("é o que divide mais linhas, mesmo com menos colunas", async () => {
     const leitura = await ler("a,b,c;x\nd,e,f;y\ng;z\n");
     assert.equal(leitura.arquivo?.separador, ";");
+  });
+
+  describe("entre a vírgula dos decimais e o ponto e vírgula", () => {
+    /**
+     * Escreve uma tabela em que a vírgula divide toda linha de dados, e o ponto e vírgula, não.
+     *
+     * @param {number} certas Quantas linhas têm as três células.
+     * @param {number} tortas Quantas perderam uma.
+     * @returns {string} O arquivo.
+     */
+    const comDecimais = (certas, tortas) =>
+      "nome;cidade;valor\n" + "Ana;Recife;1,50\n".repeat(certas) + "Ana;1,50\n".repeat(tortas);
+
+    it("é o que já divide a linha dos nomes, com até um quinto das linhas a menos", async () => {
+      assert.equal((await ler(comDecimais(7, 3))).arquivo?.separador, ";");
+      // Uma linha a menos, e o mais votado vence.
+      assert.equal((await ler(comDecimais(6, 4))).arquivo?.separador, ",");
+    });
+
+    it("não é a vírgula por causa de um título que também a tem", async () => {
+      const leitura = await ler(`Recife, PE\n${comDecimais(5, 0)}`);
+      assert.equal(leitura.arquivo?.separador, ";");
+    });
+
+    it("não é a vírgula por dar mais colunas, se ela não divide a linha dos nomes", async () => {
+      const leitura = await ler("nome;obs\n" + "Ana;a, b, c\n".repeat(5));
+      assert.equal(leitura.arquivo?.separador, ";");
+    });
   });
 
   it("não se decide pelas linhas em branco", async () => {
@@ -238,13 +268,6 @@ describe("as aspas", () => {
     const { todas, fim } = unicaTabela(await lerDosDoisJeitos('a;b\n"";x\ny;""\n""'));
     assert.deepEqual(todas, [linha(1, ["a", "b"]), linha(2, ["", "x"]), linha(3, ["y", ""])]);
     assert.deepEqual(fim.avisos, []);
-  });
-
-  it("soltas ou sem par não fazem sumir nenhum caractere", async () => {
-    const solta = unicaTabela(await lerDosDoisJeitos('a;b\n"TV 32" nova";x\n'));
-    assert.deepEqual(solta.todas, [linha(1, ["a", "b"]), linha(2, ['TV 32" nova', "x"])]);
-    const semPar = unicaTabela(await lerDosDoisJeitos('a;b\ny;"x;z\nw'));
-    assert.deepEqual(semPar.todas, [linha(1, ["a", "b"]), linha(2, ["y", '"x;z\nw'])]);
   });
 
   it("fecham a última célula de um arquivo sem quebra no fim", async () => {

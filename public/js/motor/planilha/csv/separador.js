@@ -15,28 +15,44 @@ const CANDIDATOS = [";", ",", "\t", "|"];
 // tem outro papel.
 const INDICACAO = /^sep=([^"\r\n])(?=[\r\n]|$)/i;
 
+// A parte das linhas do mais votado que basta para um candidato mais largo tomar o lugar dele. A
+// folga é para as linhas estragadas por uma aspa perdida.
+const PARTE_DAS_LINHAS = 0.8;
+
+/**
+ * @typedef {object} Divisao
+ * @property {number} largura A largura mais comum das linhas.
+ * @property {number} linhas Quantas a têm.
+ * @property {boolean} desdeAPrimeira `true` se a primeira linha preenchida já a tem.
+ */
+
+// Aqui o arquivo é só experimentado: quem avisa é a leitura de verdade.
+const SEM_OUVINTE = { aoAcharSemPar: () => {}, aoIgnorar: () => {} };
+
 /**
  * Acha a largura mais comum das linhas da amostra, lidas com um separador.
  *
  * @param {string} amostra O começo do arquivo.
  * @param {string} separador O candidato.
  * @param {Limites} limites Os limites da leitura.
- * @returns {{ largura: number, linhas: number }} A largura e quantas linhas a têm. No empate, a
- *   maior: um título de uma célula só não esconde a tabela abaixo dele.
+ * @returns {Divisao} O resultado. No empate, vale a largura maior: um título de uma célula só não
+ *   esconde a tabela abaixo dele.
  */
 const larguraMaisComum = (amostra, separador, limites) => {
-  const leitor = criarLeitorDeLinhas(separador);
-  const lidas = leitor.ler(amostra);
+  const leitor = criarLeitorDeLinhas(separador, limites, SEM_OUVINTE);
   // A amostra pode acabar no meio de uma linha, que sairia mais estreita do que é. Numa amostra de
   // 300 linhas, uma a mais não decide; num arquivo de uma linha só, ela é tudo o que há.
-  lidas.push(leitor.terminar());
+  const lidas = [...leitor.ler(amostra), ...leitor.terminar()];
 
   /** @type {Map<number, number>} */
   const porLargura = new Map();
+  let primeira = 0;
   for (const { linha, largura } of lidas.slice(0, limites.linhasDaAmostra)) {
     // A linha sem nada não diz nada; a que só tem separadores já mostra qual é ele.
     const vazia = largura === 1 && linha.posicoes.length === 0;
-    if (!vazia) porLargura.set(largura, (porLargura.get(largura) ?? 0) + 1);
+    if (vazia) continue;
+    primeira ||= largura;
+    porLargura.set(largura, (porLargura.get(largura) ?? 0) + 1);
   }
 
   let maisComum = { largura: 1, linhas: 0 };
@@ -44,7 +60,7 @@ const larguraMaisComum = (amostra, separador, limites) => {
     const empate = linhas === maisComum.linhas && largura > maisComum.largura;
     if (linhas > maisComum.linhas || empate) maisComum = { largura, linhas };
   }
-  return maisComum;
+  return { ...maisComum, desdeAPrimeira: primeira === maisComum.largura };
 };
 
 /**
@@ -59,18 +75,23 @@ export const descobrirSeparador = (amostra, limites) => {
   const indicacao = INDICACAO.exec(amostra);
   if (indicacao?.[1] !== undefined) return { separador: indicacao[1], indicado: true };
 
-  /** @type {string | null} */
-  let separador = null;
-  let melhor = { largura: 1, linhas: 0 };
-  for (const candidato of CANDIDATOS) {
-    const atual = larguraMaisComum(amostra, candidato, limites);
-    // Se o mais comum é uma célula por linha, o candidato só aparece dentro de alguns textos.
-    if (atual.largura === 1) continue;
-    const empate = atual.linhas === melhor.linhas && atual.largura > melhor.largura;
-    if (atual.linhas > melhor.linhas || empate) {
-      separador = candidato;
-      melhor = atual;
-    }
-  }
-  return { separador, indicado: false };
+  // Se o mais comum é uma célula por linha, o candidato só aparece dentro de alguns textos.
+  const divisoes = CANDIDATOS.map((separador) => ({
+    separador,
+    ...larguraMaisComum(amostra, separador, limites),
+  })).filter(({ largura }) => largura > 1);
+  // A ordenação mantém a ordem de preferência entre os que empatam em tudo.
+  divisoes.sort((a, b) => b.linhas - a.linhas || b.largura - a.largura);
+  const [maisVotado] = divisoes;
+  if (maisVotado === undefined) return { separador: null, indicado: false };
+
+  // Numa coluna de valores como "1,50", a vírgula divide todas as linhas de dados, e o separador
+  // perde as estragadas. Mas ela não divide a linha dos nomes, e dá menos colunas.
+  const daPrimeira = divisoes.find(
+    ({ largura, linhas, desdeAPrimeira }) =>
+      desdeAPrimeira &&
+      largura > maisVotado.largura &&
+      linhas >= maisVotado.linhas * PARTE_DAS_LINHAS,
+  );
+  return { separador: (daPrimeira ?? maisVotado).separador, indicado: false };
 };
