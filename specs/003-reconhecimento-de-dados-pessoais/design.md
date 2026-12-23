@@ -374,6 +374,10 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 6. **O telefone só com espaços ou pontos entre as partes conta como solto (RF-04).** `11 98765 4321` não tem nenhuma das marcas da tabela das formas, nem é só algarismos. Ele vale na célula inteira, e não no meio de um texto, onde pode ser uma sequência de números quaisquer.
 7. **A maiúscula também separa as palavras de um nome (RF-04, RF-11).** Em `foneCliente` e `nrCel`, comuns em exportação de sistema, `fone` e `cel` são palavras. Sem isso, uma coluna de telefones sem DDD com um nome desses passaria por limpa.
 8. **No limite, só fica parcial a contagem que perdeu um valor (ADR-5).** O ADR fala em todas as contagens abertas. A que já tinha os valores que chegaram depois dele está completa, e dizer o contrário tiraria a certeza de um número certo.
+9. **O documento emendado a uma palavra é achado (RF-09).** A fronteira das formas recusa qualquer letra colada, e planilhas reais trazem `CNPJ` sem o espaço e o CPF no fim de um nome que o sistema de origem cortou. Com todos os pontos, a barra e o hífen, ele vale colado a qualquer letra. Sem pontuação, só a três letras ou mais, e como solto: uma ou duas são o prefixo de um código.
+10. **O CPF e o CNPJ digitados à mão também são achados (RF-01, RF-02, RF-09).** Em `99,999,999/9999-99` e `999 999 999-99`, a vírgula ou o espaço está no lugar do ponto, e a barra ou o hífen ainda marca o documento. Só com espaços, ele conta como solto. O nome de uma coluna ou de uma aba com essas escritas também é omitido (RF-18).
+11. **O nome que anuncia CPF ou CNPJ faz o número curto contar para a maioria (RF-05).** O design a contava sem os recuperados, e uma coluna em que todos os documentos perderam os zeros passava por limpa. O requisito mudou junto, com o nome e os valores exigidos ao mesmo tempo.
+12. **`fax` também anuncia telefone, e o nome com `ddd` não gera o aviso de telefone (RF-04, RF-11).** Quem separa o DDD numa coluna não errou o nome dela. O nome continua ajudando a reconhecer o telefone.
 
 ## Notas de implementação
 
@@ -386,6 +390,16 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 - **Etapa 5, nome desmentido:** sai um aviso por tipo anunciado que a coluna não tem, e a coluna sem nenhum valor não gera aviso.
 - **Etapa 6:** com uma leitura interrompida só na segunda vez, `celulas` é da primeira leitura, inteira, e os distintos são os que a segunda alcançou, como parciais. O arquivo que não pode mais ser lido na segunda sai como recusado. Nos casos hostis, 200 mil caracteres de cada forma difícil levam até 0,2 s no Node.
 - **Etapa 7:** Chromium 160, Firefox 162 e WebKit 27.2 deram o mesmo resultado do Node, lendo os arquivos do disco e em pedaços de 4.099 bytes. São um CSV e um XLSX de 3 mil pessoas cada, com mil em comum escritas de outro jeito, e 17 CSVs com uma célula e um nome de coluna de 100 mil caracteres, um de cada forma difícil. Neles, o dado vem só no fim, e um navegador que desistisse da busca no meio não o acharia. Os 12 testes levam cerca de 17 s. A página que recebe o motor é a mesma do teste do leitor.
+- **Etapa 8, ensaio:** 220 CSVs públicos diferentes, já usados no desenvolvimento do leitor e cortados perto dos 6 MB; 3 não são planilhas e foram recusados. Os outros têm 3.553 colunas. Cada coluna listada foi conferida pelo formato dos valores, e as não listadas, pelo nome e por formas mais largas do que as do motor.
+
+  |                                          | Antes | Depois |
+  | ---------------------------------------- | ----- | ------ |
+  | Colunas listadas                         | 134   | 141    |
+  | Listadas por engano                      | 1     | 0      |
+  | Com dado do tipo procurado, não listadas | 13    | 5      |
+
+  O engano era uma lista de coordenadas, em que o parêntese de abertura fazia do número um telefone; o do código do país agora só vale com o par. As cinco que ainda escapam saem com o aviso do nome: quatro têm telefones, mas a maioria é de números antigos, de 7 algarismos, e uma tem uma máscara de CPF em grupos que não são os dele. Uma das listadas tem um CPF só, sem pontuação, que não há como confirmar. As duas leituras dos arquivos levaram o mesmo tempo antes e depois dos ajustes.
+
 - **Medida da Etapa 2 (RNF-01, RNF-02):** planilhas sintéticas de 7 colunas, duas delas de CPF, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba.
 
   | Linhas   | Medidas | Tempo         | Pico de memória | Meta     |

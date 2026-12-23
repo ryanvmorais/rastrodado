@@ -97,6 +97,38 @@ describe("as formas de um documento", () => {
       valor: pontuarCnpj(CNPJ_COM_LETRAS).toLowerCase(),
       tipo: "cnpj",
     },
+    // Digitados à mão.
+    {
+      caso: "o CPF com espaços e o hífen",
+      valor: pontuarCpf(CPF).replaceAll(".", " "),
+      tipo: "cpf",
+    },
+    { caso: "o CPF só com espaços", valor: pontuarCpf(CPF).replace(/[.-]/g, " "), tipo: "cpf" },
+    {
+      caso: "o CNPJ com vírgulas",
+      valor: pontuarCnpj(CNPJ).replaceAll(".", ","),
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ com um espaço depois do ponto",
+      valor: pontuarCnpj(CNPJ).replace(".", ". "),
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ com um espaço no lugar do hífen",
+      valor: pontuarCnpj(CNPJ).replace("-", " "),
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ com um espaço depois do hífen",
+      valor: pontuarCnpj(CNPJ).replace("-", "- "),
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ só com espaços",
+      valor: pontuarCnpj(CNPJ).replace(/[./-]/g, " "),
+      tipo: "cnpj",
+    },
   ];
   for (const { caso, valor, tipo } of reconhecidas) {
     it(`reconhece ${caso}`, async () => {

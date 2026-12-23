@@ -54,6 +54,8 @@ const repetir = (quantidade, texto) => Array.from({ length: quantidade }, () => 
 const [CPF = "", OUTRO_CPF = ""] = montarCpfs(2);
 const [CNPJ = ""] = montarCnpjs(1);
 const [CNPJ_COM_LETRAS = ""] = montarCnpjs(1, "Z7");
+// As mesmas posições de uma sigla e um CPF.
+const [CNPJ_COM_TRES_LETRAS = ""] = montarCnpjs(1, "ABC");
 
 // ---------------------------------------------------------------------------
 // NO MEIO DE UM TEXTO
@@ -167,6 +169,38 @@ describe("as fronteiras de um documento", () => {
       tipo: "cpf",
       quantos: 2,
     },
+    // Emendados a uma palavra.
+    { caso: "o CPF solto emendado a um nome", valor: `Ana Souza${CPF}`, tipo: "cpf" },
+    { caso: "o CPF solto emendado a uma sigla", valor: `CPF${CPF}`, tipo: "cpf" },
+    { caso: "o CPF solto antes de uma palavra", valor: `é ${CPF}titular`, tipo: "cpf" },
+    { caso: "o CNPJ solto emendado a uma sigla", valor: `CNPJ${CNPJ}, matriz`, tipo: "cnpj" },
+    {
+      caso: "o CNPJ com três letras no começo",
+      valor: `loja ${CNPJ_COM_TRES_LETRAS}`,
+      tipo: "cnpj",
+    },
+    { caso: "o CPF pontuado emendado a uma letra", valor: `N${pontuarCpf(CPF)}`, tipo: "cpf" },
+    {
+      caso: "o CPF pontuado antes de uma palavra",
+      valor: `é ${pontuarCpf(CPF)}titular`,
+      tipo: "cpf",
+    },
+    { caso: "o CNPJ pontuado emendado a uma letra", valor: `N${pontuarCnpj(CNPJ)}`, tipo: "cnpj" },
+    {
+      caso: "o CNPJ pontuado antes de uma palavra",
+      valor: `loja ${pontuarCnpj(CNPJ)}administrada`,
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ com vírgulas numa frase",
+      valor: `loja (${pontuarCnpj(CNPJ).replaceAll(".", ",")}), matriz`,
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CPF só com espaços numa frase",
+      valor: `Ana ${pontuarCpf(CPF).replace(/[.-]/g, " ")} titular`,
+      tipo: "cpf",
+    },
   ];
   for (const { caso, valor, tipo, quantos = 1 } of achados) {
     it(`deixam achar ${caso}`, async () => {
@@ -178,10 +212,16 @@ describe("as fronteiras de um documento", () => {
   }
 
   for (const { caso, valor } of [
-    { caso: "o que vem colado a uma letra", valor: `cod${CPF}` },
+    { caso: "o que vem colado a duas letras", valor: `nf${CPF}` },
     { caso: "o que vem colado a uma letra com acento", valor: `não é${CPF}` },
-    { caso: "o que tem uma letra colada no fim", valor: `cod ${CPF}x` },
-    { caso: "o pontuado colado a uma letra", valor: `cod${pontuarCpf(CPF)}` },
+    { caso: "o que tem duas letras coladas no fim", valor: `cod ${CPF}br` },
+    { caso: "o CNPJ colado a duas letras", valor: `nf${CNPJ}` },
+    {
+      caso: "o que só tem o hífen, colado a uma palavra",
+      valor: `lote${CPF.slice(0, 9)}-${CPF.slice(9)}`,
+    },
+    { caso: "o emendado a uma palavra, com um algarismo a mais", valor: `cod${CPF}7` },
+    { caso: "o emendado a uma palavra, que segue num número", valor: `cod${CPF}.50` },
     { caso: "o que tem um algarismo a mais na frente", valor: `cod 7${CPF}` },
     { caso: "o que tem um algarismo a mais no fim", valor: `cod ${CPF}7` },
     { caso: "o pontuado com um algarismo a mais no fim", valor: `cod ${pontuarCpf(CPF)}7` },
@@ -225,6 +265,26 @@ describe("o número sem pontuação", () => {
         telefone: { total: 0, parcial: false },
       });
       assert.deepEqual(item.pessoas, { base: null, total: null, linhasForaDaBase: 0 });
+    });
+  }
+
+  for (const { escrita, escrever } of [
+    {
+      escrita: "só com espaços",
+      escrever: (/** @type {string} */ cpf) => cpf.replace(/[.-]/g, " "),
+    },
+    {
+      escrita: "emendado a uma palavra",
+      escrever: (/** @type {string} */ cpf) => `pedido${cpf.replace(/[.-]/g, "")}`,
+    },
+  ]) {
+    it(`também é coincidência ${escrita}, se poucos conferem`, async () => {
+      const cpfs = montarCpfs(5).map(pontuarCpf);
+      const codigos = cpfs.map((cpf, indice) =>
+        escrever(indice < 2 ? cpf : comVerificadorErrado(cpf)),
+      );
+      const { achados, coincidencias } = await analisarColuna(codigos);
+      assert.deepEqual({ achados, coincidencias }, { achados: [], coincidencias: 2 });
     });
   }
 

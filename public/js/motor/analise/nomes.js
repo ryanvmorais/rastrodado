@@ -5,7 +5,7 @@
  * quando pode ser o dado de alguém: aí a posição basta para achar a coluna.
  *
  * O que ele anuncia nunca decide sozinho o que há na coluna: ajuda a reconhecer o telefone sem DDD
- * e, se os valores são outra coisa, vira um aviso.
+ * e o documento sem os zeros à esquerda e, se os valores são outra coisa, vira um aviso.
  */
 
 // @ts-check
@@ -75,8 +75,22 @@ const ANUNCIOS = [
   { tipo: "cpf", padrao: /cpf/ },
   { tipo: "cnpj", padrao: /cnpj/ },
   { tipo: "email", padrao: /e-?mail|(?<![a-z])mail(?![a-z])/ },
-  { tipo: "telefone", padrao: /telefone|celular|whats|(?<![a-z])(?:fone|tel|cel)(?![a-z])/ },
+  { tipo: "telefone", padrao: /telefone|celular|whats|(?<![a-z])(?:fone|tel|cel|fax)(?![a-z])/ },
 ];
+
+/**
+ * Escreve um nome sem acento, em minúsculas e com as palavras separadas.
+ *
+ * @param {string} nome O nome.
+ * @returns {string} O nome, pronto para a procura.
+ */
+const simplificar = (nome) =>
+  nome
+    // Num nome como "foneCliente", a maiúscula separa as palavras.
+    .replace(/([a-z])(?=[A-Z])/g, "$1 ")
+    .normalize("NFD")
+    .replace(/\p{Mn}/gu, "")
+    .toLowerCase();
 
 /**
  * Diz que tipos um nome de coluna anuncia.
@@ -84,24 +98,11 @@ const ANUNCIOS = [
  * @param {string | null} nome O nome, também o que será omitido; `null` se não há.
  * @returns {TipoAnunciado[]} Os tipos; vazia se ele não anuncia nenhum.
  */
-const tiposAnunciados = (nome) => {
+export const tiposAnunciados = (nome) => {
   if (nome === null) return [];
-  const simples = nome
-    // Num nome como "foneCliente", a maiúscula separa as palavras.
-    .replace(/([a-z])(?=[A-Z])/g, "$1 ")
-    .normalize("NFD")
-    .replace(/\p{Mn}/gu, "")
-    .toLowerCase();
+  const simples = simplificar(nome);
   return ANUNCIOS.filter(({ padrao }) => padrao.test(simples)).map(({ tipo }) => tipo);
 };
-
-/**
- * Diz se o nome de uma coluna anuncia telefone.
- *
- * @param {string | null} nome O nome; `null` se não há.
- * @returns {boolean} `true` se anuncia.
- */
-export const anunciaTelefone = (nome) => tiposAnunciados(nome).includes("telefone");
 
 /**
  * Acha os tipos que o nome de uma coluna anuncia e os valores dela desmentem.
@@ -120,5 +121,7 @@ export const tiposDesmentidos = (nome, achados) => {
   if (documentos.some((tipo) => atendidos.has(tipo))) {
     for (const tipo of documentos) atendidos.add(tipo);
   }
+  // Em "DDD_TEL", o telefone pode estar na coluna ao lado: só o DDD já é o que o nome prometeu.
+  if (nome !== null && simplificar(nome).includes("ddd")) atendidos.add("telefone");
   return anunciados.filter((tipo) => !atendidos.has(tipo));
 };

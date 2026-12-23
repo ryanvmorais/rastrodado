@@ -439,6 +439,7 @@ describe("o telefone no meio de um texto", () => {
     { caso: "sem o DDD", valor: "ligar para 98765-4321" },
     { caso: "sem a pontuação", valor: "ligar para 11987654321" },
     { caso: "só com espaços", valor: "ligar para 11 98765 4321" },
+    { caso: "na lista de pontos de um mapa", valor: "LINHA ((55119.87654321 7400000.5" },
   ]) {
     it(`não é achado ${caso}, mesmo com o nome da coluna`, async () => {
       const { achados, preenchidas } = await analisarColuna([valor], "telefone");

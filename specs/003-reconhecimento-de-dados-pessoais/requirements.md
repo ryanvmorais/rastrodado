@@ -92,6 +92,9 @@ E "de quantas pessoas" não é a soma do que foi achado. A mesma pessoa tem CPF,
 - **Given** uma coluna em que a maioria dos valores é CNPJ, e outros só conferem com os zeros à esquerda de volta
   **When** a planilha é analisada
   **Then** vale o mesmo, com a contagem de CNPJ.
+- **Given** uma coluna cujo nome anuncia CPF ou CNPJ, e em que a maioria dos valores só confere com os zeros à esquerda de volta
+  **When** a planilha é analisada
+  **Then** ela é listada como coluna daquele tipo, com todos eles contados como recuperados.
 - **Given** um número curto que só conferiria com zeros à esquerda, numa coluna que não é de CPF nem de CNPJ, ou no meio de um texto
   **When** a planilha é analisada
   **Then** ele não conta como nenhum dos dois.
@@ -157,6 +160,9 @@ E "de quantas pessoas" não é a soma do que foi achado. A mesma pessoa tem CPF,
 - **Given** uma coluna cujo nome anuncia um dos tipos procurados, e cujos valores não são dele
   **When** a planilha é analisada
   **Then** ela não é listada como daquele tipo, e um aviso aponta a contradição, com a posição da coluna.
+- **Given** uma coluna cujo nome cita o DDD, como `DDD_TEL`, e que só guarda o DDD
+  **When** a planilha é analisada
+  **Then** nenhum aviso aponta contradição com telefone.
 - **Given** uma coluna de CPFs com um nome qualquer, ou sem nome
   **When** a planilha é analisada
   **Then** ela é listada como CPF: o nome não é condição.
@@ -272,11 +278,11 @@ Nenhuma.
 4. O CNPJ é listado, porque quem cuida da planilha quer saber que ele está lá, mas identifica uma empresa e não conta como pessoa.
 5. Os tipos não se somam no total de pessoas: a mesma pessoa contaria uma vez por tipo. O CPF vem primeiro na base porque é um por pessoa; e-mail e telefone podem ser compartilhados ou mais de um.
 6. No conjunto de arquivos vale uma base só, pela mesma razão: somar CPFs de um arquivo com e-mails de outro contaria duas vezes quem está nos dois.
-7. O zero à esquerda só volta quando a coluna confirma que é de CPF, porque completar qualquer número curto multiplicaria as coincidências.
+7. O zero à esquerda só volta quando a coluna confirma que é de CPF, porque completar qualquer número curto multiplicaria as coincidências. Se nenhum valor chegou inteiro, como numa lista de bancos, cujos CNPJs começam por zero, a confirmação vem do nome e da maioria que confere com os zeros, juntos.
 8. O CPF mascarado fica fora do total, porque os dígitos visíveis podem ser os mesmos em mais de uma pessoa.
 9. Há dois vereditos, coluna do tipo e tipo no meio dos valores, porque pedem ações diferentes: apagar a coluna ou revisar células.
 10. A coincidência é contada em vez de calada, para o resultado não esconder uma escolha que o motor fez.
-11. O nome da coluna nunca decide sozinho: ele pode estar errado, e a coluna mais perigosa é a que não se anuncia. No telefone sem DDD, ele e o formato são exigidos juntos.
+11. O nome da coluna nunca decide sozinho: ele pode estar errado, e a coluna mais perigosa é a que não se anuncia. No telefone sem DDD e no documento sem os zeros, ele e os valores são exigidos juntos.
 12. Com o cabeçalho incerto, o nome é omitido, porque a primeira linha pode ser a de uma pessoa. O custo aceito é que algumas tabelas só de texto mostram a posição no lugar do nome.
 13. O limite de 1 erro em 20 colunas listadas vale para arquivos inéditos, porque o acerto nos arquivos usados para ajustar as regras não diz nada sobre os outros.
 14. O telefone no meio de uma frase precisa de DDD e de pontuação, porque 8 a 11 dígitos soltos podem ser qualquer código.

@@ -17,7 +17,7 @@ import { abrirContagem, contarCelula, criarContadores, julgar } from "./coluna.j
 import { criarReserva } from "./distintos.js";
 import { PROCURADOS } from "./formas.js";
 import { VALORES_GUARDADOS } from "./limites.js";
-import { anunciaTelefone, nomeDaAba, nomeDaColuna, tiposDesmentidos } from "./nomes.js";
+import { nomeDaAba, nomeDaColuna, tiposAnunciados, tiposDesmentidos } from "./nomes.js";
 import { criarSoma, juntarSoma, passouDoLimite, totalizar } from "./soma.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "../planilha/avisos.js" */
@@ -164,7 +164,7 @@ const abrirTabela = (inicio) => {
    * @returns {Contadores} Os contadores dela, zerados.
    */
   const criarDaColuna = (indice) =>
-    criarContadores(anunciaTelefone(doCabecalho[indice]?.nome ?? null));
+    criarContadores(tiposAnunciados(doCabecalho[indice]?.nome ?? null));
 
   /** @type {TabelaAberta["contar"]} */
   const contar = (linhas) => {

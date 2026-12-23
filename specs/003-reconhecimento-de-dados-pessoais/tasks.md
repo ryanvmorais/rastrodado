@@ -121,9 +121,9 @@ PR: 1 de 1.
 
 Entrega: as regras ajustadas em arquivos que não entram no aceite.
 
-- [ ] Ensaio com os CSVs públicos já usados no desenvolvimento, fora do repositório: cada coluna listada e cada coluna não listada com nome ou formato suspeito é conferida, e só as contagens vão para as notas do `design.md`. — RNF-03, RNF-06
-- [ ] `formas.js`, `coluna.js` e `nomes.js`: os ajustes que o ensaio pedir, cada um com um teste que reproduz o caso com dados inventados. Mudança de comportamento de um requisito volta antes à aprovação. — RNF-03
-- [ ] Portão.
+- [x] Ensaio com os CSVs públicos já usados no desenvolvimento, fora do repositório: cada coluna listada e cada coluna não listada com nome ou formato suspeito é conferida, e só as contagens vão para as notas do `design.md`. — RNF-03, RNF-06
+- [x] `formas.js`, `coluna.js` e `nomes.js`: os ajustes que o ensaio pedir, cada um com um teste que reproduz o caso com dados inventados. Mudança de comportamento de um requisito volta antes à aprovação. — RNF-03
+- [x] Portão: verde, com 1447 testes, 499 deles da análise, e a análise nos três navegadores.
 
 ## Etapa 9 — Aceite e fechamento
 
