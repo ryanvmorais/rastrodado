@@ -1,6 +1,6 @@
 ---
 feature: Reconhecimento de dados pessoais nas colunas de uma planilha, com a contagem de pessoas
-status: aprovado
+status: em andamento
 date: 2026-12-23
 related:
   - 003-reconhecimento-de-dados-pessoais/requirements.md
@@ -23,15 +23,16 @@ PR: 1 de 1.
 
 Entrega: `analisarPlanilhas` lê cada arquivo uma vez e diz quais colunas são de CPF ou de CNPJ, sem contar distintos nem pessoas.
 
-- [ ] `formas.js`: CPF e CNPJ na célula inteira, marcados e soltos, em texto e em número. — RF-01, RF-02
-- [ ] `coluna.js`: os contadores e os passos 1 e 2 do veredito, com todas as colunas no resultado, também as ocultas e as além do cabeçalho. — RF-08, ADR-2, ADR-8
-- [ ] `nomes.js`: o nome da coluna e o da aba omitidos quando trazem um dado ou quando o cabeçalho é incerto. — RF-18
-- [ ] `analisar-planilhas.js`: um item por arquivo, a recusa com o motivo do leitor, os avisos dele repassados, `procurados`, a fronteira de erro com `falha-interna` e o segundo argumento que reduz os limites nos testes. — RF-07, RF-17, RF-19, ADR-6
-- [ ] `test/ajudas/montar-documentos.js` e `test/ajudas/juntar-analise.js`: colunas de documentos com os verificadores calculados ao rodar, e o resultado num objeto só. — RNF-06
-- [ ] `test/analise/documentos.test.js`: cada forma dos dois tipos, verificador errado, algarismo repetido, coluna mista, exatamente a metade e uma célula a mais, coluna e aba ocultas, e a mesma tabela em CSV e em XLSX. — RF-01, RF-02, RF-08
-- [ ] `test/analise/privacidade.test.js`: valores plantados na célula, no cabeçalho, no nome da aba e no título não aparecem no resultado, com o controle positivo no que o leitor entrega; o nome comum aparece. — RF-17, RF-18
-- [ ] `CLAUDE.md` e os dois README: a frase sobre o que existe no repositório passa a citar o reconhecimento de colunas de CPF e de CNPJ. — RF-07
-- [ ] Portão.
+- [x] `formas.js`: CPF e CNPJ na célula inteira, marcados e soltos, em texto e em número. — RF-01, RF-02
+- [x] `coluna.js`: os contadores e os passos 1 e 2 do veredito, com todas as colunas no resultado, também as ocultas e as além do cabeçalho. — RF-08, ADR-2, ADR-8
+- [x] `nomes.js`: o nome da coluna e o da aba omitidos quando trazem um dado ou quando o cabeçalho é incerto. — RF-18
+- [x] `analisar-planilhas.js`: um item por arquivo, a recusa com o motivo do leitor, os avisos dele repassados, `procurados`, a fronteira de erro com `falha-interna` e o segundo argumento que reduz os limites nos testes. — RF-07, RF-17, RF-19, ADR-6
+- [x] `test/ajudas/montar-documentos.js` e `test/ajudas/juntar-analise.js`: colunas de documentos com os verificadores calculados ao rodar, e o resultado num objeto só. — RNF-06
+- [x] `test/analise/documentos.test.js`: cada forma dos dois tipos, verificador errado, algarismo repetido, coluna mista, exatamente a metade e uma célula a mais, coluna e aba ocultas, e a mesma tabela em CSV e em XLSX. — RF-01, RF-02, RF-08
+- [x] `test/analise/privacidade.test.js`: valores plantados na célula, no cabeçalho, no nome da aba e no título não aparecem no resultado, com o controle positivo no que o leitor entrega; o nome comum aparece. — RF-17, RF-18
+- [x] `test/analise/entrada.test.js`: um item por arquivo, na ordem e só quando pedido, a recusa entre outros arquivos, os avisos do leitor e `procurados`. — RF-07, RF-19, ADR-6
+- [x] `CLAUDE.md` e os dois README: a frase sobre o que existe no repositório passa a citar o reconhecimento de colunas de CPF e de CNPJ. — RF-07
+- [x] Portão: verde, com 1005 testes, 57 deles da análise.
 
 ## Etapa 2 — De quantas pessoas
 

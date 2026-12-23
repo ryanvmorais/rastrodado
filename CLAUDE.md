@@ -8,7 +8,7 @@ O propósito do **Rastrodado** é dizer em quais colunas de uma planilha (CSV ou
 
 Stack: JavaScript puro (módulos ES, sem build e sem dependência em `public/`); Node 26 e pnpm 12 só para as ferramentas de desenvolvimento. Público, Apache-2.0, sem versão numerada.
 
-O que existe hoje é a fundação ([specs/001-fundacao/](specs/001-fundacao/)), com o portão de qualidade, as guardas de privacidade e o CI, e duas partes do motor: `public/js/motor/digitos.js`, que confere os dígitos verificadores de CPF e de CNPJ, e `public/js/motor/planilha/`, que lê CSV (também TSV e TXT) e XLSX (também XLSM) e entrega tabelas ([specs/002-leitor-de-planilhas/](specs/002-leitor-de-planilhas/)). XLS antigo, XLSB, ODS, arquivo com senha e HTML são recusados, cada um com o seu motivo. No XLSX, só as células são lidas, também as ocultas: comentários, caixas de texto, imagens e gráficos não são lidos, e geram um aviso. Não há página nem linha de comando no repositório.
+O que existe hoje é a fundação ([specs/001-fundacao/](specs/001-fundacao/)), com o portão de qualidade, as guardas de privacidade e o CI, e três partes do motor: `public/js/motor/digitos.js`, que confere os dígitos verificadores de CPF e de CNPJ; `public/js/motor/planilha/`, que lê CSV (também TSV e TXT) e XLSX (também XLSM) e entrega tabelas ([specs/002-leitor-de-planilhas/](specs/002-leitor-de-planilhas/)); e `public/js/motor/analise/`, que diz quais colunas são de CPF ou de CNPJ ([specs/003-reconhecimento-de-dados-pessoais/](specs/003-reconhecimento-de-dados-pessoais/), em andamento). A análise ainda não acha o documento no meio de um texto, não procura e-mail nem telefone e não conta pessoas. XLS antigo, XLSB, ODS, arquivo com senha e HTML são recusados, cada um com o seu motivo. No XLSX, só as células são lidas, também as ocultas: comentários, caixas de texto, imagens e gráficos não são lidos, e geram um aviso. Não há página nem linha de comando no repositório.
 
 ## Comandos comuns
 
@@ -47,23 +47,25 @@ As guardas são de dois tipos. As do **código** são regras do ESLint sobre `pu
 
 A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, nos ADRs do [design da fundação](specs/001-fundacao/design.md).
 
-| Vai mexer em…                                       | Leia antes                                                                                         |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                         |
-| o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                             |
-| o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs  |
-| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor              |
-| planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                        |
-| texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                    |
-| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas                                            |
-| um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                             |
-| o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação" |
-| uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada             |
+| Vai mexer em…                                       | Leia antes                                                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                                    |
+| o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                                        |
+| o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs             |
+| o reconhecimento (`public/js/motor/analise/`)       | o [design da spec 003](specs/003-reconhecimento-de-dados-pessoais/design.md): as formas, o veredito e os ADRs |
+| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor                         |
+| planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                                   |
+| texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                               |
+| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas                                                       |
+| um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                                        |
+| o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação"            |
+| uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada                        |
 
 ## Armadilhas que não podem regredir
 
 - ⚠️ **Nada sai do computador, nada fica guardado, nada vai ao console.** Em `public/**`, o lint recusa rede, armazenamento e `console`. Liberar uma delas é mudar a configuração numa spec, com o motivo: o `eslint-disable` no arquivo é ignorado de propósito.
 - ⚠️ **Texto da planilha é dado, não marcação.** A interface se monta com `createElement` e `textContent`; o lint recusa `innerHTML` e os parecidos.
+- ⚠️ **O resultado da análise não traz nenhum valor da planilha.** O único texto que sai é o nome da coluna ou da aba, e só depois de passar pelo `nomes.js`. O `test/analise/privacidade.test.js` procura no resultado inteiro.
 - ⚠️ **O motor não conhece a tela nem o Node.** Em `public/js/motor/**`, nada de `document`, `window`, `navigator`, `process`, `Buffer`, pacote ou import de fora da pasta.
 - ⚠️ **No ESLint, o bloco mais específico substitui as opções de uma regra, não as soma.** Um global proibido no site entra na lista `GLOBAIS_DO_SITE`, que o bloco do motor repete, e não direto no bloco do site, senão o motor perde a proibição.
 - ⚠️ **Nenhum dado de pessoa real no repositório.** Planilha só em `test/planilhas/`, inventada, em UTF-8 ou UTF-16 com BOM; CPF e CNPJ válidos, só os de `test/ajudas/ficticios.js`.
