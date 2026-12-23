@@ -13,7 +13,7 @@ import { lerPlanilha } from "../planilha/ler-planilha.js";
 import { abrirContagem, contarCelula, criarContadores, julgar } from "./coluna.js";
 import { criarDistintos, sortearSementes } from "./distintos.js";
 import { PROCURADOS } from "./formas.js";
-import { nomeDaAba, nomeDaColuna } from "./nomes.js";
+import { anunciaTelefone, nomeDaAba, nomeDaColuna, tiposDesmentidos } from "./nomes.js";
 import { contarPessoas, criarCombinacoes } from "./pessoas.js";
 
 /** @import { Aviso, MotivoDeRecusa } from "../planilha/avisos.js" */
@@ -23,7 +23,10 @@ import { contarPessoas, criarCombinacoes } from "./pessoas.js";
 /** @import { Achado, ContagemDaColuna, Contadores, Veredito } from "./coluna.js" */
 /** @import { Contagem, Distintos } from "./distintos.js" */
 /** @import { Tipo, TipoComDistintos } from "./formas.js" */
+/** @import { AvisoDeNome } from "./nomes.js" */
 /** @import { Pessoas } from "./pessoas.js" */
+
+/** @typedef {Aviso | AvisoDeNome} AvisoDaAnalise */
 
 /**
  * @typedef {object} ColunaAnalisada
@@ -47,7 +50,7 @@ import { contarPessoas, criarCombinacoes } from "./pessoas.js";
  * @property {number} totalDeLinhas As linhas de dados.
  * @property {ColunaAnalisada[]} colunas Todas, também as sem achado e as além do cabeçalho.
  * @property {Achado[]} foraDosDados O que há nas linhas acima do cabeçalho e no próprio cabeçalho.
- * @property {Aviso[]} avisos Os do leitor.
+ * @property {AvisoDaAnalise[]} avisos Os do leitor e, depois, os da análise.
  */
 
 /**
@@ -117,12 +120,21 @@ const abrirTabela = (inicio) => {
   /** @type {(Contadores | undefined)[]} */
   const contadores = [];
 
+  /**
+   * Cria os contadores de uma coluna, com o que o nome dela anuncia.
+   *
+   * @param {number} indice A posição da coluna, a partir de 0.
+   * @returns {Contadores} Os contadores dela, zerados.
+   */
+  const criarDaColuna = (indice) =>
+    criarContadores(anunciaTelefone(doCabecalho[indice]?.nome ?? null));
+
   /** @type {TabelaAberta["contar"]} */
   const contar = (linhas) => {
     for (const { posicoes, valores } of linhas) {
       for (const [indice, valor] of valores.entries()) {
         const coluna = /** @type {number} */ (posicoes[indice]) - 1;
-        contarCelula((contadores[coluna] ??= criarContadores()), valor);
+        contarCelula((contadores[coluna] ??= criarDaColuna(coluna)), valor);
       }
     }
   };
@@ -146,15 +158,25 @@ const abrirTabela = (inicio) => {
     const foraDosDados = julgarForaDosDados();
     /** @type {TabelaJulgada["vereditos"]} */
     const vereditos = new Map();
+    /** @type {AvisoDeNome[]} */
+    const contradicoes = [];
     const colunas = Array.from({ length: totalDeColunas }, (_, indice) => {
       const posicao = indice + 1;
       const coluna = doCabecalho[indice];
-      const daColuna = contadores[indice] ?? criarContadores();
+      const nomeOriginal = coluna?.nome ?? null;
+      const daColuna = contadores[indice] ?? criarDaColuna(indice);
       const veredito = julgar(daColuna);
       if (veredito.achados.length > 0) vereditos.set(posicao, veredito);
+      // Uma coluna vazia não desmente o nome dela.
+      if (daColuna.preenchidas > 0) {
+        const tipos = veredito.achados.map(({ tipo }) => tipo);
+        for (const tipo of tiposDesmentidos(nomeOriginal, tipos)) {
+          contradicoes.push({ codigo: "nome-contradito", aba, coluna: posicao, tipo });
+        }
+      }
       return {
         posicao,
-        ...nomeDaColuna(coluna?.nome ?? null, cabecalho),
+        ...nomeDaColuna(nomeOriginal, cabecalho),
         oculta: coluna?.oculta ?? ocultasAlem.has(posicao),
         preenchidas: daColuna.preenchidas,
         achados: veredito.achados,
@@ -171,7 +193,7 @@ const abrirTabela = (inicio) => {
         totalDeLinhas,
         colunas,
         foraDosDados: foraDosDados.achados,
-        avisos,
+        avisos: [...avisos, ...contradicoes],
       },
       vereditos,
       foraDosDados,
@@ -349,6 +371,7 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
       cpf: criarDistintos(sementes),
       cnpj: criarDistintos(sementes),
       email: criarDistintos(sementes),
+      telefone: criarDistintos(sementes),
     },
     combinacoes: criarCombinacoes(),
   };
@@ -364,6 +387,7 @@ const analisarArquivo = async (blob, arquivo, sementes, reducoes) => {
     cpf: doArquivo.distintos.cpf.contar(),
     cnpj: doArquivo.distintos.cnpj.contar(),
     email: doArquivo.distintos.email.contar(),
+    telefone: doArquivo.distintos.telefone.contar(),
   };
   return {
     tipo: "planilha",

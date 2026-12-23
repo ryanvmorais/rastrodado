@@ -84,10 +84,10 @@ Entrega: os cinco tipos são procurados, e a base passa para o e-mail ou para o 
 - [x] `formas.js`, `coluna.js` e `distintos.js`: o e-mail, na célula inteira e no meio de um texto, com o código de 53 bits. — RF-03, RF-09, ADR-4
 - [x] `pessoas.js`: a ordem das bases e as linhas fora de cada uma. — RF-14, RF-15
 - [x] `test/analise/email.test.js` e `test/analise/bases.test.js`: maiúsculas e minúsculas, dois por célula, endereço malformado; cada base, e as linhas que ficam fora dela. — RF-03, RF-14, RF-15
-- [ ] `formas.js`, `coluna.js` e `nomes.js`: o telefone marcado, o solto e o sem DDD, com a ajuda do nome. — RF-04, RF-09, ADR-7
-- [ ] `nomes.js`: o aviso `nome-contradito`. — RF-11, ADR-7
-- [ ] `test/analise/telefone.test.js` e `test/analise/nome-da-coluna.test.js`: fixo, celular, celular antigo, com e sem o 55, DDD que não existe, celulares que passam no cálculo do CPF, sem DDD com cada nome, telefone em frase com e sem pontuação; cada nome desmentido e o nome qualquer com CPF dentro. — RF-04, RF-09, RF-11
-- [ ] Portão, em cada PR.
+- [x] `formas.js`, `coluna.js` e `nomes.js`: o telefone marcado, o solto e o sem DDD, com a ajuda do nome. — RF-04, RF-09, ADR-7
+- [x] `nomes.js`: o aviso `nome-contradito`. — RF-11, ADR-7
+- [x] `test/analise/telefone.test.js` e `test/analise/nome-da-coluna.test.js`: fixo, celular, celular antigo, com e sem o 55, DDD que não existe, celulares que passam no cálculo do CPF, sem DDD com cada nome, telefone em frase com e sem pontuação; cada nome desmentido e o nome qualquer com CPF dentro. — RF-04, RF-09, RF-11
+- [x] Portão, em cada PR: verde, com 1170 testes no 5a e 1351 no 5b, 403 deles da análise.
 
 ## Etapa 6 — Vários arquivos e contagem parcial
 

@@ -35,6 +35,7 @@ const [CNPJ_DA_ABA = "", CNPJ_DO_NOME = ""] = FICTICIOS.CNPJ;
 const PESSOA = "Zuleica Quixabeira";
 const MASCARADO = "***.258.369-**";
 const EMAIL = "zuleica.quixabeira@example.com";
+const TELEFONE = "(81) 97531-8642";
 
 const TAMANHO_DO_PEDACO = 5;
 
@@ -66,11 +67,11 @@ const aparece = (resultado, texto) => {
 describe("os valores da planilha", () => {
   it("não aparecem no resultado, estejam onde estiverem", async () => {
     const linhas = [
-      celulaDeTexto("A1", `${PESSOA} ${CPF_DO_TITULO} ${EMAIL}`),
+      celulaDeTexto("A1", `${PESSOA} ${CPF_DO_TITULO} ${EMAIL} ${TELEFONE}`),
       celulaDeTexto("A2", "documento") +
         celulaDeTexto("B2", "idade") +
         celulaDeTexto("C2", `contrato ${CNPJ_DO_NOME}`),
-      `${celulaDeTexto("A3", CPF_DA_CELULA)}<c r="B3"><v>31</v></c>${celulaDeTexto("C3", `${PESSOA} ${MASCARADO} ${EMAIL}`)}`,
+      `${celulaDeTexto("A3", CPF_DA_CELULA)}<c r="B3"><v>31</v></c>${celulaDeTexto("C3", `${PESSOA} ${MASCARADO} ${EMAIL} ${TELEFONE}`)}`,
     ].map((celulas, indice) => `<row r="${indice + 1}">${celulas}</row>`);
     const conteudo = montarFolha(linhas.join(""));
     const arquivo = new Blob([
@@ -85,6 +86,7 @@ describe("os valores da planilha", () => {
       ["o CPF da célula", CPF_DA_CELULA],
       ["o CPF mascarado", MASCARADO],
       ["o e-mail", EMAIL],
+      ["o telefone", TELEFONE],
       ["o CNPJ da aba", CNPJ_DA_ABA],
       ["o CNPJ do nome da coluna", CNPJ_DO_NOME],
     ]) {
@@ -108,6 +110,7 @@ describe("os valores da planilha", () => {
       [
         { tipo: "cpf-mascarado", linhas: [3] },
         { tipo: "email", linhas: [3] },
+        { tipo: "telefone", linhas: [3] },
       ],
     );
     assert.deepEqual(
@@ -116,6 +119,7 @@ describe("os valores da planilha", () => {
         { tipo: "cpf", linhas: [1] },
         { tipo: "cnpj", linhas: [2] },
         { tipo: "email", linhas: [1] },
+        { tipo: "telefone", linhas: [1] },
       ],
     );
   });
@@ -172,6 +176,11 @@ describe("o nome da coluna", () => {
     { caso: "um CPF mascarado sem pontuação", nome: "cpf***258369**" },
     { caso: "um CPF só com os verificadores escondidos", nome: "contrato de 123.456.789-**" },
     { caso: "um e-mail", nome: `contato ${EMAIL}` },
+    { caso: "um telefone", nome: `contato ${TELEFONE}` },
+    { caso: "um telefone fixo sem pontuação", nome: "contato 8133334444" },
+    { caso: "um telefone colado a uma palavra", nome: "cel81975318642" },
+    { caso: "um telefone com o código do país", nome: "whats 5581975318642" },
+    { caso: "um telefone com o zero antes do DDD", nome: "contato 081 7531 8642" },
   ]) {
     it(`é omitido se traz ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);
@@ -190,6 +199,10 @@ describe("o nome da coluna", () => {
     { caso: "traz um CPF com um algarismo a mais", nome: `lote ${cpf}0` },
     { caso: "tem a máscara sem nenhum algarismo", nome: "CPF ***.***.***-**" },
     { caso: "tem um arroba sem um endereço", nome: "usuário @ domínio" },
+    { caso: "tem um telefone sem o DDD", nome: "ramal 3333-4444" },
+    { caso: "tem dois anos", nome: "período 2023-2024" },
+    { caso: "traz um telefone com um algarismo a mais", nome: "lote 81975318642001" },
+    { caso: "traz um telefone com um algarismo antes", nome: "lote 78133334444" },
   ]) {
     it(`aparece se ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);

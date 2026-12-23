@@ -101,7 +101,12 @@ describe("o documento numa coluna de texto livre", () => {
           `${CPF};responsável: ${pontuarCpf(montarCpfs(3)[2] ?? "")}\n`,
       ]),
     );
-    assert.deepEqual(distintos, { cpf: { total: 3 }, cnpj: { total: 0 }, email: { total: 0 } });
+    assert.deepEqual(distintos, {
+      cpf: { total: 3 },
+      cnpj: { total: 0 },
+      email: { total: 0 },
+      telefone: { total: 0 },
+    });
     assert.deepEqual(pessoas, { base: "cpf", total: { total: 3 }, linhasForaDaBase: 0 });
   });
 
@@ -213,6 +218,7 @@ describe("o número sem pontuação", () => {
         cpf: { total: 0 },
         cnpj: { total: 0 },
         email: { total: 0 },
+        telefone: { total: 0 },
       });
       assert.deepEqual(item.pessoas, { base: null, total: null, linhasForaDaBase: 0 });
     });
@@ -381,6 +387,7 @@ describe("o que está acima dos dados", () => {
       cpf: { total: 3 },
       cnpj: { total: 1 },
       email: { total: 0 },
+      telefone: { total: 0 },
     });
     assert.deepEqual(item.pessoas, { base: "cpf", total: { total: 3 }, linhasForaDaBase: 0 });
   });

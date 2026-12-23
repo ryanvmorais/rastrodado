@@ -181,7 +181,12 @@ describe("o mesmo documento com e sem o zero", () => {
         [coluna("cnpj", { celulas: 3, recuperados: 1, distintos: 1 })],
       ],
     );
-    assert.deepEqual(distintos, { cpf: { total: 1 }, cnpj: { total: 1 }, email: { total: 0 } });
+    assert.deepEqual(distintos, {
+      cpf: { total: 1 },
+      cnpj: { total: 1 },
+      email: { total: 0 },
+      telefone: { total: 0 },
+    });
     // A linha que só tem o CPF recuperado também entra na base.
     assert.deepEqual(pessoas, { base: "cpf", total: { total: 1 }, linhasForaDaBase: 0 });
   });

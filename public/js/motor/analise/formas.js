@@ -13,7 +13,7 @@
 import { cnpjValido, cpfValido } from "../digitos.js";
 import { ZEROS_DO_CNPJ, ZEROS_DO_CPF } from "./limites.js";
 
-/** @typedef {"cpf" | "cpf-mascarado" | "cnpj" | "email"} Tipo */
+/** @typedef {"cpf" | "cpf-mascarado" | "cnpj" | "email" | "telefone"} Tipo */
 
 /**
  * Os tipos em que dois valores podem ser comparados. No CPF mascarado, os algarismos à vista podem
@@ -25,13 +25,13 @@ import { ZEROS_DO_CNPJ, ZEROS_DO_CPF } from "./limites.js";
 /**
  * @typedef {object} Dado
  * @property {Tipo} tipo O tipo que tem esta forma.
- * @property {string} valor O documento sem pontuação e com as letras em maiúsculas, ou o e-mail em
- *   minúsculas: duas escritas do mesmo dado dão o mesmo valor.
- * @property {boolean} solto `true` se está sem pontuação: só os verificadores dizem o que ele é. O
- *   CPF mascarado e o e-mail nunca são soltos, porque a escrita já o diz.
+ * @property {string} valor O documento sem pontuação e com as letras em maiúsculas, o e-mail em
+ *   minúsculas ou o telefone só com o DDD e o número: duas escritas do mesmo dado dão um valor só.
+ * @property {boolean} solto `true` se a escrita não diz o que ele é: o documento e o telefone sem
+ *   pontuação, e o telefone sem DDD. O CPF mascarado e o e-mail nunca são soltos.
  * @property {boolean} inteiro `true` se ocupa a célula inteira.
- * @property {boolean} confere Se os dígitos verificadores são os certos; sempre `true` no CPF
- *   mascarado e no e-mail, que não têm como ser conferidos.
+ * @property {boolean} confere Se os dígitos verificadores são os certos; sempre `true` nos tipos
+ *   que não os têm à vista, e por isso não têm como ser conferidos.
  * @property {boolean} recuperado `true` se só confere com os zeros à esquerda de volta.
  */
 
@@ -40,7 +40,7 @@ import { ZEROS_DO_CNPJ, ZEROS_DO_CPF } from "./limites.js";
  *
  * @type {readonly Tipo[]}
  */
-export const PROCURADOS = Object.freeze(["cpf", "cpf-mascarado", "cnpj", "email"]);
+export const PROCURADOS = Object.freeze(["cpf", "cpf-mascarado", "cnpj", "email", "telefone"]);
 
 /**
  * Tira a pontuação de um documento.
@@ -79,7 +79,8 @@ const estaMascarado = (trecho) =>
 const TAMANHO_DO_CPF = 11;
 const TAMANHO_DO_CNPJ = 14;
 
-// O CPF que perdeu os zeros é a mais curta das formas: uma célula menor nem chega aos padrões.
+// O CPF que perdeu os zeros e o telefone sem DDD são as mais curtas das formas com algarismos: uma
+// célula menor nem chega aos padrões delas.
 const MENOR_FORMA = TAMANHO_DO_CPF - ZEROS_DO_CPF;
 
 // Marcado, com o hífen antes dos verificadores.
@@ -132,6 +133,38 @@ const EMAILS = new RegExp(
   String.raw`(?<!${COLADO}|_)(?:${COLADO}|_)[0-9${LETRAS}._%+-]{0,63}@(?:${PARTE_DO_DOMINIO}\.){1,8}[A-Za-z]{2,63}(?!${COLADO})`,
   "g",
 );
+
+// Os DDDs que existem. É o que mais separa um telefone de um código do mesmo tamanho.
+const DDD = "(?:1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])";
+
+// O que se escreve entre as partes de um telefone, também o hífen entre espaços.
+const ENTRE_PARTES = "(?: ?[.-] ?| {0,2})";
+const CELULAR = String.raw`9${ENTRE_PARTES}\d{4}${ENTRE_PARTES}\d{4}`;
+// O primeiro algarismo de um fixo vai de 2 a 5; de 6 a 9, é um celular de antes do nono dígito.
+const FIXO = String.raw`[2-5]\d{3}${ENTRE_PARTES}\d{4}`;
+const FIXO_OU_CELULAR_ANTIGO = String.raw`[2-9]\d{3}${ENTRE_PARTES}\d{4}`;
+const NUMERO = `(?:${CELULAR}|${FIXO_OU_CELULAR_ANTIGO})`;
+
+// Com o DDD, no meio de um texto ou não. O hífen junto de outro algarismo faz do trecho um pedaço
+// de um código maior: sem essa fronteira, os verificadores de um CPF passariam por DDD.
+const TELEFONES = new RegExp(
+  String.raw`(?<!${COLADO}|\d[.-])(?:\(?\+?55\)?${ENTRE_PARTES})?(?:\(0?${DDD}\)|0?${DDD})${ENTRE_PARTES}${NUMERO}(?!${COLADO}|[.-]\d)`,
+  "g",
+);
+
+// O que diz que é um telefone, e não um código: os parênteses, o hífen ou o "+" do código do país.
+const MARCA_DE_TELEFONE = /[(+-]/;
+
+// Sem marca nenhuma, só na célula inteira, e sem o celular antigo: quanto mais larga a forma, mais
+// códigos de 10 algarismos cabem nela.
+const TELEFONE_SOLTO = new RegExp(
+  `^(?:55${ENTRE_PARTES})?${DDD}${ENTRE_PARTES}(?:${CELULAR}|${FIXO})$`,
+);
+const TELEFONE_SEM_DDD = new RegExp(`^${NUMERO}$`);
+
+// O código do país e o zero que se disca antes do DDD. Com menos de 10 algarismos depois dele, o
+// "55" do começo é um DDD.
+const PREFIXOS_DO_TELEFONE = /^(?:55(?=\d{10}))?0?/;
 
 const SO_ALGARISMOS = /^\d+$/;
 
@@ -222,19 +255,67 @@ const acharDocumentos = (texto) => {
 };
 
 /**
+ * Descreve um telefone.
+ *
+ * @param {string} trecho O telefone, com ou sem pontuação.
+ * @param {boolean} solto Se a escrita não basta para dizer que é um.
+ * @param {boolean} inteiro Se ele ocupa a célula inteira.
+ * @returns {Dado} O telefone, sem o código do país e sem o zero que se disca antes do DDD.
+ */
+const descreverTelefone = (trecho, solto, inteiro) => {
+  const valor = trecho.replace(/\D/g, "").replace(PREFIXOS_DO_TELEFONE, "");
+  return { tipo: "telefone", valor, solto, inteiro, confere: true, recuperado: false };
+};
+
+/**
+ * Diz se um trecho com a forma de um telefone tem uma marca que só um telefone tem.
+ *
+ * @param {string} trecho O trecho.
+ * @returns {boolean} `true` se há parênteses, hífen ou o "+" do código do país.
+ */
+const estaMarcado = (trecho) => MARCA_DE_TELEFONE.test(trecho);
+
+/**
+ * Acha os documentos e os telefones de uma célula.
+ *
+ * @param {string} texto O valor, sem os e-mails.
+ * @param {boolean} semDddTambem Se um número sem DDD também pode ser telefone.
+ * @returns {readonly Dado[]} Os dados. Só a célula que é, inteira, um número pode trazer duas
+ *   leituras do mesmo trecho, a do documento e, depois dela, a do telefone.
+ */
+const acharNumeros = (texto, semDddTambem) => {
+  if (texto.length < MENOR_FORMA) return NENHUM;
+  const marcados = texto.match(TELEFONES)?.filter(estaMarcado) ?? [];
+  if (marcados.length > 0) {
+    // Em "+55 11987654321", os 11 algarismos do fim não são outro número.
+    const resto = texto.replace(TELEFONES, (trecho) => (estaMarcado(trecho) ? " " : trecho));
+    return [
+      ...acharDocumentos(resto),
+      ...marcados.map((trecho) => descreverTelefone(trecho, false, trecho.length === texto.length)),
+    ];
+  }
+  const documentos = acharDocumentos(texto);
+  return TELEFONE_SOLTO.test(texto) || (semDddTambem && TELEFONE_SEM_DDD.test(texto))
+    ? [...documentos, descreverTelefone(texto, true, true)]
+    : documentos;
+};
+
+/**
  * Acha tudo o que tem a forma de um dos tipos procurados numa célula.
  *
  * @param {string} texto O valor, sem espaços nas pontas.
- * @returns {readonly Dado[]} Os documentos, também os que não conferem, e os e-mails.
+ * @param {boolean} semDddTambem Se um número sem DDD também pode ser telefone: só o nome da coluna
+ *   o distingue de um código.
+ * @returns {readonly Dado[]} Os documentos, também os que não conferem, os telefones e os e-mails.
  */
-export const acharDados = (texto) => {
+export const acharDados = (texto, semDddTambem) => {
   // Quase nenhuma célula tem um "@", e procurá-lo custa muito menos do que o padrão inteiro.
   const enderecos = texto.includes("@") ? texto.match(EMAILS) : null;
-  if (enderecos === null) return acharDocumentos(texto);
+  if (enderecos === null) return acharNumeros(texto, semDddTambem);
   return [
     // O número de um endereço é parte dele: um celular ali passaria por CPF 1 vez em 100. O espaço
-    // que fica no lugar também diz que nenhum documento ocupa a célula inteira.
-    ...acharDocumentos(texto.replace(EMAILS, " ")),
+    // que fica no lugar também diz que nenhum número ocupa a célula inteira.
+    ...acharNumeros(texto.replace(EMAILS, " "), semDddTambem),
     ...enderecos.map(
       (endereco) =>
         /** @type {const} */ ({
@@ -260,6 +341,11 @@ const NO_NOME = [
   /(?<!\d)\d{2}[ ./-]?\d{3}[ ./-]?\d{3}[ ./-]?\d{4}[ ./-]?\d{2}(?!\d)/g,
   /(?<![0-9A-Z])[0-9A-Z]{2}[ ./-]?[0-9A-Z]{3}[ ./-]?[0-9A-Z]{3}[ ./-]?[0-9A-Z]{4}[ ./-]?\d{2}(?![0-9A-Z])/gi,
 ];
+// O telefone vale com ou sem a marca, mas não sem o DDD: um ano e um lote no mesmo nome já teriam a
+// forma de um.
+const TELEFONE_NO_NOME = new RegExp(
+  String.raw`(?<!\d)(?:55${ENTRE_PARTES})?(?:\(0?${DDD}\)|0?${DDD})${ENTRE_PARTES}${NUMERO}(?!\d)`,
+);
 const MASCARADO_NO_NOME = new RegExp(`(?:${TRES_POSICOES}[ ./-]?){3}${POSICAO_MASCARADA}{2}`, "g");
 
 /**
@@ -270,6 +356,7 @@ const MASCARADO_NO_NOME = new RegExp(`(?:${TRES_POSICOES}[ ./-]?){3}${POSICAO_MA
  */
 export const temDado = (nome) =>
   nome.search(EMAILS) !== -1 ||
+  TELEFONE_NO_NOME.test(nome) ||
   (nome.match(MASCARADO_NO_NOME) ?? []).some(estaMascarado) ||
   NO_NOME.some((padrao) =>
     Array.from(nome.matchAll(padrao), ([trecho]) => semPontuacao(trecho)).some(

@@ -16,7 +16,7 @@ import { MARCAS } from "./pessoas.js";
 
 /** @import { Valor } from "../planilha/tabela.js" */
 /** @import { Contagem, Distintos } from "./distintos.js" */
-/** @import { Tipo, TipoComDistintos } from "./formas.js" */
+/** @import { Dado, Tipo, TipoComDistintos } from "./formas.js" */
 
 /**
  * @typedef {object} Achado
@@ -38,6 +38,7 @@ import { MARCAS } from "./pessoas.js";
  *   saem zerados: só com o veredito dado se sabe quais valores contar.
  * @property {number} coincidencias Os números que conferem, mas não foram tomados por documento.
  * @property {Tipo[]} comSoltos Os tipos em que o número sem pontuação também conta.
+ * @property {boolean} anunciaTelefone Como nos contadores.
  */
 
 /**
@@ -49,13 +50,19 @@ import { MARCAS } from "./pessoas.js";
  * @property {number} celulasSoltas As células inteiras sem pontuação.
  * @property {number} textoMarcados Os que a escrita também diz, no meio de um texto.
  * @property {number} textoSoltos Os sem pontuação no meio de um texto.
- * @property {number} soltosErrados Os números sem pontuação do tamanho dele que não conferem.
+ * @property {number} soltosErrados Os números sem pontuação do tamanho dele que não conferem. No
+ *   telefone, que não tem o que conferir, as células só de algarismos sem a forma de um, e só se o
+ *   nome da coluna o anuncia.
  * @property {number} recuperaveis As células que só conferem com os zeros à esquerda de volta.
+ * @property {number} soltasOuTelefone Quantas das `celulasSoltas` também têm a forma de telefone.
+ * @property {number} recuperaveisOuTelefone Quantas das `recuperaveis` também a têm.
  */
 
 /**
  * @typedef {object} Contadores
  * @property {number} preenchidas As células com algum valor.
+ * @property {boolean} anunciaTelefone Se o nome da coluna anuncia telefone: aí o número sem DDD
+ *   também pode ser um.
  * @property {Record<Tipo, ContadoresDoTipo>} tipos O que há de cada tipo.
  */
 
@@ -65,6 +72,8 @@ import { MARCAS } from "./pessoas.js";
  * @type {readonly Tipo[]}
  */
 const DOCUMENTOS = ["cpf", "cpf-mascarado", "cnpj"];
+
+const SO_ALGARISMOS = /^\d+$/;
 
 /**
  * Escreve o valor de uma célula sem os espaços das pontas.
@@ -88,20 +97,25 @@ const criarContadoresDoTipo = () => ({
   textoSoltos: 0,
   soltosErrados: 0,
   recuperaveis: 0,
+  soltasOuTelefone: 0,
+  recuperaveisOuTelefone: 0,
 });
 
 /**
  * Cria os contadores de uma coluna.
  *
+ * @param {boolean} [anunciaTelefone=false] Se o nome dela anuncia telefone.
  * @returns {Contadores} Os contadores, zerados.
  */
-export const criarContadores = () => ({
+export const criarContadores = (anunciaTelefone = false) => ({
   preenchidas: 0,
+  anunciaTelefone,
   tipos: {
     cpf: criarContadoresDoTipo(),
     "cpf-mascarado": criarContadoresDoTipo(),
     cnpj: criarContadoresDoTipo(),
     email: criarContadoresDoTipo(),
+    telefone: criarContadoresDoTipo(),
   },
 });
 
@@ -118,14 +132,24 @@ export const contarCelula = (contadores, valor) => {
   // de uma coluna de documentos.
   if (texto === "") return;
   contadores.preenchidas += 1;
-  for (const { tipo, solto, inteiro, confere, recuperado } of acharDados(texto)) {
+  const dados = acharDados(texto, contadores.anunciaTelefone);
+  const ultimo = dados.at(-1);
+  // Só a célula que é, inteira, um número tem um telefone solto, e o documento é a outra leitura
+  // desse mesmo número.
+  const telefoneSolto = ultimo?.tipo === "telefone" && ultimo.solto;
+  if (contadores.anunciaTelefone && !telefoneSolto && SO_ALGARISMOS.test(texto)) {
+    contadores.tipos.telefone.soltosErrados += 1;
+  }
+  for (const { tipo, solto, inteiro, confere, recuperado } of dados) {
     const doTipo = contadores.tipos[tipo];
     if (recuperado) {
       doTipo.recuperaveis += 1;
+      if (telefoneSolto) doTipo.recuperaveisOuTelefone += 1;
     } else if (!confere) {
       if (solto) doTipo.soltosErrados += 1;
     } else if (inteiro) {
       doTipo[solto ? "celulasSoltas" : "celulasMarcadas"] += 1;
+      if (telefoneSolto && tipo !== "telefone") doTipo.soltasOuTelefone += 1;
     } else {
       doTipo[solto ? "textoSoltos" : "textoMarcados"] += 1;
     }
@@ -150,12 +174,15 @@ const tiposDaColuna = ({ preenchidas, tipos }) => {
    */
   const saoMaioria = (quantas) => quantas * 2 > preenchidas;
 
-  const sozinhos = PROCURADOS.filter((tipo) => saoMaioria(celulas(tipo)));
-  if (sozinhos.length > 0) return sozinhos;
+  const sozinho = DOCUMENTOS.find((tipo) => saoMaioria(celulas(tipo)));
+  if (sozinho) return [sozinho];
   // Nenhum é a maioria sozinho, mas uma coluna de clientes pode misturar pessoas e empresas.
   const presentes = DOCUMENTOS.filter((tipo) => celulas(tipo) > 0);
   const soma = presentes.reduce((total, tipo) => total + celulas(tipo), 0);
-  return saoMaioria(soma) ? presentes : [];
+  if (saoMaioria(soma)) return presentes;
+  // O telefone vem depois: um CPF pode ter a forma de um celular, e uma coluna em que a maioria
+  // confere não é de telefones.
+  return PROCURADOS.filter((tipo) => saoMaioria(celulas(tipo)));
 };
 
 /**
@@ -167,27 +194,46 @@ const tiposDaColuna = ({ preenchidas, tipos }) => {
  * @returns {Veredito} O que ela tem.
  */
 export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
+  const { tipos, anunciaTelefone } = contadores;
   /** @type {Veredito} */
-  const resposta = { achados: [], coincidencias: 0, comSoltos: [] };
+  const resposta = { achados: [], coincidencias: 0, comSoltos: [], anunciaTelefone };
+  const colunaDeTelefone = daColuna.includes("telefone");
+  // Fora da coluna do tipo, 10 ou 11 algarismos podem ser qualquer código: é preciso que o nome o
+  // anuncie, e que os outros números dela também sejam telefones.
+  const comTelefoneSolto =
+    colunaDeTelefone ||
+    (anunciaTelefone && tipos.telefone.celulasSoltas > tipos.telefone.soltosErrados);
+  // Os números com as duas formas que ficaram com o documento. O telefone é o último dos
+  // procurados: quando chega a vez dele, a conta está pronta.
+  let ficaramComODocumento = 0;
+
   for (const tipo of PROCURADOS) {
-    const doTipo = contadores.tipos[tipo];
+    const doTipo = tipos[tipo];
+    const ehTelefone = tipo === "telefone";
     const ehDaColuna = daColuna.includes(tipo);
-    const soltos = doTipo.celulasSoltas + doTipo.textoSoltos;
+    // Cada célula tem uma leitura só. Na coluna de telefones, a dúvida se resolve por eles.
+    const celulasSoltas =
+      doTipo.celulasSoltas -
+      (ehTelefone ? ficaramComODocumento : colunaDeTelefone ? doTipo.soltasOuTelefone : 0);
+    const soltos = celulasSoltas + doTipo.textoSoltos;
     let celulas = doTipo.celulasMarcadas;
     let emTexto = doTipo.textoMarcados;
     // Entre códigos do mesmo tamanho, os poucos que conferem são coincidência. Se a maioria deles
     // confere, são documentos, mesmo que quase toda a coluna seja outra coisa.
-    if (ehDaColuna || soltos > doTipo.soltosErrados) {
-      celulas += doTipo.celulasSoltas;
+    if (ehTelefone ? comTelefoneSolto : ehDaColuna || soltos > doTipo.soltosErrados) {
+      celulas += celulasSoltas;
       emTexto += doTipo.textoSoltos;
       resposta.comSoltos.push(tipo);
-    } else {
-      resposta.coincidencias += soltos;
+      if (!colunaDeTelefone) ficaramComODocumento += doTipo.soltasOuTelefone;
+    } else if (!ehTelefone) {
+      const lidosComoTelefone = comTelefoneSolto && !colunaDeTelefone ? doTipo.soltasOuTelefone : 0;
+      resposta.coincidencias += soltos - lidosComoTelefone;
     }
     // Completar qualquer número curto multiplicaria as coincidências: os zeros só voltam na coluna
     // que já é do tipo sem contar com eles.
     const recuperados = ehDaColuna ? doTipo.recuperaveis : 0;
     celulas += recuperados;
+    if (ehDaColuna) ficaramComODocumento += doTipo.recuperaveisOuTelefone;
     if (celulas + emTexto === 0) continue;
     resposta.achados.push({
       tipo,
@@ -220,21 +266,50 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
  * @param {Uint32Array} sementes As da análise.
  * @returns {ContagemDaColuna} A contagem, ainda sem células.
  */
-export const abrirContagem = ({ achados, comSoltos }, doArquivo, sementes) => {
+export const abrirContagem = ({ achados, comSoltos, anunciaTelefone }, doArquivo, sementes) => {
   /** @type {Partial<Record<Tipo, { achado: Achado, distintos: Distintos }>>} */
   const porTipo = Object.fromEntries(
     achados.map((achado) => [achado.tipo, { achado, distintos: criarDistintos(sementes) }]),
   );
 
+  /**
+   * Diz se um dado foi aceito pelo veredito.
+   *
+   * @param {Dado} dado O dado.
+   * @returns {boolean} `true` se ele conta.
+   */
+  const aceita = ({ tipo, solto, confere, recuperado }) => {
+    const achado = porTipo[tipo]?.achado;
+    return (
+      achado !== undefined &&
+      confere &&
+      (!solto || comSoltos.includes(tipo)) &&
+      (!recuperado || achado.veredito === "coluna")
+    );
+  };
+
+  /**
+   * Escolhe entre as duas leituras de uma célula que é, inteira, um número.
+   *
+   * @param {readonly Dado[]} dados Os da célula.
+   * @returns {readonly Dado[]} Os mesmos, sem a leitura que perdeu. É a mesma escolha do `julgar`:
+   *   o telefone na coluna dele e, nas outras, o documento, se ele foi aceito.
+   */
+  const escolher = (dados) => {
+    const [documento, telefone] = dados;
+    if (!documento || telefone?.tipo !== "telefone" || !telefone.solto) return dados;
+    const ficaOTelefone = porTipo.telefone?.achado.veredito === "coluna" || !aceita(documento);
+    return [ficaOTelefone ? telefone : documento];
+  };
+
   /** @type {ContagemDaColuna["contar"]} */
   const contar = (valor, linha) => {
     let combinacao = 0;
-    for (const dado of acharDados(textoDaCelula(valor))) {
-      const { tipo, solto, confere, recuperado } = dado;
+    for (const dado of escolher(acharDados(textoDaCelula(valor), anunciaTelefone))) {
+      const { tipo } = dado;
       const doTipo = porTipo[tipo];
-      if (!doTipo || !confere || (solto && !comSoltos.includes(tipo))) continue;
+      if (!doTipo || !aceita(dado)) continue;
       const { veredito, linhas } = doTipo.achado;
-      if (recuperado && veredito !== "coluna") continue;
 
       combinacao |= MARCAS[tipo];
       if (tipo !== "cpf-mascarado") {

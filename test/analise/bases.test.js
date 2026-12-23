@@ -18,6 +18,9 @@ const MASCARADO = "***.258.369-**";
 const ANA = "ana@example.com";
 const BIA = "bia@example.com";
 const CAIO = "caio@example.com";
+const FIXO = "(11) 3333-4444";
+const CELULAR = "(11) 98765-4321";
+const OUTRO_CELULAR = "(21) 98765-4321";
 
 /**
  * Analisa um CSV escrito em linhas.
@@ -35,7 +38,12 @@ describe("a base das pessoas", () => {
       `${CPF};${BIA}`,
       `${OUTRO_CPF};${CAIO}`,
     ]);
-    assert.deepEqual(distintos, { cpf: { total: 2 }, cnpj: { total: 0 }, email: { total: 3 } });
+    assert.deepEqual(distintos, {
+      cpf: { total: 2 },
+      cnpj: { total: 0 },
+      email: { total: 3 },
+      telefone: { total: 0 },
+    });
     assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 0 });
   });
 
@@ -47,6 +55,32 @@ describe("a base das pessoas", () => {
       `${CNPJ};${MASCARADO};${ANA.toUpperCase()}`,
     ]);
     assert.deepEqual(pessoas, { base: "email", total: { total: 2 }, linhasForaDaBase: 0 });
+  });
+
+  it("é o e-mail se não há CPF, mesmo com mais telefones do que e-mails", async () => {
+    const { distintos, pessoas } = await analisarLinhas([
+      "contato;telefone",
+      `${ANA};${FIXO}`,
+      `${ANA};${CELULAR}`,
+      `${BIA};${OUTRO_CELULAR}`,
+    ]);
+    assert.deepEqual(distintos, {
+      cpf: { total: 0 },
+      cnpj: { total: 0 },
+      email: { total: 2 },
+      telefone: { total: 3 },
+    });
+    assert.deepEqual(pessoas, { base: "email", total: { total: 2 }, linhasForaDaBase: 0 });
+  });
+
+  it("é o telefone se não há CPF nem e-mail, também com CNPJ e CPF mascarado", async () => {
+    const { pessoas } = await analisarLinhas([
+      "empresa;documento;telefone",
+      `${CNPJ};${MASCARADO};${FIXO}`,
+      `${CNPJ};${MASCARADO};${CELULAR}`,
+      `${CNPJ};${MASCARADO};+55 11 98765 4321`,
+    ]);
+    assert.deepEqual(pessoas, { base: "telefone", total: { total: 2 }, linhasForaDaBase: 0 });
   });
 
   it("é o e-mail se os CPFs são só coincidência", async () => {
@@ -109,15 +143,40 @@ describe("as linhas fora da base", () => {
     assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 3 });
   });
 
-  it("com a base e-mail, são as que só têm CPF mascarado", async () => {
+  it("com a base CPF, são também as que só têm telefone", async () => {
     const { pessoas } = await analisarLinhas([
-      "documento;contato;empresa",
-      `${MASCARADO};${ANA};`,
+      "documento;telefone",
+      `${CPF};${FIXO}`,
+      `${OUTRO_CPF};`,
+      `;${CELULAR}`,
+      `;${OUTRO_CELULAR}`,
+      ";sem telefone",
+    ]);
+    assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 2 });
+  });
+
+  it("com a base e-mail, são as que só têm CPF mascarado ou telefone", async () => {
+    const { pessoas } = await analisarLinhas([
+      "documento;contato;empresa;telefone",
+      `${MASCARADO};${ANA};;${FIXO}`,
+      `${MASCARADO};;;`,
+      `;${BIA};;`,
+      `;;${CNPJ};`,
+      `;;;${CELULAR}`,
+      `${MASCARADO};;;${OUTRO_CELULAR}`,
+    ]);
+    assert.deepEqual(pessoas, { base: "email", total: { total: 2 }, linhasForaDaBase: 3 });
+  });
+
+  it("com a base telefone, são as que só têm CPF mascarado", async () => {
+    const { pessoas } = await analisarLinhas([
+      "documento;telefone;empresa",
+      `${MASCARADO};${FIXO};`,
       `${MASCARADO};;`,
-      `;${BIA};`,
+      `;${CELULAR};`,
       `;;${CNPJ}`,
     ]);
-    assert.deepEqual(pessoas, { base: "email", total: { total: 2 }, linhasForaDaBase: 1 });
+    assert.deepEqual(pessoas, { base: "telefone", total: { total: 2 }, linhasForaDaBase: 1 });
   });
 
   it("incluem a que está acima dos dados e só tem um e-mail", async () => {
