@@ -114,10 +114,10 @@ PR: 1 de 1.
 
 Entrega: o XLSX gravado por outros programas dá o mesmo resultado do gravado pelo Excel.
 
-- [ ] `package.json` e `pnpm-lock.yaml`: `@xlsxflow/core` em `devDependencies`; `docs/stack.md`: para que ele serve. — RNF-04, ADR-2
-- [ ] `test/planilha/variacoes.test.js`: prefixo, aspas simples, CDATA, células sem endereço, abas de nome incomum, caminhos absolutos nas relações, a variante estrita do padrão e ZIP64; as correções que os casos pedirem no leitor. — RF-14
-- [ ] `test/planilha/segundo-leitor.test.js`: todos os XLSX válidos dos testes, com os valores dos dois leitores iguais; visto falhando com uma célula descartada pelo leitor. — RF-14, ADR-2
-- [ ] Portão.
+- [x] `package.json` e `pnpm-lock.yaml`: `@xlsxflow/core` em `devDependencies`; `docs/stack.md`: para que ele serve. — RNF-04, ADR-2
+- [x] `test/planilha/variacoes.test.js`: prefixo, aspas simples, CDATA, células sem endereço, abas de nome incomum, caminhos absolutos nas relações, a variante estrita do padrão e ZIP64; as correções que os casos pedirem no leitor. — RF-14
+- [x] `test/planilha/segundo-leitor.test.js`: todos os XLSX válidos dos testes, com os valores dos dois leitores iguais; visto falhando com uma célula descartada pelo leitor. — RF-14, ADR-2
+- [x] Portão. — 2026-12-23: 842 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 51 dos navegadores também.
 
 ## Etapa 9 — O que não é lido
 

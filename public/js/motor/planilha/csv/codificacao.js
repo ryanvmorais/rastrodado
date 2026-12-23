@@ -9,19 +9,12 @@
 
 // @ts-check
 
-import { lerBytes, temEm } from "../bytes.js";
+import { descobrirPeloBom, juntar, lerBytes, temEm } from "../bytes.js";
 
 /** @import { FalhaDeLeitura } from "../avisos.js" */
+/** @import { CodificacaoComBom } from "../bytes.js" */
 
-/** @typedef {"utf-8" | "utf-16le" | "utf-16be" | "windows-1252"} Codificacao */
-
-// A marca que alguns programas gravam no começo do arquivo para dizer a codificação dele.
-/** @type {{ codificacao: Codificacao, bytes: number[] }[]} */
-const BOMS = [
-  { codificacao: "utf-8", bytes: [0xef, 0xbb, 0xbf] },
-  { codificacao: "utf-16le", bytes: [0xff, 0xfe] },
-  { codificacao: "utf-16be", bytes: [0xfe, 0xff] },
-];
+/** @typedef {CodificacaoComBom | "windows-1252"} Codificacao */
 
 // O começo que decide entre UTF-16 e o resto: algumas linhas, já que cada uma tem letras, dígitos e
 // separadores de sobra para os zeros aparecerem.
@@ -37,22 +30,6 @@ const BYTES_DO_SUBSTITUTO = {
   "utf-16be": [0xff, 0xfd],
   // Não tem o caractere, e nenhum byte fica sem tradução.
   "windows-1252": [],
-};
-
-/**
- * Junta pedaços de bytes num só.
- *
- * @param {Uint8Array[]} pedacos Os pedaços, na ordem.
- * @returns {Uint8Array} Os bytes de todos.
- */
-const juntar = (pedacos) => {
-  const junto = new Uint8Array(pedacos.reduce((total, { length }) => total + length, 0));
-  let posicao = 0;
-  for (const pedaco of pedacos) {
-    junto.set(pedaco, posicao);
-    posicao += pedaco.length;
-  }
-  return junto;
 };
 
 // --- Descoberta ---
@@ -126,8 +103,7 @@ export const descobrirCodificacao = async (blob) => {
       pedaco = await proximo();
     }
     const comeco = juntar(doComeco);
-    const bom = BOMS.find((candidato) => temEm(comeco, 0, candidato.bytes));
-    const indicada = bom?.codificacao ?? utf16PelosZeros(comeco);
+    const indicada = descobrirPeloBom(comeco) ?? utf16PelosZeros(comeco);
     if (indicada) return indicada;
 
     if (!aindaEUtf8(comeco)) return "windows-1252";

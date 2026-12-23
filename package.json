@@ -21,6 +21,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
+    "@xlsxflow/core": "^1.2.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "playwright": "^1.66.0",

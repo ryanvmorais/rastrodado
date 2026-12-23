@@ -19,6 +19,7 @@ import {
 
 /** @import { Valor } from "../../public/js/motor/planilha/tabela.js" */
 /** @import { TabelaJunta } from "../ajudas/juntar-eventos.js" */
+/** @import { OpcoesDaLeitura } from "../ajudas/ler-xlsx.js" */
 /** @import { Parte } from "../ajudas/montar-xlsx.js" */
 
 const LISTA = "xl/sharedStrings.xml";
@@ -31,24 +32,26 @@ const VIZINHA = '<c r="B1"><v>9</v></c>';
  * Lê uma célula de uma linha de dados.
  *
  * @param {string} celula O elemento `c`, em A1.
+ * @param {OpcoesDaLeitura} [opcoes] O que foge do comum.
  * @returns {Promise<Valor | undefined>} O valor.
  */
-const lerCelula = async (celula) =>
-  unicaTabela(await lerLinhas(`<row r="1">${celula}${VIZINHA}</row>`)).todas[0]?.valores[0];
+const lerCelula = async (celula, opcoes) => {
+  const linhas = `<row r="1">${celula}${VIZINHA}</row>`;
+  return unicaTabela(await lerLinhas(linhas, "", {}, opcoes)).todas[0]?.valores[0];
+};
 
 /**
  * Lê uma aba que aponta para a lista de textos.
  *
  * @param {string} itens Os elementos `si` da lista.
  * @param {string} linhas Os elementos `row`.
+ * @param {OpcoesDaLeitura} [opcoes] O que foge do comum.
  * @returns {Promise<TabelaJunta>} A tabela.
  */
-const lerComLista = async (itens, linhas) =>
-  unicaTabela(
-    await lerPartes(
-      partesComAbas([{ nome: "Um", conteudo: montarFolha(linhas) }], montarTextos(itens)),
-    ),
-  );
+const lerComLista = async (itens, linhas, opcoes) => {
+  const abas = [{ nome: "Um", conteudo: montarFolha(linhas) }];
+  return unicaTabela(await lerPartes(partesComAbas(abas, montarTextos(itens)), {}, opcoes));
+};
 
 describe("os números", () => {
   for (const { gravado, valor } of [
@@ -67,9 +70,19 @@ describe("os números", () => {
     });
   }
 
-  for (const gravado of ["12.345-6", "x1", "0x10", "Infinity", "1e999", "1,5", "."]) {
+  for (const { gravado, segundoLeitor } of /** @type {const} */ ([
+    { gravado: "12.345-6", segundoLeitor: "igual" },
+    { gravado: "x1", segundoLeitor: "igual" },
+    { gravado: "1,5", segundoLeitor: "igual" },
+    { gravado: ".", segundoLeitor: "igual" },
+    // O segundo leitor converte com o `Number`, que aceita estes três.
+    { gravado: "0x10", segundoLeitor: "difere" },
+    { gravado: "Infinity", segundoLeitor: "difere" },
+    { gravado: "1e999", segundoLeitor: "difere" },
+  ])) {
     it(`ficam como texto se não se leem como número: ${gravado}`, async () => {
-      assert.equal(await lerCelula(`<c r="A1"><v>${gravado}</v></c>`), gravado);
+      const celula = `<c r="A1"><v>${gravado}</v></c>`;
+      assert.equal(await lerCelula(celula, { segundoLeitor }), gravado);
     });
   }
 
@@ -98,21 +111,25 @@ describe("os números", () => {
     // O estilo é o que faz o programa mostrar 45659 como 02/01/2025.
     assert.equal(await lerCelula('<c r="A1" s="1"><v>45659</v></c>'), 45_659);
     assert.equal(await lerCelula('<c r="A1" s="1"><v>45659.75</v></c>'), 45_659.75);
-    // Outros programas podem gravar a data por extenso, com um tipo só dela.
-    assert.equal(await lerCelula('<c r="A1" t="d"><v>2025-01-02</v></c>'), "2025-01-02");
+    // Na variante estrita, o Excel grava a data por extenso, com um tipo só dela. O segundo leitor
+    // acrescenta a hora.
+    const porExtenso = '<c r="A1" t="d"><v>2025-01-02</v></c>';
+    assert.equal(await lerCelula(porExtenso, { segundoLeitor: "difere" }), "2025-01-02");
   });
 });
 
 describe("os valores lógicos e os erros", () => {
-  for (const { gravado, valor } of [
-    { gravado: "1", valor: true },
-    { gravado: "true", valor: true },
-    { gravado: "0", valor: false },
-    { gravado: "false", valor: false },
-    { gravado: "2", valor: "2" },
-  ]) {
+  for (const { gravado, valor, segundoLeitor } of /** @type {const} */ ([
+    { gravado: "1", valor: true, segundoLeitor: "igual" },
+    { gravado: "true", valor: true, segundoLeitor: "igual" },
+    { gravado: "0", valor: false, segundoLeitor: "igual" },
+    { gravado: "false", valor: false, segundoLeitor: "igual" },
+    // O segundo leitor entrega falso, e o que está gravado se perde.
+    { gravado: "2", valor: "2", segundoLeitor: "difere" },
+  ])) {
     it(`são lógicos só nas quatro formas do padrão: ${gravado}`, async () => {
-      assert.equal(await lerCelula(`<c r="A1" t="b"><v>${gravado}</v></c>`), valor);
+      const celula = `<c r="A1" t="b"><v>${gravado}</v></c>`;
+      assert.equal(await lerCelula(celula, { segundoLeitor }), valor);
     });
   }
 
@@ -310,6 +327,8 @@ describe("o escape dos caracteres de controle", () => {
     const { todas } = await lerComLista(
       "<si><r><t>_x00</t></r><r><t>41_</t></r></si>",
       `<row r="1">${celulaDaLista("A1", 0)}</row>`,
+      // O segundo leitor junta os trechos antes. O Excel dá o mesmo que este.
+      { segundoLeitor: "difere" },
     );
     assert.deepEqual(todas, [comValores(1, { 1: "_x0041_" })]);
   });

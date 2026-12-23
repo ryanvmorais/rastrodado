@@ -42,6 +42,9 @@ const CDATA = "<![CDATA[";
 
 /** @type {Record<string, string>} */
 const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+// O XML manda ler as três quebras de linha como uma só, a `\n`. A que o arquivo traz pelo número,
+// `&#13;`, é conteúdo, e não passa por aqui.
+const QUEBRA_COM_CR = /\r\n?/g;
 const REFERENCIA = /&(?:#x([0-9a-f]+)|#([0-9]+)|([a-z]+));/gi;
 // O maior número que uma referência pode ter: o do último caractere do Unicode.
 const ULTIMO_CARACTERE = 0x10ffff;
@@ -145,6 +148,8 @@ export const lerAtributo = (atributos, procurado) => {
 export const criarLeitorDeXml = (ouvinte, limites) => {
   // O que ainda não pôde ser lido: uma marcação sem fim ou uma referência cortada.
   let resto = "";
+  // Se o pedaço anterior acabou num `\r`, que já saiu como `\n`: o `\n` seguinte é o resto dele.
+  let acabouEmCr = false;
   // Quantos caracteres da marcação sem fim já foram vistos: sem isto, uma muito longa seria relida
   // desde o começo a cada pedaço.
   let vistos = 0;
@@ -260,6 +265,19 @@ export const criarLeitorDeXml = (ouvinte, limites) => {
   };
 
   /**
+   * Troca as quebras de linha de um pedaço.
+   *
+   * @param {string} texto O pedaço, como está no arquivo.
+   * @returns {string} O pedaço, só com `\n`.
+   */
+  const trocarQuebras = (texto) => {
+    if (texto === "") return texto;
+    const inicio = acabouEmCr && texto.startsWith("\n") ? 1 : 0;
+    acabouEmCr = texto.endsWith("\r");
+    return texto.slice(inicio).replace(QUEBRA_COM_CR, "\n");
+  };
+
+  /**
    * Entrega o texto que vem depois da última marcação de um pedaço.
    *
    * @param {string} texto O texto, que pode continuar no pedaço seguinte.
@@ -275,7 +293,7 @@ export const criarLeitorDeXml = (ouvinte, limites) => {
 
   return {
     ler: (texto) => {
-      const junto = resto + texto;
+      const junto = resto + trocarQuebras(texto);
       let posicao = 0;
       for (;;) {
         const inicio = junto.indexOf("<", posicao);

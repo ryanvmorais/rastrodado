@@ -61,13 +61,14 @@ const percorrer = async (zip, entrada, limites, aoAbrir) => {
  * Resolve o alvo de uma relação.
  *
  * @param {string} origem O caminho da parte que aponta; vazio na raiz do ZIP.
- * @param {string} alvo O alvo como está no arquivo: a partir da pasta da origem ou, com `/` na
- *   frente, a partir da raiz.
+ * @param {string} alvo O alvo como está no arquivo: a partir da pasta da origem ou, com uma barra
+ *   na frente, a partir da raiz. A barra pode ser a invertida, como nos nomes do ZIP.
  * @returns {string} O caminho dentro do ZIP.
  */
 const resolverAlvo = (origem, alvo) => {
-  const pedacos = alvo.startsWith("/") ? [] : origem.split("/").slice(0, -1);
-  for (const pedaco of alvo.split("/")) {
+  const comBarras = alvo.replaceAll("\\", "/");
+  const pedacos = comBarras.startsWith("/") ? [] : origem.split("/").slice(0, -1);
+  for (const pedaco of comBarras.split("/")) {
     if (pedaco === "..") pedacos.pop();
     else if (pedaco !== "" && pedaco !== ".") pedacos.push(pedaco);
   }

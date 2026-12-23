@@ -102,6 +102,16 @@ Abre o Chromium, o Firefox e o WebKit (o motor do Safari) e roda o leitor dentro
 
 **Docs:** [Playwright: biblioteca (em inglês)](https://playwright.dev/docs/library).
 
+### `@xlsxflow/core`
+
+Outro leitor de XLSX, usado só nos testes. O `lerPartes`, de `test/ajudas/ler-xlsx.js`, compara as células dos dois em todo arquivo que um teste lê por inteiro. A diferença esperada é declarada no caso, e a declaração que deixa de ser verdade reprova o teste.
+
+**Por que este:** quem escreveu o leitor escreveu também o montador das planilhas de teste, e um erro igual nos dois passaria despercebido. Ele não tem dependências e acertou os oito casos difíceis medidos para o ADR-2. Alternativa descartada: usá-lo no lugar do leitor próprio, que é mais rápido e gasta menos memória. Trade-off: ele também erra, e não abre um arquivo em ZIP64 nem um todo em UTF-16. Nesses casos, o árbitro foi o Excel.
+
+**Estudar:** o que é um oráculo de teste, e por que dois programas independentes raramente erram igual.
+
+**Docs:** [XlsxFlow (em inglês)](https://github.com/xlsxflow/xlsxflow#readme).
+
 ### Git: o índice e os hooks
 
 O Git faz parte dos testes. As guardas de conteúdo leem o índice (`git ls-files` e `git cat-file --batch`), que é o que o próximo commit vai levar, e não a pasta. O hook de `.githooks/pre-commit` roda o portão antes de cada commit, e o script `prepare` o liga no `pnpm install`, com `core.hooksPath`.
