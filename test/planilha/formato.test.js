@@ -12,21 +12,35 @@ import { describe, it } from "node:test";
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { ler, linha, unicaTabela } from "../ajudas/ler-csv.js";
+import { montarOle } from "../ajudas/montar-ole.js";
+import { montarZip, partesDoXlsx } from "../ajudas/montar-xlsx.js";
 
 /** @import { Evento } from "../../public/js/motor/planilha/ler-planilha.js" */
+/** @import { Limites } from "../../public/js/motor/planilha/limites.js" */
+/** @import { MotivoDeRecusa } from "../../public/js/motor/planilha/avisos.js" */
+/** @import { Parte } from "../ajudas/montar-xlsx.js" */
 
 /**
  * Lê um arquivo e junta os eventos numa lista.
  *
  * @param {BlobPart} conteudo O texto ou os bytes.
  * @param {string} [nome="planilha.csv"] O nome do arquivo.
+ * @param {Partial<Limites>} [reducoes] Limites menores.
  * @returns {Promise<Evento[]>} Os eventos, na ordem.
  */
-const listar = async (conteudo, nome = "planilha.csv") => {
+const listar = async (conteudo, nome = "planilha.csv", reducoes) => {
   const lista = [];
-  for await (const evento of lerPlanilha(new File([conteudo], nome))) lista.push(evento);
+  for await (const evento of lerPlanilha(new File([conteudo], nome), reducoes)) lista.push(evento);
   return lista;
 };
+
+/**
+ * Escreve a leitura esperada de um arquivo recusado.
+ *
+ * @param {MotivoDeRecusa} motivo Por que ele não foi lido.
+ * @returns {Evento[]} O único evento.
+ */
+const recusa = (motivo) => [{ tipo: "recusa", motivo }];
 
 const TABELA = "<table><tr><td>Ana</td></tr></table>";
 
@@ -103,6 +117,450 @@ describe("o arquivo que não é planilha", () => {
     assert.deepEqual(todas.at(-1), linha(2, [`${antes.slice(12)}x\0`, "y"]));
   });
 });
+
+// --- Os binários ---
+
+const TIPO_DO_ODS = "application/vnd.oasis.opendocument.spreadsheet";
+
+/**
+ * Monta as partes de um OpenDocument.
+ *
+ * @param {string} tipo O que o arquivo diz ser.
+ * @returns {Parte[]} As partes, com a do tipo na frente e sem compactar, como manda o padrão.
+ */
+const partesDoOpenDocument = (tipo) => [
+  { nome: "mimetype", conteudo: tipo, comprimida: false },
+  { nome: "content.xml", conteudo: "<office:document-content/>" },
+];
+
+// No XLSB, a pasta de trabalho é binária. O leitor só olha o nome dela.
+const PARTES_DO_XLSB = partesDoXlsx({ "xl/workbook.xml": null, "xl/workbook.bin": "x" });
+
+const ODS = montarZip(partesDoOpenDocument(TIPO_DO_ODS));
+const XLSB = montarZip(PARTES_DO_XLSB);
+
+/**
+ * Copia um arquivo com um número trocado.
+ *
+ * @param {Uint8Array<ArrayBuffer>} bytes O arquivo.
+ * @param {number} posicao Onde o número está.
+ * @param {number} valor O novo, em 4 bytes.
+ * @returns {Uint8Array<ArrayBuffer>} A cópia.
+ */
+const trocarNumero = (bytes, posicao, valor) => {
+  const copia = bytes.slice();
+  new DataView(copia.buffer).setUint32(posicao, valor, true);
+  return copia;
+};
+
+/**
+ * @typedef {object} CasoDeRecusa
+ * @property {string} caso O que o arquivo é.
+ * @property {string} extensao A extensão certa dele.
+ * @property {MotivoDeRecusa} motivo Por que ele não é lido.
+ * @property {Uint8Array<ArrayBuffer>} bytes O conteúdo.
+ */
+
+describe("a planilha de um formato que o leitor não abre", () => {
+  /** @type {CasoDeRecusa[]} */
+  const CASOS = [
+    { caso: "XLSB", extensao: "xlsb", motivo: "xlsb", bytes: XLSB },
+    {
+      caso: "XLSB com o nome da parte em maiúsculas e fora da pasta",
+      extensao: "xlsb",
+      motivo: "xlsb",
+      bytes: montarZip([{ nome: "WORKBOOK.BIN", conteudo: "x" }]),
+    },
+    { caso: "ODS", extensao: "ods", motivo: "ods", bytes: ODS },
+    {
+      caso: "modelo de ODS",
+      extensao: "ots",
+      motivo: "ods",
+      bytes: montarZip(partesDoOpenDocument(`${TIPO_DO_ODS}-template`)),
+    },
+    {
+      caso: "XLS",
+      extensao: "xls",
+      motivo: "xls-antigo",
+      bytes: montarOle(["\x05SummaryInformation", "Workbook", "\x05DocumentSummaryInformation"])
+        .bytes,
+    },
+    {
+      caso: "XLS do Excel 95",
+      extensao: "xls",
+      motivo: "xls-antigo",
+      bytes: montarOle(["Book"]).bytes,
+    },
+    {
+      caso: "XLS com o nome em maiúsculas",
+      extensao: "xls",
+      motivo: "xls-antigo",
+      bytes: montarOle(["WORKBOOK"]).bytes,
+    },
+    {
+      caso: "XLSX com senha",
+      extensao: "xlsx",
+      motivo: "com-senha",
+      bytes: montarOle(["EncryptedPackage", "EncryptionInfo"]).bytes,
+    },
+    {
+      caso: "XLSX num ZIP com senha",
+      extensao: "xlsx",
+      motivo: "com-senha",
+      bytes: montarZip(
+        partesDoXlsx().map((parte) => ({ ...parte, cifrada: parte.nome === "xl/workbook.xml" })),
+      ),
+    },
+    {
+      caso: "XLSB num ZIP com senha",
+      extensao: "xlsb",
+      motivo: "com-senha",
+      bytes: montarZip(PARTES_DO_XLSB.map((parte) => ({ ...parte, cifrada: true }))),
+    },
+  ];
+
+  for (const { caso, extensao, motivo, bytes } of CASOS) {
+    it(`é recusada com o motivo dela, seja qual for a extensão: ${caso}`, async () => {
+      assert.deepEqual(await listar(bytes, `clientes.${extensao}`), recusa(motivo));
+      assert.deepEqual(await listar(bytes, "clientes.csv"), recusa(motivo));
+    });
+  }
+
+  for (const { caso, comeco } of [
+    { caso: "Excel 2", comeco: [0x09, 0x00, 0x04, 0x00] },
+    { caso: "Excel 3", comeco: [0x09, 0x02, 0x06, 0x00] },
+    { caso: "Excel 4", comeco: [0x09, 0x04, 0x06, 0x00] },
+    { caso: "Excel 5", comeco: [0x09, 0x08, 0x08, 0x00] },
+    { caso: "Excel 97", comeco: [0x09, 0x08, 0x10, 0x00] },
+  ]) {
+    it(`é recusada como XLS antigo mesmo sem o contêiner: ${caso}`, async () => {
+      const bytes = Uint8Array.from([...comeco, 0, 0, 0x10, 0, 0, 0, 0, 0, 0x0a, 0, 0, 0]);
+      assert.deepEqual(await listar(bytes, "clientes.xls"), recusa("xls-antigo"));
+    });
+  }
+});
+
+describe("o binário que não é planilha", () => {
+  for (const { caso, bytes } of [
+    {
+      caso: "DOCX",
+      bytes: montarZip([
+        { nome: "[Content_Types].xml", conteudo: "<Types/>" },
+        { nome: "word/document.xml", conteudo: "<w:document/>" },
+      ]),
+    },
+    {
+      caso: "texto do OpenDocument",
+      bytes: montarZip(partesDoOpenDocument("application/vnd.oasis.opendocument.text")),
+    },
+    {
+      caso: "ZIP com um arquivo de nome parecido com o do XLSB",
+      bytes: montarZip([{ nome: "meu-workbook.bin", conteudo: "x" }]),
+    },
+    { caso: "ZIP vazio", bytes: montarZip([]) },
+    {
+      caso: "ZIP em que nada vem antes do fim do diretório",
+      bytes: Uint8Array.from([...Buffer.from("PK\x03\x04"), ...montarZip([])]),
+    },
+    { caso: "DOC", bytes: montarOle(["WordDocument", "1Table"]).bytes },
+    {
+      caso: "DOC com uma planilha inserida",
+      bytes: montarOle(["WordDocument"], { dentro: ["Workbook", "Book", "EncryptedPackage"] })
+        .bytes,
+    },
+  ]) {
+    it(`é recusado como tipo desconhecido: ${caso}`, async () => {
+      assert.deepEqual(await listar(bytes), recusa("tipo-desconhecido"));
+    });
+  }
+});
+
+describe("o ZIP", () => {
+  // O ODS é o caso que lê também os dados de uma parte, e não só o nome.
+  const PARTES = [{ nome: "content.xml", conteudo: "<a/>" }, ...partesDoOpenDocument(TIPO_DO_ODS)];
+
+  it("é lido no formato dos arquivos grandes", async () => {
+    assert.deepEqual(await listar(montarZip(PARTES, { zip64: true })), recusa("ods"));
+  });
+
+  for (const zip64 of [false, true]) {
+    it(`é lido com o maior comentário no fim${zip64 ? ", no formato grande" : ""}`, async () => {
+      const bytes = montarZip(PARTES, { zip64, comentario: "x".repeat(0xffff) });
+      assert.deepEqual(await listar(bytes), recusa("ods"));
+    });
+  }
+
+  it("tem o diretório procurado do fim para o começo", async () => {
+    // Um ZIP guardado sem compactar dentro de outro: a assinatura dele aparece antes da verdadeira.
+    const dentro = montarZip([{ nome: "word/document.xml", conteudo: "x" }]);
+    const bytes = montarZip([
+      ...PARTES,
+      { nome: "anexo.zip", conteudo: dentro, comprimida: false },
+    ]);
+    assert.deepEqual(await listar(bytes), recusa("ods"));
+  });
+
+  it("é recusado como corrompido se foi cortado, seja onde for", async () => {
+    for (const zip64 of [false, true]) {
+      const bytes = montarZip(PARTES, { zip64 });
+      for (let fim = 4; fim < bytes.length; fim += 1) {
+        assert.deepEqual(await listar(bytes.slice(0, fim)), recusa("corrompido"), `em ${fim}`);
+      }
+    }
+  });
+
+  for (const { caso, trocarFim } of [
+    { caso: "a mais", trocarFim: (/** @type {number} */ certa) => certa + 1 },
+    { caso: "a menos", trocarFim: (/** @type {number} */ certa) => certa - 1 },
+  ]) {
+    it(`é recusado como corrompido se o diretório diz ter uma parte ${caso}`, async () => {
+      const bytes = montarZip(PARTES, {
+        trocarFim: ({ quantidade }) => ({ quantidade: trocarFim(quantidade) }),
+      });
+      assert.deepEqual(await listar(bytes), recusa("corrompido"));
+    });
+  }
+
+  for (const { caso, troca } of [
+    { caso: "começa fora do lugar", troca: { inicio: 1 } },
+    // Maior que o limite: um tamanho que não cabe no arquivo é defeito, e não excesso.
+    { caso: "não cabe no arquivo", troca: { tamanho: 1_000_000_000 } },
+  ]) {
+    it(`é recusado como corrompido se o diretório ${caso}`, async () => {
+      const bytes = montarZip(PARTES, { trocarFim: () => troca });
+      assert.deepEqual(await listar(bytes), recusa("corrompido"));
+    });
+  }
+
+  it("é recusado como corrompido se o diretório acaba no meio de uma entrada", async () => {
+    // Os cortes caem na parte fixa da última entrada e no nome dela.
+    for (const corte of [1, "content.xml".length + 30]) {
+      const bytes = montarZip(PARTES, {
+        trocarFim: ({ tamanho }) => ({ tamanho: tamanho - corte }),
+      });
+      assert.deepEqual(await listar(bytes), recusa("corrompido"), `corte de ${corte}`);
+    }
+  });
+
+  it("é recusado como corrompido se falta o campo com os números grandes", async () => {
+    const bytes = montarZip(PARTES);
+    // O tamanho da primeira entrada passa a dizer que está num campo que ela não tem.
+    const entrada = Buffer.from(bytes).indexOf("PK\x01\x02");
+    assert.deepEqual(
+      await listar(trocarNumero(bytes, entrada + 20, 0xffffffff)),
+      recusa("corrompido"),
+    );
+  });
+
+  it("é recusado como corrompido se o campo com os números grandes foi cortado", async () => {
+    // O campo diz ter os três números, de 8 bytes cada um, e acaba no primeiro.
+    const extras = [0x01, 0, 24, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+    const partes = PARTES.map((parte) => ({ ...parte, extras }));
+    assert.deepEqual(await listar(montarZip(partes, { zip64: true })), recusa("corrompido"));
+  });
+
+  it("é lido mesmo com sobras no lugar dos campos extras", async () => {
+    const partes = PARTES.map((parte) => ({ ...parte, extras: [0, 0, 0] }));
+    assert.deepEqual(await listar(montarZip(partes)), recusa("ods"));
+  });
+
+  for (const { caso, posicao } of [
+    { caso: "no lugar de outra coisa", posicao: 0 },
+    { caso: "depois do fim do arquivo", posicao: 1_000_000 },
+  ]) {
+    it(`é recusado como corrompido se o fim do diretório grande está ${caso}`, async () => {
+      const bytes = montarZip(PARTES, { zip64: true });
+      const localizador = Buffer.from(bytes).indexOf("PK\x06\x07");
+      assert.deepEqual(
+        await listar(trocarNumero(bytes, localizador + 8, posicao)),
+        recusa("corrompido"),
+      );
+    });
+  }
+
+  for (const { caso, inicio } of [
+    { caso: "no lugar de outra coisa", inicio: 100 },
+    { caso: "depois do fim do arquivo", inicio: 1_000_000 },
+  ]) {
+    it(`é recusado como corrompido se a parte do tipo está ${caso}`, async () => {
+      // Só zeros: lidos como cabeçalho, dariam uma parte sem nome e com dados de outro tipo.
+      const zeros = { nome: "zeros", conteudo: new Uint8Array(500), comprimida: false };
+      const [tipo, ...outras] = partesDoOpenDocument(TIPO_DO_ODS);
+      const bytes = montarZip(
+        [zeros, { ...tipo, inicio }, ...outras].map((p) => /** @type {Parte} */ (p)),
+      );
+      assert.deepEqual(await listar(bytes), recusa("corrompido"));
+    });
+  }
+
+  it("é recusado como corrompido se a parte do tipo passa do fim do arquivo", async () => {
+    const entrada = Buffer.from(ODS).indexOf("PK\x01\x02");
+    assert.deepEqual(
+      await listar(trocarNumero(ODS, entrada + 20, 1_000_000)),
+      recusa("corrompido"),
+    );
+  });
+
+  it("tem o diretório lido até o limite, e nem um byte a mais", async () => {
+    let bytesDoDiretorio = 0;
+    const bytes = montarZip(PARTES, {
+      trocarFim: ({ tamanho }) => {
+        bytesDoDiretorio = tamanho;
+        return {};
+      },
+    });
+    assert.ok(bytesDoDiretorio > 0);
+    assert.deepEqual(
+      await listar(bytes, "a.ods", { bytesPorParteDeEstrutura: bytesDoDiretorio }),
+      recusa("ods"),
+    );
+    assert.deepEqual(
+      await listar(bytes, "a.ods", { bytesPorParteDeEstrutura: bytesDoDiretorio - 1 }),
+      recusa("limite"),
+    );
+  });
+});
+
+describe("o contêiner OLE", () => {
+  // Dois setores de diretório, com o nome que decide em cada posição: na árvore, ele passa pelo
+  // alto, pelos dois lados e pelo segundo setor.
+  const OUTROS = ["a", "b", "c", "d", "e", "f"];
+  for (let posicao = 0; posicao <= OUTROS.length; posicao += 1) {
+    it(`tem o nome achado na posição ${posicao + 1} do diretório`, async () => {
+      const { bytes, setoresDoDiretorio } = montarOle([
+        ...OUTROS.slice(0, posicao),
+        "Workbook",
+        ...OUTROS.slice(posicao),
+      ]);
+      assert.equal(setoresDoDiretorio.length, 2);
+      assert.deepEqual(await listar(bytes), recusa("xls-antigo"));
+    });
+  }
+
+  it("é lido com setores de 4.096 bytes", async () => {
+    const { bytes } = montarOle(["Workbook"], { expoente: 12 });
+    assert.deepEqual(await listar(bytes), recusa("xls-antigo"));
+  });
+
+  for (const { caso, antes } of [
+    { caso: "um setor", antes: 14_000 },
+    { caso: "dois setores", antes: 31_000 },
+  ]) {
+    it(`é lido quando a lista da tabela continua em mais ${caso}`, async () => {
+      const { bytes } = montarOle(["Workbook"], { antes });
+      assert.equal(new DataView(bytes.buffer).getUint32(72, true), antes === 14_000 ? 1 : 2);
+      assert.deepEqual(await listar(bytes), recusa("xls-antigo"));
+    });
+  }
+
+  for (const antes of [0, 14_000]) {
+    it(`é lido se a lista acaba com a marca de setor sem uso, com ${antes} setores`, async () => {
+      const { bytes } = montarOle(["Workbook"], { antes, fimDaExtensao: 0xffffffff });
+      assert.deepEqual(await listar(bytes), recusa("xls-antigo"));
+    });
+  }
+
+  it("é recusado como corrompido se foi cortado, seja onde for", async () => {
+    const { bytes, setoresDoDiretorio, posicaoDoSetor } = montarOle(["Workbook"]);
+    // O que vem depois do último setor do diretório não faz falta.
+    const necessarios = posicaoDoSetor((setoresDoDiretorio.at(-1) ?? 0) + 1);
+    for (let fim = 4; fim < necessarios; fim += 1) {
+      assert.deepEqual(await listar(bytes.slice(0, fim)), recusa("corrompido"), `em ${fim}`);
+    }
+    assert.deepEqual(await listar(bytes.slice(0, necessarios)), recusa("xls-antigo"));
+  });
+
+  it("é recusado como corrompido se o tamanho do setor não existe", async () => {
+    const { bytes } = montarOle(["Workbook"]);
+    // Com setores de 2 bytes, nenhum número de 4 caberia num deles.
+    bytes[30] = 1;
+    assert.deepEqual(await listar(trocarNumero(bytes, 48, 0)), recusa("corrompido"));
+  });
+
+  it("é recusado como corrompido se o diretório volta a um setor já lido", async () => {
+    const { bytes, setoresDoDiretorio, posicaoNaTabela } = montarOle(["Workbook"]);
+    const [setor = 0] = setoresDoDiretorio;
+    assert.deepEqual(
+      await listar(trocarNumero(bytes, posicaoNaTabela(setor), setor)),
+      recusa("corrompido"),
+    );
+  });
+
+  it("é recusado como corrompido se o diretório aponta para fora da tabela", async () => {
+    const { bytes } = montarOle(["Workbook"], { antes: 200 });
+    // Só o endereço do primeiro setor da tabela fica na lista, e o diretório está no segundo.
+    assert.deepEqual(await listar(trocarNumero(bytes, 80, 0xffffffff)), recusa("corrompido"));
+  });
+
+  it("é recusado como corrompido se o diretório passa do que a tabela cobre", async () => {
+    // Sem a extensão, a lista só tem os 109 primeiros setores da tabela.
+    const { bytes } = montarOle(["Workbook"], { antes: 14_000 });
+    assert.deepEqual(await listar(trocarNumero(bytes, 68, 0xfffffffe)), recusa("corrompido"));
+  });
+
+  for (const tamanho of [0, 0xffff]) {
+    it(`é lido mesmo com um nome de tamanho impossível: ${tamanho}`, async () => {
+      const { bytes, setoresDoDiretorio, posicaoDoSetor } = montarOle(["Workbook"]);
+      // A entrada do nome é a segunda. Ele deixa de ser o do XLS, porque não se sabe onde acaba.
+      const entrada = posicaoDoSetor(setoresDoDiretorio[0] ?? 0) + 128;
+      new DataView(bytes.buffer).setUint16(entrada + 64, tamanho, true);
+      assert.deepEqual(await listar(bytes), recusa("tipo-desconhecido"));
+    });
+  }
+
+  it("não prende a leitura se os nomes apontam uns para os outros em círculo", async () => {
+    const { bytes, setoresDoDiretorio, posicaoDoSetor } = montarOle(["WordDocument"]);
+    // O vizinho da única entrada da raiz passa a ser ela mesma.
+    const entrada = posicaoDoSetor(setoresDoDiretorio[0] ?? 0) + 128;
+    assert.deepEqual(
+      await listar(trocarNumero(bytes, entrada + 68, 1)),
+      recusa("tipo-desconhecido"),
+    );
+  });
+
+  it("tem o diretório lido até o limite, e nem um setor a mais", async () => {
+    const { bytes, setoresDoDiretorio } = montarOle(["Workbook", ...OUTROS]);
+    const bytesDoDiretorio = setoresDoDiretorio.length * 512;
+    assert.deepEqual(
+      await listar(bytes, "a.xls", { bytesPorParteDeEstrutura: bytesDoDiretorio }),
+      recusa("xls-antigo"),
+    );
+    assert.deepEqual(
+      await listar(bytes, "a.xls", { bytesPorParteDeEstrutura: bytesDoDiretorio - 1 }),
+      recusa("limite"),
+    );
+  });
+});
+
+describe("o binário que o sistema deixa de entregar", () => {
+  it("é recusado como leitura interrompida", async () => {
+    // Os primeiros bytes chegam, e o arquivo some antes de o fim dele ser lido.
+    class ArquivoApagado extends Blob {
+      leituras = 0;
+
+      /**
+       * @param {number} [inicio] O primeiro byte.
+       * @param {number} [fim] O que vem depois do último.
+       * @returns {Blob} O trecho, que só na primeira vez pode ser lido.
+       */
+      slice(inicio, fim) {
+        this.leituras += 1;
+        const trecho = super.slice(inicio, fim);
+        if (this.leituras > 1) {
+          trecho.arrayBuffer = () => Promise.reject(new Error("clientes.xlsb sumiu"));
+        }
+        return trecho;
+      }
+    }
+    const arquivo = new ArquivoApagado([XLSB]);
+    const lista = [];
+    for await (const evento of lerPlanilha(arquivo)) lista.push(evento);
+    assert.equal(arquivo.leituras, 2);
+    assert.deepEqual(lista, recusa("leitura-interrompida"));
+  });
+});
+
+// --- O texto que não é outra coisa ---
 
 describe("o CSV que só parece outra coisa", () => {
   it("é lido em UTF-16 mesmo com caracteres nulos nas células", async () => {

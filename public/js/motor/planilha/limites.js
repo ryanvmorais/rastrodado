@@ -1,11 +1,11 @@
 /**
  * @file Os limites do leitor de planilhas, com o motivo de cada um.
  *
- * A lista tem dois grupos. Os limites de leitura são os valores que a spec 002 define; a leitura de
- * CSV só consulta os que decidem o que fazer com uma aspa aberta. Os tamanhos de trabalho dizem
- * quanto se lê ou se entrega por vez: não tiram nada do resultado, e por isso não têm aviso. Os
- * testes reduzem os valores pelo segundo argumento de `lerPlanilha`, para não montar arquivos
- * enormes.
+ * A lista tem dois grupos. Os limites de leitura são os valores que a spec 002 define; o
+ * reconhecimento do formato consulta o das partes de estrutura, e a leitura de CSV, os que decidem
+ * o que fazer com uma aspa aberta. Os tamanhos de trabalho dizem quanto se lê ou se entrega por
+ * vez: não tiram nada do resultado, e por isso não têm aviso. Os testes reduzem os valores pelo
+ * segundo argumento de `lerPlanilha`, para não montar arquivos enormes.
  */
 
 // @ts-check
@@ -18,7 +18,8 @@ const GB = 1024 ** 3;
  * @property {number} bytesDescompactados O XLSX descompactado, no total.
  * @property {number} caracteresEntregues O texto entregue por XLSX.
  * @property {number} bytesDaListaDeTextos A lista de textos do XLSX, descompactada.
- * @property {number} bytesPorParteDeEstrutura O diretório do ZIP e cada parte de estrutura.
+ * @property {number} bytesPorParteDeEstrutura O diretório do ZIP ou do contêiner OLE e cada
+ *   parte de estrutura.
  * @property {number} colunas As colunas de uma tabela.
  * @property {number} caracteresPorCelula O texto de uma célula.
  * @property {number} caracteresPorLinha O texto de uma linha.
@@ -46,8 +47,8 @@ export const LIMITES = Object.freeze({
   caracteresEntregues: 2_000_000_000,
   // Lista de textos do XLSX: fica inteira na memória. A mesma planilha usa 100 MB.
   bytesDaListaDeTextos: 256 * MB,
-  // Diretório do ZIP e cada parte de estrutura (abas, relações): ficam inteiros na memória e, numa
-  // planilha comum, têm poucos KB.
+  // Diretório do ZIP ou do contêiner OLE e cada parte de estrutura (abas, relações): ficam inteiros
+  // na memória e, numa planilha comum, têm poucos KB.
   bytesPorParteDeEstrutura: 16 * MB,
   // O máximo do Excel.
   colunas: 16_384,

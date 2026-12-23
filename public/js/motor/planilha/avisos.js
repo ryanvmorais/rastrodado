@@ -13,7 +13,7 @@
  * Por que o arquivo não foi lido.
  *
  * @typedef {"vazio" | "tipo-desconhecido" | "xls-antigo" | "xlsb" | "ods" | "com-senha" | "html"
- *   | "corrompido" | "leitura-interrompida" | "falha-interna"} MotivoDeRecusa
+ *   | "corrompido" | "limite" | "leitura-interrompida" | "falha-interna"} MotivoDeRecusa
  */
 
 /**

@@ -12,7 +12,7 @@ import { ArquivoRecusado, codigoDaFalha } from "./avisos.js";
 import { descobrirCodificacao, lerTexto } from "./csv/codificacao.js";
 import { criarLeitorDeLinhas } from "./csv/linhas.js";
 import { descobrirSeparador } from "./csv/separador.js";
-import { recusaDoTexto } from "./formato.js";
+import { recusaDoBinario, recusaDoTexto } from "./formato.js";
 import { LIMITES } from "./limites.js";
 import { criarTabela } from "./tabela.js";
 
@@ -126,6 +126,8 @@ export async function* lerPlanilha(blob, reducoes = {}) {
   const limites = { ...LIMITES, ...reducoes };
   const tabela = criarTabela(1, null, limites);
   try {
+    const recusa = await recusaDoBinario(blob, limites);
+    if (recusa !== null) throw new ArquivoRecusado(recusa);
     yield* lerCsv(blob, tabela, limites);
   } catch (erro) {
     if (erro instanceof ArquivoRecusado) {
