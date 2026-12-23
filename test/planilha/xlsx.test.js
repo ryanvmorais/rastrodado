@@ -157,7 +157,7 @@ describe("a mesma tabela em CSV e em XLSX", () => {
     ];
     const linhas = celulas.map((valores, i) => {
       const escritas = valores.map((valor, j) =>
-        valor === "" ? "" : celulaDeTexto(`${"ABC"[j]}${i + 1}`, valor.replace("&", "&amp;")),
+        valor === "" ? "" : celulaDeTexto(`${"ABC"[j]}${i + 1}`, valor.replaceAll("&", "&amp;")),
       );
       return `<row r="${i + 1}">${escritas.join("")}</row>`;
     });
@@ -675,6 +675,24 @@ describe("a pasta", () => {
   });
 });
 
+/**
+ * Quantas linhas sorteadas dão um arquivo bem maior do que o Node adianta antes de entregar o
+ * primeiro pedaço descompactado: cerca de 32 KB no Windows e 128 KB nos outros sistemas.
+ */
+const QUANTAS_SORTEADAS = 30_000;
+
+/**
+ * Monta linhas com números sorteados, que não se compactam bem.
+ *
+ * @param {number} quantas Quantas linhas.
+ * @returns {string} Os elementos `row`, a partir da linha 1.
+ */
+const sortearLinhas = (quantas) =>
+  Array.from({ length: quantas }, (_, i) => {
+    const valor = (Math.imul(i + 1, 0x9e3779b1) >>> 0) / 7;
+    return `<row r="${i + 1}"><c r="A${i + 1}"><v>${valor}</v></c></row>`;
+  }).join("");
+
 describe("os limites do XLSX", () => {
   const tamanhoDe = (
     /** @type {Parte[]} */ partes,
@@ -721,8 +739,12 @@ describe("os limites do XLSX", () => {
   });
 
   describe("numa expansão exagerada", () => {
-    // 50 MB de espaços, que compactados não chegam a 60 KB.
-    const folha = montarFolha(ANA + BETO, " ".repeat(50_000_000));
+    // 50 MB de espaços, que compactados não chegam a 60 KB, e depois deles o que não se compacta
+    // bem: sem isto, o Node adiantaria o arquivo inteiro.
+    const folha = montarFolha(
+      ANA + BETO,
+      " ".repeat(50_000_000) + sortearLinhas(QUANTAS_SORTEADAS),
+    );
 
     for (const { caso, troca } of [
       { caso: "com o tamanho declarado", troca: {} },
@@ -733,15 +755,15 @@ describe("os limites do XLSX", () => {
           parte.nome === FOLHA ? { ...parte, ...troca } : parte,
         );
         const bytes = montarZip(partes);
-        assert.ok(bytes.length < 60_000, "o arquivo deveria ser pequeno");
+        assert.ok(bytes.length < 1_000_000, "o arquivo deveria ser pequeno");
         const arquivo = new ArquivoAosPoucos(bytes, { porPedaco: 16 });
         const leitura = await juntarEventos(lerPlanilha(arquivo, { bytesDescompactados: 100_000 }));
         const { todas, fim } = unicaTabela(leitura);
         assert.deepEqual(todas, [LINHA_DA_ANA, LINHA_DO_BETO]);
         assert.deepEqual(fim.avisos, [{ codigo: "limite", aba: 1, limite: "bytesDescompactados" }]);
         const { entregues, abertos } = arquivo.acompanhamento;
-        // O Node adianta cerca de 32 KB do arquivo; o resto nem chega a ser pedido.
-        assert.ok(entregues < 40_000, `leu ${entregues} de ${bytes.length} bytes`);
+        // Fora o que o Node adianta, o resto nem chega a ser pedido.
+        assert.ok(entregues < bytes.length / 2, `leu ${entregues} de ${bytes.length} bytes`);
         assert.equal(abertos, 0);
       });
     }
@@ -811,11 +833,7 @@ describe("os limites do XLSX", () => {
 });
 
 describe("a leitura que não chega ao fim", () => {
-  // Linhas sorteadas não se compactam bem: o arquivo tem bytes de sobra depois das primeiras.
-  const linhas = Array.from({ length: 3_000 }, (_, i) => {
-    const valor = (Math.imul(i + 1, 0x9e3779b1) >>> 0) / 7;
-    return `<row r="${i + 1}"><c r="A${i + 1}"><v>${valor}</v></c></row>`;
-  }).join("");
+  const linhas = sortearLinhas(QUANTAS_SORTEADAS);
 
   for (const { caso, comprimida } of [
     { caso: "compactada", comprimida: true },
@@ -832,7 +850,10 @@ describe("a leitura que não chega ao fim", () => {
       });
       const leitura = await juntarEventos(lerPlanilha(arquivo));
       const { todas, fim } = unicaTabela(leitura);
-      assert.ok(todas.length > 100 && todas.length < 3_000, `leu ${todas.length} linhas`);
+      assert.ok(
+        todas.length > 100 && todas.length < QUANTAS_SORTEADAS,
+        `leu ${todas.length} linhas`,
+      );
       assert.equal(fim.completa, false);
       assert.equal(fim.ultimaLinha, todas.length);
       assert.deepEqual(fim.avisos, [{ codigo: "leitura-interrompida", aba: 1 }]);
