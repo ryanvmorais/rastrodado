@@ -49,6 +49,7 @@ import {
 
 /** @import { Browser, Page } from "playwright" */
 /** @import { Evento } from "../../public/js/motor/planilha/ler-planilha.js" */
+/** @import { Linha } from "../../public/js/motor/planilha/tabela.js" */
 /** @import { Parte } from "../ajudas/montar-xlsx.js" */
 
 const PUBLIC = fileURLToPath(new URL("../../public", import.meta.url));
@@ -294,6 +295,44 @@ const lerNoNavegador = async (pagina, caminho, porPedaco) => {
   );
 };
 
+/**
+ * Separa as linhas da primeira tabela do restante de uma leitura que parou no meio. Quantas linhas
+ * chegam antes da falha muda com o navegador e com o momento: quando a descompactação falha, o que
+ * já saiu dela e ainda não foi lido se perde.
+ *
+ * @param {Evento[]} eventos Os eventos.
+ * @returns {{ linhas: Linha[], restante: Evento[] }} As linhas, e os outros eventos sem o total e a
+ *   última linha da tabela, já conferidos com elas.
+ */
+const separarLinhas = (eventos) => {
+  const fim = eventos.findIndex(({ tipo }) => tipo === "fim-da-tabela");
+  const linhas = eventos
+    .slice(0, fim)
+    .flatMap((evento) => (evento.tipo === "linhas" ? evento.linhas : []));
+  assert.ok(linhas.length > 1_000, `leu ${linhas.length} linhas`);
+
+  const restante = eventos.flatMap((evento, i) => {
+    if (i < fim && evento.tipo === "linhas") return [];
+    if (i !== fim || evento.tipo !== "fim-da-tabela") return [evento];
+    assert.equal(evento.totalDeLinhas, linhas.length);
+    assert.equal(evento.ultimaLinha, linhas.at(-1)?.numero);
+    return [{ ...evento, totalDeLinhas: 0, ultimaLinha: null }];
+  });
+  return { linhas, restante };
+};
+
+/**
+ * Confere que o navegador leu o mesmo que o Node.
+ *
+ * @param {Evento[]} eventos O que o navegador leu.
+ * @param {Evento[]} esperados O que o Node leu.
+ */
+const conferirIguais = (eventos, esperados) => {
+  // Um evento por vez: a diferença entre as planilhas inteiras seria ilegível.
+  esperados.forEach((esperado, i) => assert.deepEqual(eventos[i], esperado));
+  assert.equal(eventos.length, esperados.length);
+};
+
 /** @type {string} */
 let pasta;
 
@@ -364,9 +403,15 @@ for (const { nome, motor } of [
           const esperados = await lerNoNode(planilha);
           const eventos = await lerNoNavegador(pagina, join(pasta, `${indice}`), porPedaco);
 
-          // Um evento por vez: a diferença entre as planilhas inteiras seria ilegível.
-          esperados.forEach((esperado, i) => assert.deepEqual(eventos[i], esperado));
-          assert.equal(eventos.length, esperados.length);
+          if (planilha.falta === "linhas") {
+            const lido = separarLinhas(eventos);
+            const esperado = separarLinhas(esperados);
+            const emComum = Math.min(lido.linhas.length, esperado.linhas.length);
+            assert.deepEqual(lido.linhas.slice(0, emComum), esperado.linhas.slice(0, emComum));
+            conferirIguais(lido.restante, esperado.restante);
+          } else {
+            conferirIguais(eventos, esperados);
+          }
           assert.deepEqual(recusadas, []);
         });
       }
