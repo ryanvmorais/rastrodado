@@ -85,7 +85,7 @@ Entrega: um XLSX com números e textos escritos na célula vira as mesmas tabela
 ## Etapa 6 — Textos, tipos e partes ocultas
 
 Bloqueada por: Etapa 5.
-PR: 1 de 1.
+PR: 1 de 1 (#10).
 
 Entrega: a planilha comum do Excel é lida por inteiro, dentro das metas.
 
