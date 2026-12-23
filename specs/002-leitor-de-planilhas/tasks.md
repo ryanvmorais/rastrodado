@@ -126,9 +126,9 @@ PR: 1 de 1.
 
 Entrega: comentário, imagem, gráfico e cópia escondida de dados viram aviso.
 
-- [ ] `xlsx/pasta.js`: `conteudo-nao-lido` por aba, `aba-nao-lida` para gráfico, macro e diálogo, e `copia-de-dados` para tabela dinâmica e outra planilha. — RF-13
-- [ ] `test/planilha/nao-lido.test.js`: cada conteúdo com o seu aviso, a aba sem células que só tem uma imagem, a tabela dinâmica cuja aba de origem foi apagada e a planilha simples que não gera aviso. — RF-13, RF-17
-- [ ] Portão.
+- [x] `xlsx/pasta.js`: `conteudo-nao-lido` por aba, `aba-nao-lida` para gráfico, macro e diálogo, e `copia-de-dados` para tabela dinâmica e outra planilha. — RF-13
+- [x] `test/planilha/nao-lido.test.js`: cada conteúdo com o seu aviso, a aba sem células que só tem uma imagem, a tabela dinâmica cuja aba de origem foi apagada e a planilha simples que não gera aviso. — RF-13, RF-17
+- [x] Portão. — 2026-12-23: 885 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 10 — Arquivo danificado e limites
 
