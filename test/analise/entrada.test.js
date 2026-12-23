@@ -55,7 +55,7 @@ describe("os itens", () => {
     assert.deepEqual(item, {
       tipo: "planilha",
       arquivo: 1,
-      procurados: ["cpf", "cnpj"],
+      procurados: ["cpf", "cpf-mascarado", "cnpj"],
       tabelas: [
         {
           aba: 1,
@@ -81,7 +81,7 @@ describe("os itens", () => {
         },
       ],
       distintos: { cpf: { total: 0 }, cnpj: { total: 0 } },
-      pessoas: { base: null, total: null },
+      pessoas: { base: null, total: null, linhasForaDaBase: 0 },
       avisos: [],
     });
   });

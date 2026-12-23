@@ -44,11 +44,11 @@ const montarAba = (linhas) =>
  * Reduz o resultado aos distintos de cada coluna, por aba.
  *
  * @param {ItemPlanilha} item O resultado.
- * @returns {number[][][]} Os totais de cada achado, na ordem das colunas.
+ * @returns {(number | undefined)[][][]} Os totais de cada achado, na ordem das colunas.
  */
 const distintosPorAba = ({ tabelas }) =>
   tabelas.map(({ colunas }) =>
-    colunas.map(({ achados }) => achados.map(({ distintos }) => distintos.total)),
+    colunas.map(({ achados }) => achados.map(({ distintos }) => distintos?.total)),
   );
 
 // ---------------------------------------------------------------------------
@@ -70,6 +70,7 @@ describe("os valores distintos de uma coluna", () => {
         veredito: "coluna",
         celulas: 4,
         emTexto: 0,
+        recuperados: 0,
         distintos: { total: 2 },
         linhas: [],
       },
@@ -93,6 +94,7 @@ describe("os valores distintos de uma coluna", () => {
         veredito: "coluna",
         celulas: 6,
         emTexto: 0,
+        recuperados: 0,
         distintos: { total: 3 },
         linhas: [],
       },
@@ -109,6 +111,7 @@ describe("os valores distintos de uma coluna", () => {
         veredito: "coluna",
         celulas: 3,
         emTexto: 0,
+        recuperados: 0,
         distintos: { total: 2 },
         linhas: [],
       },
@@ -117,6 +120,7 @@ describe("os valores distintos de uma coluna", () => {
         veredito: "coluna",
         celulas: 3,
         emTexto: 0,
+        recuperados: 0,
         distintos: { total: 1 },
         linhas: [],
       },
@@ -133,7 +137,7 @@ describe("os valores distintos de uma coluna", () => {
       "não informado",
     ]);
     assert.deepEqual(
-      achados.map(({ tipo, distintos }) => [tipo, distintos.total]),
+      achados.map(({ tipo, distintos }) => [tipo, distintos?.total]),
       [["cpf", 3]],
     );
   });
@@ -151,6 +155,7 @@ describe("os valores distintos de uma coluna", () => {
         veredito: "coluna",
         celulas: 6_000,
         emTexto: 0,
+        recuperados: 0,
         distintos: { total: 3_000 },
         linhas: [],
       },
@@ -159,6 +164,7 @@ describe("os valores distintos de uma coluna", () => {
         veredito: "coluna",
         celulas: 6_000,
         emTexto: 0,
+        recuperados: 0,
         distintos: { total: 3_000 },
         linhas: [],
       },
@@ -214,7 +220,7 @@ describe("o total de pessoas", () => {
         `pessoa;empresa\n${primeiro};${empresa}\n${segundo};${outraEmpresa}\n${primeiro};${empresa}\n`,
       ]),
     );
-    assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 } });
+    assert.deepEqual(pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 0 });
   });
 
   it("não existe numa planilha só com CNPJ, em vez de ser zero", async () => {
@@ -222,7 +228,7 @@ describe("o total de pessoas", () => {
       new Blob([`empresa\n${montarCnpjs(3).join("\n")}\n`]),
     );
     assert.deepEqual(distintos, { cpf: { total: 0 }, cnpj: { total: 3 } });
-    assert.deepEqual(pessoas, { base: null, total: null });
+    assert.deepEqual(pessoas, { base: null, total: null, linhasForaDaBase: 0 });
   });
 });
 
@@ -266,7 +272,7 @@ describe("a segunda leitura", () => {
     const [recusado, outro] = await juntarAnalise([sumido, new Blob([bytes])]);
     assert.deepEqual(recusado, { tipo: "recusa", arquivo: 1, motivo: "leitura-interrompida" });
     assert.ok(outro?.tipo === "planilha");
-    assert.deepEqual(outro.pessoas, { base: "cpf", total: { total: 2 } });
+    assert.deepEqual(outro.pessoas, { base: "cpf", total: { total: 2 }, linhasForaDaBase: 0 });
   });
 
   it("não troca as abas de lugar se uma delas só falha nela", async () => {

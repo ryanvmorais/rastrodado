@@ -2,26 +2,57 @@
  * @file De quantas pessoas são os dados.
  *
  * Conta por uma base só, e diz qual foi: somar dados de tipos diferentes contaria a mesma pessoa
- * mais de uma vez. O CNPJ não participa, porque é de empresa.
+ * mais de uma vez. O que ficou fora da conta também é dito, em linhas. O CNPJ não participa, porque
+ * é de empresa.
  */
 
 // @ts-check
 
 /** @import { Contagem } from "./distintos.js" */
-/** @import { Tipo } from "./formas.js" */
+/** @import { Tipo, TipoComDistintos } from "./formas.js" */
 
 /**
  * @typedef {object} Pessoas
  * @property {"cpf" | null} base O dado que as conta; `null` se não há como contar pessoas.
  * @property {Contagem | null} total `null` sem base: não é zero.
+ * @property {number} linhasForaDaBase As que têm dado pessoal e nenhum valor da base.
  */
+
+/**
+ * O que cada tipo soma à combinação de uma linha: um bit para cada um que é dado de pessoa.
+ *
+ * @type {Readonly<Record<Tipo, number>>}
+ */
+export const MARCAS = Object.freeze({ cpf: 1, "cpf-mascarado": 2, cnpj: 0 });
+
+/**
+ * Cria a conta das linhas por combinação de tipos.
+ *
+ * A base só é conhecida no fim do arquivo. As combinações são poucas, e guardá-las dispensa guardar
+ * as linhas.
+ *
+ * @returns {number[]} Quantas linhas há em cada combinação, a partir da que não tem nenhum tipo.
+ */
+export const criarCombinacoes = () => {
+  const todas = Object.values(MARCAS).reduce((soma, marca) => soma + marca, 0);
+  return Array.from({ length: todas + 1 }, () => 0);
+};
 
 /**
  * Conta as pessoas de um arquivo.
  *
- * @param {Record<Tipo, Contagem>} distintos Os valores distintos do arquivo.
- * @returns {Pessoas} A base e o total.
+ * @param {Record<TipoComDistintos, Contagem>} distintos Os valores distintos do arquivo.
+ * @param {number[]} combinacoes Quantas linhas há em cada combinação de tipos.
+ * @returns {Pessoas} A base, o total e as linhas fora dela.
  */
-export const contarPessoas = ({ cpf }) =>
+export const contarPessoas = ({ cpf }, combinacoes) => {
   // Sem nenhum CPF, "zero pessoas" afirmaria o que não se sabe.
-  cpf.total > 0 ? { base: "cpf", total: cpf } : { base: null, total: null };
+  const base = cpf.total > 0 ? "cpf" : null;
+  const marcaDaBase = base === null ? 0 : MARCAS[base];
+  const linhasForaDaBase = combinacoes.reduce(
+    (total, linhas, combinacao) =>
+      combinacao !== 0 && (combinacao & marcaDaBase) === 0 ? total + linhas : total,
+    0,
+  );
+  return { base, total: base === null ? null : cpf, linhasForaDaBase };
+};

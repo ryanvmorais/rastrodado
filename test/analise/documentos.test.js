@@ -36,6 +36,7 @@ const coluna = (tipo, celulas) => ({
   veredito: "coluna",
   celulas,
   emTexto: 0,
+  recuperados: 0,
   distintos: { total: celulas },
   linhas: [],
 });

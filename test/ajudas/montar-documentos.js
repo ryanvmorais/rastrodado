@@ -38,23 +38,24 @@ const comVerificadores = (base, maiorPeso) => {
  * Monta CPFs diferentes, em sequência.
  *
  * @param {number} quantidade Quantos.
- * @returns {string[]} Os CPFs, sem pontuação. Nenhum começa por zero: um número perderia o zero.
+ * @param {string} [comeco="2"] As primeiras posições. Um número perderia os zeros que houver nelas.
+ * @returns {string[]} Os CPFs, sem pontuação.
  */
-export const montarCpfs = (quantidade) =>
+export const montarCpfs = (quantidade, comeco = "2") =>
   Array.from({ length: quantidade }, (_, indice) =>
-    comVerificadores(String(200000001 + indice), 11),
+    comVerificadores(comeco + String(indice + 1).padStart(9 - comeco.length, "0"), 11),
   );
 
 /**
  * Monta CNPJs diferentes, em sequência.
  *
  * @param {number} quantidade Quantos.
- * @param {string} [comeco="20"] As duas primeiras posições; com letras, os CNPJs são alfanuméricos.
+ * @param {string} [comeco="20"] As primeiras posições; com letras, os CNPJs são alfanuméricos.
  * @returns {string[]} Os CNPJs, sem pontuação.
  */
 export const montarCnpjs = (quantidade, comeco = "20") =>
   Array.from({ length: quantidade }, (_, indice) =>
-    comVerificadores(`${comeco}${String(indice + 1).padStart(6, "0")}0001`, 9),
+    comVerificadores(`${comeco}${String(indice + 1).padStart(8 - comeco.length, "0")}0001`, 9),
   );
 
 /**
@@ -65,6 +66,14 @@ export const montarCnpjs = (quantidade, comeco = "20") =>
  */
 export const comVerificadorErrado = (documento) =>
   documento.slice(0, -1) + String((Number(documento.at(-1)) + 1) % 10);
+
+/**
+ * Tira os zeros à esquerda, como faz uma planilha que grava o documento como número.
+ *
+ * @param {string} documento O documento, sem pontuação.
+ * @returns {string} O documento, mais curto se começava por zero.
+ */
+export const semZeros = (documento) => documento.replace(/^0+/, "");
 
 /**
  * Põe a pontuação de costume num CPF.

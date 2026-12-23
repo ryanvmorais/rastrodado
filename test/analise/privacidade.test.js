@@ -33,6 +33,7 @@ import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/
 const [CPF_DO_TITULO = "", CPF_DA_CELULA = ""] = FICTICIOS.CPF;
 const [CNPJ_DA_ABA = "", CNPJ_DO_NOME = ""] = FICTICIOS.CNPJ;
 const PESSOA = "Zuleica Quixabeira";
+const MASCARADO = "***.258.369-**";
 
 const TAMANHO_DO_PEDACO = 5;
 
@@ -68,7 +69,7 @@ describe("os valores da planilha", () => {
       celulaDeTexto("A2", "documento") +
         celulaDeTexto("B2", "idade") +
         celulaDeTexto("C2", `contrato ${CNPJ_DO_NOME}`),
-      `${celulaDeTexto("A3", CPF_DA_CELULA)}<c r="B3"><v>31</v></c>${celulaDeTexto("C3", PESSOA)}`,
+      `${celulaDeTexto("A3", CPF_DA_CELULA)}<c r="B3"><v>31</v></c>${celulaDeTexto("C3", `${PESSOA} ${MASCARADO}`)}`,
     ].map((celulas, indice) => `<row r="${indice + 1}">${celulas}</row>`);
     const conteudo = montarFolha(linhas.join(""));
     const arquivo = new Blob([
@@ -81,6 +82,7 @@ describe("os valores da planilha", () => {
       ["o nome da pessoa", PESSOA],
       ["o CPF do título", CPF_DO_TITULO],
       ["o CPF da célula", CPF_DA_CELULA],
+      ["o CPF mascarado", MASCARADO],
       ["o CNPJ da aba", CNPJ_DA_ABA],
       ["o CNPJ do nome da coluna", CNPJ_DO_NOME],
     ]) {
@@ -94,10 +96,15 @@ describe("os valores da planilha", () => {
         veredito: "coluna",
         celulas: 1,
         emTexto: 0,
+        recuperados: 0,
         distintos: { total: 1 },
         linhas: [],
       },
     ]);
+    assert.deepEqual(
+      item.tabelas[0]?.colunas[2]?.achados.map(({ tipo, linhas }) => ({ tipo, linhas })),
+      [{ tipo: "cpf-mascarado", linhas: [3] }],
+    );
     assert.deepEqual(
       item.tabelas[0]?.foraDosDados.map(({ tipo, linhas }) => ({ tipo, linhas })),
       [
@@ -155,6 +162,9 @@ describe("o nome da coluna", () => {
       caso: "um CNPJ com letras minúsculas",
       nome: `contrato ${pontuarCnpj(cnpjComLetras).toLowerCase()}`,
     },
+    { caso: "um CPF mascarado", nome: `contrato de ${MASCARADO}` },
+    { caso: "um CPF mascarado sem pontuação", nome: "cpf***258369**" },
+    { caso: "um CPF só com os verificadores escondidos", nome: "contrato de 123.456.789-**" },
   ]) {
     it(`é omitido se traz ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);
@@ -171,6 +181,7 @@ describe("o nome da coluna", () => {
     { caso: "tem um ano", nome: "valor em 2024" },
     { caso: "traz um número que não confere", nome: `lote ${comVerificadorErrado(cpf)}` },
     { caso: "traz um CPF com um algarismo a mais", nome: `lote ${cpf}0` },
+    { caso: "tem a máscara sem nenhum algarismo", nome: "CPF ***.***.***-**" },
   ]) {
     it(`aparece se ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);
