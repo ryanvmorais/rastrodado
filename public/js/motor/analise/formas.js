@@ -174,6 +174,10 @@ const TELEFONES = new RegExp(String.raw`(?<!${COLADO}|\d[.-])${COM_DDD}(?!${COLA
 // O que diz que é um telefone, e não um código: os parênteses, o hífen ou o "+" do código do país.
 const MARCA_DE_TELEFONE = /[(+-]/;
 
+// No meio de um texto, o hífen não basta se o DDD está colado ao número: "Convênio 113333-4444" é
+// um código. Sem os parênteses e sem o "+", nada mais diz que é um telefone.
+const DDD_COLADO = new RegExp(`^(?:55${ENTRE_PARTES})?0?${DDD}${NUMERO}$`);
+
 // Sem marca nenhuma, só na célula inteira, e sem o celular antigo: quanto mais larga a forma, mais
 // códigos de 10 algarismos cabem nela.
 const TELEFONE_SOLTO = new RegExp(
@@ -297,9 +301,12 @@ const descreverTelefone = (trecho, solto, inteiro) => {
  * Diz se um trecho com a forma de um telefone tem uma marca que só um telefone tem.
  *
  * @param {string} trecho O trecho.
- * @returns {boolean} `true` se há parênteses, hífen ou o "+" do código do país.
+ * @param {boolean} inteiro Se ele ocupa a célula inteira.
+ * @returns {boolean} `true` se há parênteses, hífen ou o "+" do código do país; no meio de um
+ *   texto, o hífen só vale com o DDD separado do número.
  */
-const estaMarcado = (trecho) => MARCA_DE_TELEFONE.test(trecho);
+const estaMarcado = (trecho, inteiro) =>
+  MARCA_DE_TELEFONE.test(trecho) && (inteiro || !DDD_COLADO.test(trecho));
 
 /**
  * Acha os documentos e os telefones de uma célula.
@@ -311,13 +318,21 @@ const estaMarcado = (trecho) => MARCA_DE_TELEFONE.test(trecho);
  */
 const acharNumeros = (texto, semDddTambem) => {
   if (texto.length < MENOR_FORMA) return NENHUM;
-  const marcados = texto.match(TELEFONES)?.filter(estaMarcado) ?? [];
+  /**
+   * @param {string} trecho Um trecho da célula.
+   * @returns {boolean} Se ele é a célula inteira.
+   */
+  const ehInteiro = (trecho) => trecho.length === texto.length;
+  const marcados =
+    texto.match(TELEFONES)?.filter((trecho) => estaMarcado(trecho, ehInteiro(trecho))) ?? [];
   if (marcados.length > 0) {
     // Em "+55 11987654321", os 11 algarismos do fim não são outro número.
-    const resto = texto.replace(TELEFONES, (trecho) => (estaMarcado(trecho) ? " " : trecho));
+    const resto = texto.replace(TELEFONES, (trecho) =>
+      estaMarcado(trecho, ehInteiro(trecho)) ? " " : trecho,
+    );
     return [
       ...acharDocumentos(resto),
-      ...marcados.map((trecho) => descreverTelefone(trecho, false, trecho.length === texto.length)),
+      ...marcados.map((trecho) => descreverTelefone(trecho, false, ehInteiro(trecho))),
     ];
   }
   const documentos = acharDocumentos(texto);

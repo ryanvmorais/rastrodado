@@ -476,6 +476,11 @@ describe("o telefone no meio de um texto", () => {
     { caso: "sem a pontuação", valor: "ligar para 11987654321" },
     { caso: "só com espaços", valor: "ligar para 11 98765 4321" },
     { caso: "na lista de pontos de um mapa", valor: "LINHA ((55119.87654321 7400000.5" },
+    { caso: "com o DDD colado ao número", valor: "Convênio 113333-4444" },
+    { caso: "com o DDD colado a um celular", valor: "ligar para 1198765-4321" },
+    { caso: "com o DDD colado ao nono dígito", valor: "ligar para 119 8765-4321" },
+    { caso: "com o zero e o DDD colados ao número", valor: "ligar para 0113333-4444" },
+    { caso: "com o DDD colado, depois do 55 sem o sinal", valor: "ligar para 55 113333-4444" },
   ]) {
     it(`não é achado ${caso}, mesmo com o nome da coluna`, async () => {
       const { achados, preenchidas } = await analisarColuna([valor], "telefone");
@@ -491,6 +496,10 @@ describe("o telefone no meio de um texto", () => {
     { caso: "depois de uma vírgula sem espaço", valor: "31,11 98765-4321" },
     { caso: "antes de uma barra", valor: "11 98765-4321/4322" },
     { caso: "depois de outro sem pontuação", valor: "11 98765 4321 / (11) 98765-4321" },
+    { caso: "com o DDD entre parênteses e colado", valor: "ligar para (11)98765-4321" },
+    { caso: "com um hífen depois do DDD", valor: "ligar para 11-98765-4321" },
+    { caso: "com o DDD colado, depois do +55", valor: "ligar para +55 1198765-4321" },
+    { caso: "com o DDD colado só ao 55", valor: "ligar para 5511 98765-4321" },
   ]) {
     it(`é achado inteiro ${caso}`, async () => {
       // A segunda célula tem o mesmo número sozinho: um pedaço dele contaria como outro.
@@ -500,6 +509,15 @@ describe("o telefone no meio de um texto", () => {
       ]);
     });
   }
+
+  it("tem o DDD colado e é achado só na célula que ele ocupa inteira", async () => {
+    const { achados } = await analisarColuna([
+      "sem pendências",
+      "ligar para 113333-4444",
+      "113333-5555",
+    ]);
+    assert.deepEqual(achados, [telefone(1, { veredito: "no-meio", celulas: 1, linhas: [4] })]);
+  });
 
   it("não esconde o documento que está ao lado", async () => {
     const [primeiro = "", segundo = ""] = montarCpfs(2);

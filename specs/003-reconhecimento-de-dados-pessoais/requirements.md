@@ -139,6 +139,9 @@ E "de quantas pessoas" não é a soma do que foi achado. A mesma pessoa tem CPF,
 - **Given** um telefone no meio de uma frase
   **When** a planilha é analisada
   **Then** ele é achado se tem DDD e pontuação de telefone; sem um dos dois, não é.
+- **Given** um telefone no meio de uma frase, com o DDD colado ao número e sem o `+55`, como `113333-4444`
+  **When** a planilha é analisada
+  **Then** ele não é achado, porque um código tem a mesma escrita; com o DDD separado ou entre parênteses, é.
 - **Given** um CPF mascarado, com a pontuação, no meio de uma frase
   **When** a planilha é analisada
   **Then** ele é achado do mesmo jeito, como CPF mascarado.

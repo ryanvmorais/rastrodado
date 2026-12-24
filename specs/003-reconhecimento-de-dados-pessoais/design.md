@@ -158,7 +158,7 @@ Cada achado é **marcado**, quando a escrita já diz o que ele é, ou **solto**,
 
 CPF e CNPJ só contam com os verificadores certos, conferidos pelo `digitos.js`. O telefone fixo solto começa por 2 a 5, e o celular, por 9; o marcado aceita também o celular antigo, de 8 dígitos. O telefone sem DDD, de 8 ou 9 dígitos, com ou sem hífen, é uma terceira forma, que só vale com a ajuda do nome (RF-04).
 
-No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado (RF-09).
+No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado e com o DDD separado do número, entre parênteses ou depois do `+55` (RF-09).
 
 ### Coluna e veredito (`coluna.js`)
 
@@ -379,6 +379,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 11. **O nome que anuncia CPF ou CNPJ faz o número curto contar para a maioria (RF-05).** O design a contava sem os recuperados, e uma coluna em que todos os documentos perderam os zeros passava por limpa. O requisito mudou junto, com o nome e os valores exigidos ao mesmo tempo.
 12. **`fax` também anuncia telefone, e o nome com `ddd` não gera o aviso de telefone (RF-04, RF-11).** Quem separa o DDD numa coluna não errou o nome dela. O nome continua ajudando a reconhecer o telefone.
 13. **O final de outro número não tira a célula da conta dos telefones (RF-04, RF-08).** Em `3333-4444/5555`, dois números do mesmo lugar dividem o começo. Se o nome da coluna anuncia telefone, a célula conta como um telefone inteiro, o primeiro, e uma coluna só deles é listada como coluna de telefone. Com outro nome, `3333-4444/2026` pode ser o número de um processo.
+14. **No meio de um texto, o hífen só marca o telefone que tem o DDD separado do número (RF-09).** Um número de convênio como `113333-4444` tem a mesma escrita de um telefone com o DDD colado. Com parênteses, com o `+55` ou sozinho na célula, o DDD colado continua a valer. O requisito mudou junto.
 
 ## Notas de implementação
 
