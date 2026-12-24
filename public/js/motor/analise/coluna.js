@@ -197,11 +197,12 @@ const tiposDaColuna = ({ preenchidas, tipos, anunciados }) => {
  * Dá o veredito de uma coluna.
  *
  * @param {Contadores} contadores Os contadores, depois da última linha.
- * @param {readonly Tipo[]} [daColuna=tiposDaColuna(contadores)] Os tipos de que ela é; vazia
- *   para o que não é uma coluna, como as linhas acima do cabeçalho.
+ * @param {boolean} [ehColuna=true] `false` para o que não é uma coluna, como as linhas acima do
+ *   cabeçalho: elas não são de nenhum tipo.
  * @returns {Veredito} O que ela tem.
  */
-export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
+export const julgar = (contadores, ehColuna = true) => {
+  const daColuna = ehColuna ? tiposDaColuna(contadores) : [];
   const { tipos, anunciaTelefone } = contadores;
   /** @type {Veredito} */
   const resposta = { achados: [], coincidencias: 0, comSoltos: [], anunciaTelefone };
@@ -227,8 +228,10 @@ export const julgar = (contadores, daColuna = tiposDaColuna(contadores)) => {
     let celulas = doTipo.celulasMarcadas;
     let emTexto = doTipo.textoMarcados;
     // Entre códigos do mesmo tamanho, os poucos que conferem são coincidência. Se a maioria deles
-    // confere, são documentos, mesmo que quase toda a coluna seja outra coisa.
-    if (ehTelefone ? comTelefoneSolto : ehDaColuna || soltos > doTipo.soltosErrados) {
+    // confere, são documentos, mesmo que quase toda a coluna seja outra coisa. Num título não há
+    // coluna que tire a dúvida, e um celular ao lado não diz nada do CPF: entra todo o que confere.
+    const comDocumentoSolto = ehDaColuna || !ehColuna || soltos > doTipo.soltosErrados;
+    if (ehTelefone ? comTelefoneSolto : comDocumentoSolto) {
       celulas += celulasSoltas;
       emTexto += doTipo.textoSoltos;
       resposta.comSoltos.push(tipo);

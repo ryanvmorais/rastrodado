@@ -1,6 +1,6 @@
 ---
 feature: Reconhecimento de dados pessoais nas colunas de uma planilha, com a contagem de pessoas
-status: em andamento
+status: concluído
 date: 2026-12-23
 related:
   - 003-reconhecimento-de-dados-pessoais/requirements.md
@@ -126,11 +126,11 @@ Os do leitor passam como vieram (RF-19), e o que só a segunda leitura deu entra
 
 ### Limites
 
-| Limite                      | Valor         | Motivo                                                                                                   |
-| --------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
-| Valores distintos guardados | 15 milhões    | cerca de 255 MB na ocupação medida (ADR-4), sobre os 706 MB a que o leitor chegou com 1 milhão de linhas |
-| Linhas citadas por achado   | 100           | serve para começar a revisão; `celulas` e `emTexto` contam todas                                         |
-| Zeros à esquerda devolvidos | CPF 3, CNPJ 2 | com 3 zeros a menos, um CNPJ tem os 11 dígitos de um CPF                                                 |
+| Limite                      | Valor         | Motivo                                                                                                                                              |
+| --------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Valores distintos guardados | 15 milhões    | cerca de 255 MB na ocupação medida (ADR-4), sobre os 706 MB a que o leitor chegou com 1 milhão de linhas; a pior ocupação está nas notas da Etapa 9 |
+| Linhas citadas por achado   | 100           | serve para começar a revisão; `celulas` e `emTexto` contam todas                                                                                    |
+| Zeros à esquerda devolvidos | CPF 3, CNPJ 2 | com 3 zeros a menos, um CNPJ tem os 11 dígitos de um CPF                                                                                            |
 
 O limite de distintos vale para a soma do que está guardado no momento: colunas da tabela aberta, arquivo e conjunto. O aviso sai no item do arquivo e, se o total de todos também é parcial por causa dele, no do conjunto. Os da leitura são os da spec 002. Os valores e os motivos moram em `limites.js` (RNF-05).
 
@@ -156,9 +156,9 @@ Cada achado é **marcado**, quando a escrita já diz o que ele é, ou **solto**,
 | E-mail        | sempre                                                                                                    |                                                               |
 | Telefone      | DDD existente e parênteses, hífen ou `+55`                                                                | 10 ou 11 dígitos com DDD existente, com ou sem o 55 na frente |
 
-CPF e CNPJ só contam com os verificadores certos, conferidos pelo `digitos.js`. O telefone fixo solto começa por 2 a 5, e o celular, por 9; o marcado aceita também o celular antigo, de 8 dígitos. O telefone sem DDD, de 8 ou 9 dígitos, com ou sem hífen, é uma terceira forma, que só vale com a ajuda do nome (RF-04).
+CPF e CNPJ só contam com os verificadores certos, conferidos pelo `digitos.js`. O telefone fixo solto começa por 2 a 5, e o celular, por 9; o marcado aceita também o celular antigo, de 8 dígitos. O telefone sem DDD, de 8 ou 9 dígitos, com ou sem hífen, ponto ou espaço entre as partes, é uma terceira forma, que só vale com a ajuda do nome (RF-04).
 
-No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado (RF-09).
+No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado e com o DDD separado do número, entre parênteses ou depois do `+55`; CNPJ com letras e pontuação, só com a barra (RF-09).
 
 ### Coluna e veredito (`coluna.js`)
 
@@ -181,13 +181,13 @@ O zero à esquerda volta só na coluna com veredito `"coluna"` para CPF ou CNPJ,
 
 ### Fora dos dados
 
-As linhas acima do cabeçalho e o próprio cabeçalho passam pelas mesmas formas, juntos, como uma coluna que só pode ter achados `"no-meio"` (RF-12). Eles saem em `foraDosDados`, com as linhas, e entram na contagem de pessoas. Um dado no nome da aba faz o nome ser omitido, mas não entra na contagem.
+As linhas acima do cabeçalho e o próprio cabeçalho passam pelas mesmas formas, juntos, como uma coluna que só pode ter achados `"no-meio"` (RF-12). O CPF e o CNPJ soltos entram sempre que conferem. Eles saem em `foraDosDados`, com as linhas, e entram na contagem de pessoas. Um dado no nome da aba faz o nome ser omitido, mas não entra na contagem.
 
 ### Nomes (`nomes.js`)
 
 O nome é comparado sem acento e em minúsculas. Anuncia um tipo se contém `cpf`, `cnpj`, `email`, `e-mail`, `telefone`, `celular` ou `whats`, ou se uma das palavras dele é `mail`, `fone`, `tel` ou `cel`. "Contato" não está na lista, porque também é nome de pessoa. Um nome que anuncia CPF e CNPJ é atendido por qualquer um dos dois, e o CPF mascarado atende o de CPF.
 
-O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou se o cabeçalho é incerto (RF-18). O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
+O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou um telefone sem DDD num nome que anuncia telefone, ou se o cabeçalho é incerto (RF-18). O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
 
 ### Distintos (`distintos.js`)
 
@@ -378,6 +378,14 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 10. **O CPF e o CNPJ digitados à mão também são achados (RF-01, RF-02, RF-09).** Em `99,999,999/9999-99` e `999 999 999-99`, a vírgula ou o espaço está no lugar do ponto, e a barra ou o hífen ainda marca o documento. Só com espaços, ele conta como solto. O nome de uma coluna ou de uma aba com essas escritas também é omitido (RF-18).
 11. **O nome que anuncia CPF ou CNPJ faz o número curto contar para a maioria (RF-05).** O design a contava sem os recuperados, e uma coluna em que todos os documentos perderam os zeros passava por limpa. O requisito mudou junto, com o nome e os valores exigidos ao mesmo tempo.
 12. **`fax` também anuncia telefone, e o nome com `ddd` não gera o aviso de telefone (RF-04, RF-11).** Quem separa o DDD numa coluna não errou o nome dela. O nome continua ajudando a reconhecer o telefone.
+13. **O ramal e o final de outro número não tiram a célula da conta dos telefones (RF-04, RF-08).** Em `3333-4444/5555`, dois números do mesmo lugar dividem o começo; em `(11) 3333-4444 (ramal 55)`, o que segue não é outra linha. Se o nome da coluna anuncia telefone, a célula conta como um telefone inteiro, o primeiro, e uma coluna só deles é listada como coluna de telefone. Com outro nome, `3333-4444/2026` pode ser o número de um processo.
+14. **No meio de um texto, o hífen só marca o telefone que tem o DDD separado do número (RF-09).** Um número de convênio como `113333-4444` tem a mesma escrita de um telefone com o DDD colado. Com parênteses, com o `+55` ou sozinho na célula, o DDD colado continua a valer. O requisito mudou junto.
+15. **No meio de um texto, o hífen não marca o CNPJ com letras (RF-09).** O número de uma nota de empenho com o hífen tem a mesma escrita, e um em cada 100 passa no cálculo. Ali, o CNPJ com letras e pontuação só vale com a barra; sozinho na célula, o hífen basta. Sem pontuação nenhuma, continua a depender da maioria. O requisito mudou junto.
+16. **As linhas citadas não têm aviso próprio (RNF-05).** Passar de 100 linhas num achado se vê no próprio achado: `celulas` e `emTexto` contam todas. Um aviso repetiria isso em quase toda coluna de observações.
+17. **A marca de parcial fica nos distintos e no total de pessoas (RF-19).** `celulas`, `emTexto`, `coincidencias` e `linhasForaDaBase` são números simples: a tabela a que falta algo já diz isso em `completa`. Sem nenhuma base, a marca está nos `distintos`.
+18. **Os avisos que só a segunda leitura deu vêm por último (RF-19).** Eles entram depois dos `nome-contradito`, que já estavam na lista.
+19. **Fora dos dados, todo CPF ou CNPJ solto que confere é listado (RF-12, ADR-3).** A comparação com os do mesmo tamanho serve a uma coluna longa. Num título, um celular ao lado bastava para o CPF sumir, sem achado nem coincidência. O custo é um código de 11 dígitos ali sair como CPF 1 vez em cada 100.
+20. **O telefone sem DDD também faz omitir o nome que anuncia telefone (RF-17, RF-18).** Em `fone do plantão 98765-4321`, o nome levaria um telefone para o resultado. `telefone 2024-2025` também é omitido: dois anos têm a mesma forma.
 
 ## Notas de implementação
 
@@ -385,7 +393,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 - **Etapa 2:** a `Contagem` só tem o `total`. O `parcial` entra na Etapa 6, com os limites e a tabela que sai incompleta de uma das leituras. O código de um CNPJ com letras é guardado como número negativo, e assim nunca coincide com um CNPJ numérico.
 - **Etapa 3:** numa coluna do tipo, os documentos no meio de um texto também contam, em `emTexto` e nos distintos, sem as linhas. Uma linha com dois achados é citada uma vez. As coincidências de `foraDosDados` não saem no resultado: elas são contadas por coluna.
 - **Etapa 4:** `celulas` inclui os `recuperados`. O CPF mascarado sem pontuação, sozinho na célula, é listado também fora da coluna do tipo: a máscara já diz o que ele é, e não há o que conferir para chamá-lo de coincidência. No meio de um texto, um sinal da máscara a mais é fronteira, como um algarismo. As combinações de tipos por linha são quatro, com o CPF e o CPF mascarado; o e-mail e o telefone completam as do design na Etapa 5.
-- **Etapa 5, e-mail:** o endereço aceita letras com acento, que um domínio `.br` pode ter, e segue os tamanhos máximos do padrão: 64 caracteres antes do arroba e 63 em cada nível do domínio. Esses máximos também limitam o tempo de uma célula enorme: com 1 milhão de caracteres, cerca de 0,1 s no Node. O e-mail não entra na soma da coluna de documentos misturados. A base passa para ele só quando não há nenhum CPF inteiro.
+- **Etapa 5, e-mail:** o endereço aceita letras com acento, que um domínio `.br` pode ter, e segue os tamanhos máximos do padrão: 64 caracteres antes do arroba e 63 em cada nível do domínio, com até oito níveis antes do último. Esses máximos também limitam o tempo de uma célula enorme: com 1 milhão de caracteres, cerca de 0,1 s no Node. O e-mail não entra na soma da coluna de documentos misturados. A base passa para ele só quando não há nenhum CPF inteiro.
 - **Etapa 5, telefone:** o número sem DDD aceita também o celular antigo, porque o nome da coluna já é exigido. O hífen junto de outro algarismo é fronteira: sem ela, os dois verificadores de um CPF seriam o DDD do número ao lado. O telefone com pontuação é retirado do texto antes da procura dos documentos, como o e-mail; em `+55 11987654321`, os 11 algarismos do fim não são outro número. Na conta que aceita os poucos telefones soltos, um CPF sem pontuação é um número que não é telefone.
 - **Etapa 5, nome desmentido:** sai um aviso por tipo anunciado que a coluna não tem, e a coluna sem nenhum valor não gera aviso.
 - **Etapa 6:** com uma leitura interrompida só na segunda vez, `celulas` é da primeira leitura, inteira, e os distintos são os que a segunda alcançou, como parciais. O arquivo que não pode mais ser lido na segunda sai como recusado. Nos casos hostis, 200 mil caracteres de cada forma difícil levam até 0,2 s no Node.
@@ -408,3 +416,26 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
   | 1 milhão | 2       | 20,5 e 21,2 s | 837 e 933 MB    | até 1 GB |
 
   O ADR-1 e o ADR-5 ficam como estão. Com 1 milhão de linhas, a folga de memória é pequena, e a medida se repete na Etapa 9, com os cinco tipos.
+
+- **Etapa 9, aceite (RNF-03):** quatro rodadas de CSVs públicos que o desenvolvimento não usou, sorteados em 27 a 30 portais e cortados perto dos 6 MB. As regras do julgamento foram fixadas antes de cada sorteio, e a dúvida que o formato não resolve conta como erro. As três primeiras foram contadas por par de coluna e tipo e recontadas por coluna, que é a unidade do requisito; por par, a terceira ficaria no limite. A cada reprovação, a regra que muda é escrita antes de sortear outros arquivos. A rodada segue a ordem do sorteio até ter 20 colunas listadas, e por isso a quarta tem 64 arquivos.
+
+  | Rodada | Arquivos | Colunas listadas | Erradas | Com dado que escapou | Resultado |
+  | ------ | -------- | ---------------- | ------- | -------------------- | --------- |
+  | 1      | 50       | 23               | 2       | 1                    | reprovada |
+  | 2      | 50       | 20               | 2       | 0                    | reprovada |
+  | 3      | 50       | 27               | 2       | 1                    | reprovada |
+  | 4      | 64       | 23               | 0       | 0                    | aprovada  |
+
+  Dos seis erros, quatro viraram regra (desvios 13 a 15). Os outros dois são um texto com a forma de um e-mail e um número solto com a de um telefone, que o formato não separa. Os dois dados que escaparam são e-mails sem o fim do domínio e CPFs mascarados sem o hífen.
+
+- **Etapa 9, medidas (RNF-01, RNF-02, ADR-5):** as mesmas planilhas sintéticas, agora com os cinco tipos procurados, no Chrome 159 e no mesmo notebook.
+
+  | O que                                 | Medidas | Tempo         | Pico de memória |
+  | ------------------------------------- | ------- | ------------- | --------------- |
+  | 100 mil linhas                        | 3       | 3,1 e 3,2 s   | 212 a 218 MB    |
+  | 1 milhão de linhas                    | 2       | 28,3 e 29,1 s | 864 e 872 MB    |
+  | 15 milhões de distintos, sem planilha | 3       | 2,5 e 2,6 s   | 549 MB          |
+
+  Na última linha, a ocupação é a pior: três tabelas que acabaram de dobrar, com a maior por último. As metas são cumpridas, e o limite de distintos fica como está.
+
+- **Etapa 9, conferência dos requisitos:** cada cenário foi conferido contra o código e os testes por quem não os escreveu. Dois achados mudaram o comportamento (desvios 19 e 20), e os outros acertaram textos ou viraram os desvios 16 a 18. Os 214 arquivos do aceite deram o mesmo resultado antes e depois dos desvios 19 e 20.

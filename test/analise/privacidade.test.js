@@ -183,6 +183,9 @@ describe("o nome da coluna", () => {
     { caso: "um telefone colado a uma palavra", nome: "cel81975318642" },
     { caso: "um telefone com o código do país", nome: "whats 5581975318642" },
     { caso: "um telefone com o zero antes do DDD", nome: "contato 081 7531 8642" },
+    { caso: "um telefone sem o DDD, com o nome de um", nome: "fone do plantão 98765-4321" },
+    { caso: "um telefone sem o DDD e sem o hífen, com o nome de um", nome: "Tel 33334444" },
+    { caso: "um telefone sem o DDD, colado ao nome de um", nome: "celular987654321" },
   ]) {
     it(`é omitido se traz ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);
@@ -203,6 +206,8 @@ describe("o nome da coluna", () => {
     { caso: "tem um arroba sem um endereço", nome: "usuário @ domínio" },
     { caso: "tem um telefone sem o DDD", nome: "ramal 3333-4444" },
     { caso: "tem dois anos", nome: "período 2023-2024" },
+    { caso: "anuncia telefone e tem um ano", nome: "telefone em 2024" },
+    { caso: "anuncia telefone e tem um número maior", nome: "telefone do lote 3333444455556" },
     { caso: "traz um telefone com um algarismo a mais", nome: "lote 81975318642001" },
     { caso: "traz um telefone com um algarismo antes", nome: "lote 78133334444" },
   ]) {

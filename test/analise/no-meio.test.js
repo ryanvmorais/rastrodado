@@ -56,6 +56,8 @@ const [CNPJ = ""] = montarCnpjs(1);
 const [CNPJ_COM_LETRAS = ""] = montarCnpjs(1, "Z7");
 // As mesmas posições de uma sigla e um CPF.
 const [CNPJ_COM_TRES_LETRAS = ""] = montarCnpjs(1, "ABC");
+// O número de uma nota de empenho que passa no cálculo do CNPJ com letras.
+const [EMPENHO = ""] = montarCnpjs(1, "2024NE").map((numero) => numero.replace(/..$/, "-$&"));
 
 // ---------------------------------------------------------------------------
 // NO MEIO DE UM TEXTO
@@ -158,6 +160,16 @@ describe("as fronteiras de um documento", () => {
       tipo: "cnpj",
     },
     {
+      caso: "o CNPJ com letras e a barra, sem os pontos, numa frase",
+      valor: `loja ${pontuarCnpj(CNPJ_COM_LETRAS).replaceAll(".", "")}, matriz`,
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ sem letras e só com o hífen numa frase",
+      valor: `loja ${CNPJ.slice(0, 12)}-${CNPJ.slice(12)}, matriz`,
+      tipo: "cnpj",
+    },
+    {
       caso: "cada CPF de uma lista com vírgula e sem espaço",
       valor: `${pontuarCpf(CPF)},${pontuarCpf(OUTRO_CPF)}`,
       tipo: "cpf",
@@ -216,6 +228,11 @@ describe("as fronteiras de um documento", () => {
     { caso: "o que vem colado a uma letra com acento", valor: `não é${CPF}` },
     { caso: "o que tem duas letras coladas no fim", valor: `cod ${CPF}br` },
     { caso: "o CNPJ colado a duas letras", valor: `nf${CNPJ}` },
+    { caso: "o número de um empenho", valor: `pago pelo ${EMPENHO}, parcela 2` },
+    {
+      caso: "o CNPJ com letras e os pontos, sem a barra",
+      valor: `loja ${pontuarCnpj(CNPJ_COM_LETRAS).replace("/", "")}`,
+    },
     {
       caso: "o que só tem o hífen, colado a uma palavra",
       valor: `lote${CPF.slice(0, 9)}-${CPF.slice(9)}`,
@@ -237,6 +254,13 @@ describe("as fronteiras de um documento", () => {
       assert.deepEqual({ daColuna, coincidencias }, { daColuna: [], coincidencias: 0 });
     });
   }
+});
+
+describe("o CNPJ com letras e só com o hífen", () => {
+  it("é achado na célula que ele ocupa inteira, e não numa frase", async () => {
+    const { achados } = await analisarColuna(["sem pendências", `pago pelo ${EMPENHO}`, EMPENHO]);
+    assert.deepEqual(achados, [noMeio("cnpj", [4], { celulas: 1, distintos: 1 })]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -483,11 +507,30 @@ describe("o que está acima dos dados", () => {
     );
   });
 
-  it("não tem achado se o número sem pontuação é só um código entre outros", async () => {
-    const [a = "", b = "", c = ""] = montarCpfs(3);
-    const codigos = [a, comVerificadorErrado(b), comVerificadorErrado(c)];
+  for (const { tipo, montar } of /** @type {const} */ ([
+    { tipo: "cpf", montar: montarCpfs },
+    { tipo: "cnpj", montar: montarCnpjs },
+  ])) {
+    it(`tem o ${tipo.toUpperCase()} sem pontuação que confere, e não os outros números`, async () => {
+      const [a = "", b = "", c = ""] = montar(3);
+      const numeros = [a, comVerificadorErrado(b), comVerificadorErrado(c)];
+      const { foraDosDados } = await analisarCsv(
+        `Responsável ${numeros.join(" e ")}\nordem;cidade\n1;Recife\n2;Olinda\n`,
+      );
+      assert.deepEqual(foraDosDados, [noMeio(tipo, [1], { emTexto: 1, distintos: 1 })]);
+    });
+  }
+
+  it("tem o CPF sem pontuação ao lado de um celular", async () => {
     const { foraDosDados } = await analisarCsv(
-      `Lotes ${codigos.join(" e ")}\nordem;cidade\n1;Recife\n2;Olinda\n`,
+      `CPF ${CPF} - plantão 11987654321\nordem;cidade\n1;Recife\n2;Olinda\n`,
+    );
+    assert.deepEqual(foraDosDados, [noMeio("cpf", [1], { emTexto: 1, distintos: 1 })]);
+  });
+
+  it("não tem achado se nenhum número sem pontuação confere", async () => {
+    const { foraDosDados } = await analisarCsv(
+      `Lote ${comVerificadorErrado(CPF)}\nordem;cidade\n1;Recife\n2;Olinda\n`,
     );
     assert.deepEqual(foraDosDados, []);
   });

@@ -69,7 +69,8 @@ import { criarSoma, juntarSoma, passouDoLimite, totalizar } from "./soma.js";
  * @property {number} totalDeLinhas As linhas de dados.
  * @property {ColunaAnalisada[]} colunas Todas, também as sem achado e as além do cabeçalho.
  * @property {Achado[]} foraDosDados O que há nas linhas acima do cabeçalho e no próprio cabeçalho.
- * @property {AvisoDaTabela[]} avisos Os do leitor e, depois, os da análise.
+ * @property {AvisoDaTabela[]} avisos Os do leitor, os da análise e, por último, os que só a segunda
+ *   leitura deu.
  */
 
 /**
@@ -186,7 +187,7 @@ const abrirTabela = (inicio) => {
     for (const { valores } of linhasForaDosDados(inicio)) {
       for (const valor of valores) contarCelula(daqui, valor);
     }
-    return julgar(daqui, []);
+    return julgar(daqui, false);
   };
 
   /** @type {TabelaAberta["fechar"]} */
