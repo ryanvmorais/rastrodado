@@ -156,7 +156,7 @@ Cada achado é **marcado**, quando a escrita já diz o que ele é, ou **solto**,
 | E-mail        | sempre                                                                                                    |                                                               |
 | Telefone      | DDD existente e parênteses, hífen ou `+55`                                                                | 10 ou 11 dígitos com DDD existente, com ou sem o 55 na frente |
 
-CPF e CNPJ só contam com os verificadores certos, conferidos pelo `digitos.js`. O telefone fixo solto começa por 2 a 5, e o celular, por 9; o marcado aceita também o celular antigo, de 8 dígitos. O telefone sem DDD, de 8 ou 9 dígitos, com ou sem hífen, é uma terceira forma, que só vale com a ajuda do nome (RF-04).
+CPF e CNPJ só contam com os verificadores certos, conferidos pelo `digitos.js`. O telefone fixo solto começa por 2 a 5, e o celular, por 9; o marcado aceita também o celular antigo, de 8 dígitos. O telefone sem DDD, de 8 ou 9 dígitos, com ou sem hífen, ponto ou espaço entre as partes, é uma terceira forma, que só vale com a ajuda do nome (RF-04).
 
 No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado e com o DDD separado do número, entre parênteses ou depois do `+55`; CNPJ com letras e pontuação, só com a barra (RF-09).
 
@@ -381,6 +381,9 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 13. **O ramal e o final de outro número não tiram a célula da conta dos telefones (RF-04, RF-08).** Em `3333-4444/5555`, dois números do mesmo lugar dividem o começo; em `(11) 3333-4444 (ramal 55)`, o que segue não é outra linha. Se o nome da coluna anuncia telefone, a célula conta como um telefone inteiro, o primeiro, e uma coluna só deles é listada como coluna de telefone. Com outro nome, `3333-4444/2026` pode ser o número de um processo.
 14. **No meio de um texto, o hífen só marca o telefone que tem o DDD separado do número (RF-09).** Um número de convênio como `113333-4444` tem a mesma escrita de um telefone com o DDD colado. Com parênteses, com o `+55` ou sozinho na célula, o DDD colado continua a valer. O requisito mudou junto.
 15. **No meio de um texto, o hífen não marca o CNPJ com letras (RF-09).** O número de uma nota de empenho com o hífen tem a mesma escrita, e um em cada 100 passa no cálculo. Ali, o CNPJ com letras e pontuação só vale com a barra; sozinho na célula, o hífen basta. Sem pontuação nenhuma, continua a depender da maioria. O requisito mudou junto.
+16. **As linhas citadas não têm aviso próprio (RNF-05).** Passar de 100 linhas num achado se vê no próprio achado: `celulas` e `emTexto` contam todas. Um aviso repetiria isso em quase toda coluna de observações.
+17. **A marca de parcial fica nos distintos e no total de pessoas (RF-19).** `celulas`, `emTexto`, `coincidencias` e `linhasForaDaBase` são números simples: a tabela a que falta algo já diz isso em `completa`. Sem nenhuma base, a marca está nos `distintos`.
+18. **Os avisos que só a segunda leitura deu vêm por último (RF-19).** Eles entram depois dos `nome-contradito`, que já estavam na lista.
 
 ## Notas de implementação
 
@@ -388,7 +391,7 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 - **Etapa 2:** a `Contagem` só tem o `total`. O `parcial` entra na Etapa 6, com os limites e a tabela que sai incompleta de uma das leituras. O código de um CNPJ com letras é guardado como número negativo, e assim nunca coincide com um CNPJ numérico.
 - **Etapa 3:** numa coluna do tipo, os documentos no meio de um texto também contam, em `emTexto` e nos distintos, sem as linhas. Uma linha com dois achados é citada uma vez. As coincidências de `foraDosDados` não saem no resultado: elas são contadas por coluna.
 - **Etapa 4:** `celulas` inclui os `recuperados`. O CPF mascarado sem pontuação, sozinho na célula, é listado também fora da coluna do tipo: a máscara já diz o que ele é, e não há o que conferir para chamá-lo de coincidência. No meio de um texto, um sinal da máscara a mais é fronteira, como um algarismo. As combinações de tipos por linha são quatro, com o CPF e o CPF mascarado; o e-mail e o telefone completam as do design na Etapa 5.
-- **Etapa 5, e-mail:** o endereço aceita letras com acento, que um domínio `.br` pode ter, e segue os tamanhos máximos do padrão: 64 caracteres antes do arroba e 63 em cada nível do domínio. Esses máximos também limitam o tempo de uma célula enorme: com 1 milhão de caracteres, cerca de 0,1 s no Node. O e-mail não entra na soma da coluna de documentos misturados. A base passa para ele só quando não há nenhum CPF inteiro.
+- **Etapa 5, e-mail:** o endereço aceita letras com acento, que um domínio `.br` pode ter, e segue os tamanhos máximos do padrão: 64 caracteres antes do arroba e 63 em cada nível do domínio, com até oito níveis antes do último. Esses máximos também limitam o tempo de uma célula enorme: com 1 milhão de caracteres, cerca de 0,1 s no Node. O e-mail não entra na soma da coluna de documentos misturados. A base passa para ele só quando não há nenhum CPF inteiro.
 - **Etapa 5, telefone:** o número sem DDD aceita também o celular antigo, porque o nome da coluna já é exigido. O hífen junto de outro algarismo é fronteira: sem ela, os dois verificadores de um CPF seriam o DDD do número ao lado. O telefone com pontuação é retirado do texto antes da procura dos documentos, como o e-mail; em `+55 11987654321`, os 11 algarismos do fim não são outro número. Na conta que aceita os poucos telefones soltos, um CPF sem pontuação é um número que não é telefone.
 - **Etapa 5, nome desmentido:** sai um aviso por tipo anunciado que a coluna não tem, e a coluna sem nenhum valor não gera aviso.
 - **Etapa 6:** com uma leitura interrompida só na segunda vez, `celulas` é da primeira leitura, inteira, e os distintos são os que a segunda alcançou, como parciais. O arquivo que não pode mais ser lido na segunda sai como recusado. Nos casos hostis, 200 mil caracteres de cada forma difícil levam até 0,2 s no Node.
@@ -425,9 +428,10 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 
 - **Etapa 9, medidas (RNF-01, RNF-02, ADR-5):** as mesmas planilhas sintéticas, agora com os cinco tipos procurados, no Chrome 159 e no mesmo notebook.
 
-  | O que                                 | Medidas | Tempo       | Pico de memória |
-  | ------------------------------------- | ------- | ----------- | --------------- |
-  | 100 mil linhas                        | 3       | 3,1 e 3,2 s | 212 a 218 MB    |
-  | 15 milhões de distintos, sem planilha | 3       | 2,5 e 2,6 s | 549 MB          |
+  | O que                                 | Medidas | Tempo         | Pico de memória |
+  | ------------------------------------- | ------- | ------------- | --------------- |
+  | 100 mil linhas                        | 3       | 3,1 e 3,2 s   | 212 a 218 MB    |
+  | 1 milhão de linhas                    | 2       | 28,3 e 29,1 s | 864 e 872 MB    |
+  | 15 milhões de distintos, sem planilha | 3       | 2,5 e 2,6 s   | 549 MB          |
 
-  Na segunda linha, a ocupação é a pior: três tabelas que acabaram de dobrar, com a maior por último. O limite de distintos fica como está.
+  Na última linha, a ocupação é a pior: três tabelas que acabaram de dobrar, com a maior por último. As metas são cumpridas, e o limite de distintos fica como está.

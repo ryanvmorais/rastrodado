@@ -131,7 +131,7 @@ Bloqueada por: Etapa 6, Etapa 7, Etapa 8.
 PR: 1 de 1.
 
 - [x] Aceite: 50 CSVs públicos que o desenvolvimento não usou, com no máximo 1 coluna errada em cada 20 listadas, e cada dado que escapou registrado; só as contagens nas notas. — RNF-03, RNF-06
-- [ ] Medida final no Chrome, com 100 mil e 1 milhão de linhas, e da memória com a tabela de distintos no limite, na pior ocupação; o limite baixa se passar do que o notebook aguenta. — RNF-01, RNF-02, ADR-5
+- [x] Medida final no Chrome, com 100 mil e 1 milhão de linhas, e da memória com a tabela de distintos no limite, na pior ocupação; o limite baixa se passar do que o notebook aguenta. — RNF-01, RNF-02, ADR-5
 - [ ] `docs/stack.md`, `CLAUDE.md`, `README.md` e `README.en.md`: o reconhecimento como existe, com os tipos procurados e os que não são. — RF-07
 - [ ] `design.md`: desvios e notas de implementação; cada requisito conferido contra o código e os testes por quem não os escreveu. — RF-01 a RF-19, RNF-01 a RNF-06
 - [ ] `status: concluído` nos três arquivos e no roadmap do `specs/README.md`.
