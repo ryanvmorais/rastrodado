@@ -187,7 +187,7 @@ const abrirTabela = (inicio) => {
     for (const { valores } of linhasForaDosDados(inicio)) {
       for (const valor of valores) contarCelula(daqui, valor);
     }
-    return julgar(daqui, []);
+    return julgar(daqui, false);
   };
 
   /** @type {TabelaAberta["fechar"]} */

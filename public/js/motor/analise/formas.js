@@ -398,17 +398,21 @@ const NO_NOME = [
 const TELEFONE_NO_NOME = new RegExp(
   String.raw`(?<!\d)(?:55${ENTRE_PARTES})?(?:\(0?${DDD}\)|0?${DDD})${ENTRE_PARTES}${NUMERO}(?!\d)`,
 );
+// Sem o DDD, só o próprio nome diz que é um telefone.
+const TELEFONE_SEM_DDD_NO_NOME = new RegExp(String.raw`(?<!\d)${NUMERO}(?!\d)`);
 const MASCARADO_NO_NOME = new RegExp(`(?:${TRES_POSICOES}[ ./-]?){3}${POSICAO_MASCARADA}{2}`, "g");
 
 /**
  * Diz se um nome de coluna ou de aba traz um dado dos tipos procurados.
  *
  * @param {string} nome O nome.
+ * @param {boolean} anunciaTelefone Se ele anuncia telefone: um número sem DDD também conta.
  * @returns {boolean} `true` se há pelo menos um, sozinho ou no meio de outras palavras.
  */
-export const temDado = (nome) =>
+export const temDado = (nome, anunciaTelefone) =>
   nome.search(EMAILS) !== -1 ||
   TELEFONE_NO_NOME.test(nome) ||
+  (anunciaTelefone && TELEFONE_SEM_DDD_NO_NOME.test(nome)) ||
   (nome.match(MASCARADO_NO_NOME) ?? []).some(estaMascarado) ||
   NO_NOME.some((padrao) =>
     Array.from(nome.matchAll(padrao), ([trecho]) => semPontuacao(trecho)).some(

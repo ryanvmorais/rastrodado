@@ -507,11 +507,30 @@ describe("o que está acima dos dados", () => {
     );
   });
 
-  it("não tem achado se o número sem pontuação é só um código entre outros", async () => {
-    const [a = "", b = "", c = ""] = montarCpfs(3);
-    const codigos = [a, comVerificadorErrado(b), comVerificadorErrado(c)];
+  for (const { tipo, montar } of /** @type {const} */ ([
+    { tipo: "cpf", montar: montarCpfs },
+    { tipo: "cnpj", montar: montarCnpjs },
+  ])) {
+    it(`tem o ${tipo.toUpperCase()} sem pontuação que confere, e não os outros números`, async () => {
+      const [a = "", b = "", c = ""] = montar(3);
+      const numeros = [a, comVerificadorErrado(b), comVerificadorErrado(c)];
+      const { foraDosDados } = await analisarCsv(
+        `Responsável ${numeros.join(" e ")}\nordem;cidade\n1;Recife\n2;Olinda\n`,
+      );
+      assert.deepEqual(foraDosDados, [noMeio(tipo, [1], { emTexto: 1, distintos: 1 })]);
+    });
+  }
+
+  it("tem o CPF sem pontuação ao lado de um celular", async () => {
     const { foraDosDados } = await analisarCsv(
-      `Lotes ${codigos.join(" e ")}\nordem;cidade\n1;Recife\n2;Olinda\n`,
+      `CPF ${CPF} - plantão 11987654321\nordem;cidade\n1;Recife\n2;Olinda\n`,
+    );
+    assert.deepEqual(foraDosDados, [noMeio("cpf", [1], { emTexto: 1, distintos: 1 })]);
+  });
+
+  it("não tem achado se nenhum número sem pontuação confere", async () => {
+    const { foraDosDados } = await analisarCsv(
+      `Lote ${comVerificadorErrado(CPF)}\nordem;cidade\n1;Recife\n2;Olinda\n`,
     );
     assert.deepEqual(foraDosDados, []);
   });

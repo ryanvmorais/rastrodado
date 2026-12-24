@@ -43,7 +43,7 @@ import { temDado } from "./formas.js";
  * @returns {NomeNoResultado<"contem-dado">} O nome ou o motivo de ele ser omitido.
  */
 export const nomeDaAba = (nome) =>
-  nome !== null && temDado(nome)
+  nome !== null && temDado(nome, tiposAnunciados(nome).includes("telefone"))
     ? { nome: null, nomeOmitido: "contem-dado" }
     : { nome, nomeOmitido: null };
 

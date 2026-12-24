@@ -1,6 +1,6 @@
 ---
 feature: Reconhecimento de dados pessoais nas colunas de uma planilha, com a contagem de pessoas
-status: em andamento
+status: concluído
 date: 2026-12-23
 related:
   - 003-reconhecimento-de-dados-pessoais/requirements.md
@@ -181,13 +181,13 @@ O zero à esquerda volta só na coluna com veredito `"coluna"` para CPF ou CNPJ,
 
 ### Fora dos dados
 
-As linhas acima do cabeçalho e o próprio cabeçalho passam pelas mesmas formas, juntos, como uma coluna que só pode ter achados `"no-meio"` (RF-12). Eles saem em `foraDosDados`, com as linhas, e entram na contagem de pessoas. Um dado no nome da aba faz o nome ser omitido, mas não entra na contagem.
+As linhas acima do cabeçalho e o próprio cabeçalho passam pelas mesmas formas, juntos, como uma coluna que só pode ter achados `"no-meio"` (RF-12). O CPF e o CNPJ soltos entram sempre que conferem. Eles saem em `foraDosDados`, com as linhas, e entram na contagem de pessoas. Um dado no nome da aba faz o nome ser omitido, mas não entra na contagem.
 
 ### Nomes (`nomes.js`)
 
 O nome é comparado sem acento e em minúsculas. Anuncia um tipo se contém `cpf`, `cnpj`, `email`, `e-mail`, `telefone`, `celular` ou `whats`, ou se uma das palavras dele é `mail`, `fone`, `tel` ou `cel`. "Contato" não está na lista, porque também é nome de pessoa. Um nome que anuncia CPF e CNPJ é atendido por qualquer um dos dois, e o CPF mascarado atende o de CPF.
 
-O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou se o cabeçalho é incerto (RF-18). O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
+O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou um telefone sem DDD num nome que anuncia telefone, ou se o cabeçalho é incerto (RF-18). O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
 
 ### Distintos (`distintos.js`)
 
@@ -384,6 +384,8 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 16. **As linhas citadas não têm aviso próprio (RNF-05).** Passar de 100 linhas num achado se vê no próprio achado: `celulas` e `emTexto` contam todas. Um aviso repetiria isso em quase toda coluna de observações.
 17. **A marca de parcial fica nos distintos e no total de pessoas (RF-19).** `celulas`, `emTexto`, `coincidencias` e `linhasForaDaBase` são números simples: a tabela a que falta algo já diz isso em `completa`. Sem nenhuma base, a marca está nos `distintos`.
 18. **Os avisos que só a segunda leitura deu vêm por último (RF-19).** Eles entram depois dos `nome-contradito`, que já estavam na lista.
+19. **Fora dos dados, todo CPF ou CNPJ solto que confere é listado (RF-12, ADR-3).** A comparação com os do mesmo tamanho serve a uma coluna longa. Num título, um celular ao lado bastava para o CPF sumir, sem achado nem coincidência. O custo é um código de 11 dígitos ali sair como CPF 1 vez em cada 100.
+20. **O telefone sem DDD também faz omitir o nome que anuncia telefone (RF-17, RF-18).** Em `fone do plantão 98765-4321`, o nome levaria um telefone para o resultado. `telefone 2024-2025` também é omitido: dois anos têm a mesma forma.
 
 ## Notas de implementação
 
@@ -435,3 +437,5 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
   | 15 milhões de distintos, sem planilha | 3       | 2,5 e 2,6 s   | 549 MB          |
 
   Na última linha, a ocupação é a pior: três tabelas que acabaram de dobrar, com a maior por último. As metas são cumpridas, e o limite de distintos fica como está.
+
+- **Etapa 9, conferência dos requisitos:** cada cenário foi conferido contra o código e os testes por quem não os escreveu. Dois achados mudaram o comportamento (desvios 19 e 20), e os outros acertaram textos ou viraram os desvios 16 a 18. Os 214 arquivos do aceite deram o mesmo resultado antes e depois dos desvios 19 e 20.
