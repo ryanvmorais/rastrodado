@@ -245,8 +245,45 @@ describe("o telefone sem DDD", () => {
 });
 
 // ---------------------------------------------------------------------------
-// DOIS NÚMEROS COM O COMEÇO EM COMUM
+// O QUE VEM DEPOIS DO NÚMERO: O FINAL DE OUTRO OU O RAMAL
 // ---------------------------------------------------------------------------
+
+describe("o telefone seguido do ramal", () => {
+  for (const valor of [
+    "(11) 3333-4444(Ramal:5555)",
+    "(11) 3333-4444 (ramal 55)",
+    "(11) 3333-4444 ramal 555",
+    "(11) 3333-4444 - Ramal: 5555",
+    "(11) 3333-4444, r. 5555",
+    "3333-4444 R 5555",
+    "1133334444 ramal 5555",
+  ]) {
+    it(`conta como a célula inteira em "${valor}" se o nome da coluna anuncia telefone`, async () => {
+      const { achados } = await analisarColuna([valor], "telefone");
+      assert.deepEqual(achados, [telefone(1, { celulas: 1 })]);
+    });
+  }
+
+  it("está no meio do texto se a coluna tem outro nome", async () => {
+    const { achados } = await analisarColuna(["(11) 3333-4444(Ramal:5555)"]);
+    assert.deepEqual(achados, [telefone(1, { veredito: "no-meio", emTexto: 1, linhas: [2] })]);
+  });
+
+  it("é o mesmo telefone que o escrito sem o ramal", async () => {
+    const { achados } = await analisarColuna(
+      ["(11) 3333-4444 ramal 55", "(11) 3333-4444"],
+      "telefone",
+    );
+    assert.deepEqual(achados, [telefone(1, { celulas: 2 })]);
+  });
+
+  for (const valor of ["3333-4444 ramal", "3333-4444 ramal 555555", "3333-4444 sala 5555"]) {
+    it(`não é reconhecido sem DDD em "${valor}", mesmo com o nome`, async () => {
+      const { achados, preenchidas } = await analisarColuna([valor], "telefone");
+      assert.deepEqual({ achados, preenchidas }, { achados: [], preenchidas: 1 });
+    });
+  }
+});
 
 describe("o telefone seguido do final de outro", () => {
   for (const valor of [

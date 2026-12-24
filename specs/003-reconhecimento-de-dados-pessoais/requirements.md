@@ -80,6 +80,9 @@ E "de quantas pessoas" não é a soma do que foi achado. A mesma pessoa tem CPF,
 - **Given** uma coluna em que a maioria dos valores tem formato de telefone sem DDD
   **When** a planilha é analisada
   **Then** ela é listada como telefone só se o nome dela também indica telefone.
+- **Given** uma coluna cujo nome indica telefone, com o ramal ou o final de outro número depois de cada um, como `3333-4444/5555`
+  **When** a planilha é analisada
+  **Then** ela é listada como telefone.
 - **Given** uma coluna cujo nome indica telefone, com a maioria das células em "não informado" e as outras só com os algarismos de um telefone
   **When** a planilha é analisada
   **Then** ela é listada como tendo telefone no meio dos valores.
@@ -142,6 +145,9 @@ E "de quantas pessoas" não é a soma do que foi achado. A mesma pessoa tem CPF,
 - **Given** um telefone no meio de uma frase, com o DDD colado ao número e sem o `+55`, como `113333-4444`
   **When** a planilha é analisada
   **Then** ele não é achado, porque um código tem a mesma escrita; com o DDD separado ou entre parênteses, é.
+- **Given** um número com letras e só com o hífen no meio de uma frase, como o de uma nota de empenho
+  **When** a planilha é analisada
+  **Then** ele não é achado como CNPJ; com a barra, é.
 - **Given** um CPF mascarado, com a pontuação, no meio de uma frase
   **When** a planilha é analisada
   **Then** ele é achado do mesmo jeito, como CPF mascarado.

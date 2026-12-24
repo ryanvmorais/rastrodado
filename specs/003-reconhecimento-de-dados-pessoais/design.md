@@ -158,7 +158,7 @@ Cada achado é **marcado**, quando a escrita já diz o que ele é, ou **solto**,
 
 CPF e CNPJ só contam com os verificadores certos, conferidos pelo `digitos.js`. O telefone fixo solto começa por 2 a 5, e o celular, por 9; o marcado aceita também o celular antigo, de 8 dígitos. O telefone sem DDD, de 8 ou 9 dígitos, com ou sem hífen, é uma terceira forma, que só vale com a ajuda do nome (RF-04).
 
-No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado e com o DDD separado do número, entre parênteses ou depois do `+55` (RF-09).
+No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado e com o DDD separado do número, entre parênteses ou depois do `+55`; CNPJ com letras e pontuação, só com a barra (RF-09).
 
 ### Coluna e veredito (`coluna.js`)
 
@@ -378,8 +378,9 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 10. **O CPF e o CNPJ digitados à mão também são achados (RF-01, RF-02, RF-09).** Em `99,999,999/9999-99` e `999 999 999-99`, a vírgula ou o espaço está no lugar do ponto, e a barra ou o hífen ainda marca o documento. Só com espaços, ele conta como solto. O nome de uma coluna ou de uma aba com essas escritas também é omitido (RF-18).
 11. **O nome que anuncia CPF ou CNPJ faz o número curto contar para a maioria (RF-05).** O design a contava sem os recuperados, e uma coluna em que todos os documentos perderam os zeros passava por limpa. O requisito mudou junto, com o nome e os valores exigidos ao mesmo tempo.
 12. **`fax` também anuncia telefone, e o nome com `ddd` não gera o aviso de telefone (RF-04, RF-11).** Quem separa o DDD numa coluna não errou o nome dela. O nome continua ajudando a reconhecer o telefone.
-13. **O final de outro número não tira a célula da conta dos telefones (RF-04, RF-08).** Em `3333-4444/5555`, dois números do mesmo lugar dividem o começo. Se o nome da coluna anuncia telefone, a célula conta como um telefone inteiro, o primeiro, e uma coluna só deles é listada como coluna de telefone. Com outro nome, `3333-4444/2026` pode ser o número de um processo.
+13. **O ramal e o final de outro número não tiram a célula da conta dos telefones (RF-04, RF-08).** Em `3333-4444/5555`, dois números do mesmo lugar dividem o começo; em `(11) 3333-4444 (ramal 55)`, o que segue não é outra linha. Se o nome da coluna anuncia telefone, a célula conta como um telefone inteiro, o primeiro, e uma coluna só deles é listada como coluna de telefone. Com outro nome, `3333-4444/2026` pode ser o número de um processo.
 14. **No meio de um texto, o hífen só marca o telefone que tem o DDD separado do número (RF-09).** Um número de convênio como `113333-4444` tem a mesma escrita de um telefone com o DDD colado. Com parênteses, com o `+55` ou sozinho na célula, o DDD colado continua a valer. O requisito mudou junto.
+15. **No meio de um texto, o hífen não marca o CNPJ com letras (RF-09).** O número de uma nota de empenho com o hífen tem a mesma escrita, e um em cada 100 passa no cálculo. Ali, o CNPJ com letras e pontuação só vale com a barra; sozinho na célula, o hífen basta. Sem pontuação nenhuma, continua a depender da maioria. O requisito mudou junto.
 
 ## Notas de implementação
 

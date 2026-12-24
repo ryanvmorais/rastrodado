@@ -113,6 +113,10 @@ const MARCADOS = new RegExp(
   "g",
 );
 
+// Com letras e sem a barra, o hífen não basta no meio de um texto: "2024NE000123-45" é o número de
+// uma nota de empenho, e um em cada 100 passa no cálculo.
+const LETRAS_SEM_BARRA = /^[^/]*[A-Za-z][^/]*$/;
+
 // Sem pontuação, a vírgula pode ser a das casas decimais. Ela só separa uma lista se tem 11
 // algarismos ou mais de cada lado: uma planilha não guarda um número com tantos.
 const ANTES_DO_SOLTO = String.raw`(?<!${COLADO}|\d\.|(?<!\d{10})\d,)`;
@@ -185,9 +189,11 @@ const TELEFONE_SOLTO = new RegExp(
 );
 const TELEFONE_SEM_DDD = new RegExp(`^${NUMERO}$`);
 
-// Em "3333-4444/5555", o segundo número do mesmo lugar só traz o final, que sozinho não é um
-// telefone.
-const COM_OUTRO_FINAL = new RegExp(String.raw`^(${COM_DDD}|${NUMERO})/\d{4}$`);
+// O que vem depois de um telefone e não é outro. Em "3333-4444/5555", o segundo número do mesmo
+// lugar só traz o final; em "3333-4444 (ramal 55)", o que segue é da mesa, e não da linha.
+const OUTRO_FINAL = String.raw`/\d{4}`;
+const RAMAL = String.raw` ?[,-]? ?\(?(?:ramal|r)\.? ?:? ?\d{1,5}\)?`;
+const COM_SOBRA = new RegExp(`^(${COM_DDD}|${NUMERO})(?:${OUTRO_FINAL}|${RAMAL})$`, "i");
 
 // O código do país e o zero que se disca antes do DDD. Com menos de 10 algarismos depois dele, o
 // "55" do começo é um DDD.
@@ -252,10 +258,13 @@ const acharDocumentos = (texto) => {
   const recuperado = devolverZeros(texto);
   if (recuperado) return [recuperado];
   if (texto.length < TAMANHO_DO_CPF) return NENHUM;
-  const marcados = texto.match(MARCADOS);
+  const marcados =
+    texto
+      .match(MARCADOS)
+      ?.filter((trecho) => trecho.length === texto.length || !LETRAS_SEM_BARRA.test(trecho)) ?? [];
   const soltos = texto.match(SOLTOS);
   const mascarados = acharMascarados(texto);
-  if (marcados === null && soltos === null) return mascarados;
+  if (marcados.length === 0 && soltos === null) return mascarados;
 
   /**
    * @param {string} casado O que casou com uma das formas.
@@ -278,7 +287,7 @@ const acharDocumentos = (texto) => {
     };
   };
   return [
-    ...(marcados ?? []).map((trecho) => descrever(trecho, false)),
+    ...marcados.map((trecho) => descrever(trecho, false)),
     ...(soltos ?? []).map((trecho) => descrever(trecho, true)),
     ...mascarados,
   ];
@@ -346,11 +355,12 @@ const acharNumeros = (texto, semDddTambem) => {
  *
  * @param {string} celula O valor, sem espaços nas pontas.
  * @param {boolean} semDddTambem Se um número sem DDD também pode ser telefone: só o nome da coluna
- *   o distingue de um código. Pela mesma razão, só com ele o final de outro número é ignorado.
+ *   o distingue de um código. Pela mesma razão, só com ele o ramal e o final de outro
+ *   número são ignorados.
  * @returns {readonly Dado[]} Os documentos, também os que não conferem, os telefones e os e-mails.
  */
 export const acharDados = (celula, semDddTambem) => {
-  const texto = semDddTambem ? celula.replace(COM_OUTRO_FINAL, "$1") : celula;
+  const texto = semDddTambem ? celula.replace(COM_SOBRA, "$1") : celula;
   // Quase nenhuma célula tem um "@", e procurá-lo custa muito menos do que o padrão inteiro.
   const enderecos = texto.includes("@") ? texto.match(EMAILS) : null;
   if (enderecos === null) return acharNumeros(texto, semDddTambem);
