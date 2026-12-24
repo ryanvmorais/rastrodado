@@ -126,11 +126,11 @@ Os do leitor passam como vieram (RF-19), e o que só a segunda leitura deu entra
 
 ### Limites
 
-| Limite                      | Valor         | Motivo                                                                                                   |
-| --------------------------- | ------------- | -------------------------------------------------------------------------------------------------------- |
-| Valores distintos guardados | 15 milhões    | cerca de 255 MB na ocupação medida (ADR-4), sobre os 706 MB a que o leitor chegou com 1 milhão de linhas |
-| Linhas citadas por achado   | 100           | serve para começar a revisão; `celulas` e `emTexto` contam todas                                         |
-| Zeros à esquerda devolvidos | CPF 3, CNPJ 2 | com 3 zeros a menos, um CNPJ tem os 11 dígitos de um CPF                                                 |
+| Limite                      | Valor         | Motivo                                                                                                                                              |
+| --------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Valores distintos guardados | 15 milhões    | cerca de 255 MB na ocupação medida (ADR-4), sobre os 706 MB a que o leitor chegou com 1 milhão de linhas; a pior ocupação está nas notas da Etapa 9 |
+| Linhas citadas por achado   | 100           | serve para começar a revisão; `celulas` e `emTexto` contam todas                                                                                    |
+| Zeros à esquerda devolvidos | CPF 3, CNPJ 2 | com 3 zeros a menos, um CNPJ tem os 11 dígitos de um CPF                                                                                            |
 
 O limite de distintos vale para a soma do que está guardado no momento: colunas da tabela aberta, arquivo e conjunto. O aviso sai no item do arquivo e, se o total de todos também é parcial por causa dele, no do conjunto. Os da leitura são os da spec 002. Os valores e os motivos moram em `limites.js` (RNF-05).
 
@@ -411,3 +411,23 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
   | 1 milhão | 2       | 20,5 e 21,2 s | 837 e 933 MB    | até 1 GB |
 
   O ADR-1 e o ADR-5 ficam como estão. Com 1 milhão de linhas, a folga de memória é pequena, e a medida se repete na Etapa 9, com os cinco tipos.
+
+- **Etapa 9, aceite (RNF-03):** quatro rodadas de CSVs públicos que o desenvolvimento não usou, sorteados em 27 a 30 portais e cortados perto dos 6 MB. As regras do julgamento foram fixadas antes de cada sorteio, e a dúvida que o formato não resolve conta como erro. As três primeiras foram contadas por par de coluna e tipo e recontadas por coluna, que é a unidade do requisito; por par, a terceira ficaria no limite. A cada reprovação, a regra que muda é escrita antes de sortear outros arquivos. A rodada segue a ordem do sorteio até ter 20 colunas listadas, e por isso a quarta tem 64 arquivos.
+
+  | Rodada | Arquivos | Colunas listadas | Erradas | Com dado que escapou | Resultado |
+  | ------ | -------- | ---------------- | ------- | -------------------- | --------- |
+  | 1      | 50       | 23               | 2       | 1                    | reprovada |
+  | 2      | 50       | 20               | 2       | 0                    | reprovada |
+  | 3      | 50       | 27               | 2       | 1                    | reprovada |
+  | 4      | 64       | 23               | 0       | 0                    | aprovada  |
+
+  Dos seis erros, quatro viraram regra (desvios 13 a 15). Os outros dois são um texto com a forma de um e-mail e um número solto com a de um telefone, que o formato não separa. Os dois dados que escaparam são e-mails sem o fim do domínio e CPFs mascarados sem o hífen.
+
+- **Etapa 9, medidas (RNF-01, RNF-02, ADR-5):** as mesmas planilhas sintéticas, agora com os cinco tipos procurados, no Chrome 159 e no mesmo notebook.
+
+  | O que                                 | Medidas | Tempo       | Pico de memória |
+  | ------------------------------------- | ------- | ----------- | --------------- |
+  | 100 mil linhas                        | 3       | 3,1 e 3,2 s | 212 a 218 MB    |
+  | 15 milhões de distintos, sem planilha | 3       | 2,5 e 2,6 s | 549 MB          |
+
+  Na segunda linha, a ocupação é a pior: três tabelas que acabaram de dobrar, com a maior por último. O limite de distintos fica como está.

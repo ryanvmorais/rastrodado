@@ -2,7 +2,7 @@
 
 Cada tecnologia que sustenta o Rastrodado: o que faz, por que foi escolhida no lugar da alternativa e os poucos conceitos que valem estudar primeiro.
 
-Este mapa cobre o que existe hoje no repositório: a fundação, a conferência de dígitos verificadores e a leitura de CSV e de XLSX. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
+Este mapa cobre o que existe hoje no repositório: a fundação, a conferência de dígitos verificadores, a leitura de CSV e de XLSX e o reconhecimento de dados pessoais nas colunas. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
 
 O projeto é JavaScript sem build, mais ferramentas que rodam só na máquina de quem desenvolve e no CI:
 
@@ -47,6 +47,16 @@ O leitor de planilhas usa só recursos da plataforma. O `Blob` entrega o arquivo
 **Estudar:** `ReadableStream` e geradores assíncronos (`for await`), `Blob.slice`, `TextDecoder` com `stream: true` e `fatal: true`, o diretório central de um ZIP, CRC-32.
 
 **Docs:** [MDN: DecompressionStream (em inglês)](https://developer.mozilla.org/en-US/docs/Web/API/DecompressionStream), [MDN: TextDecoder (em inglês)](https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder).
+
+### O que o navegador e o Node já trazem para contar valores diferentes
+
+Para dizer de quantas pessoas são os dados, a análise precisa saber se já viu um CPF, um e-mail ou um telefone. Cada valor vira um número, guardado num `Float64Array` que funciona como tabela de dispersão. CPF, telefone e CNPJ só de algarismos cabem exatos; o e-mail e o CNPJ com letras viram um código de 53 bits. O `crypto.getRandomValues` sorteia o que muda de uma análise para a outra.
+
+**Por que este:** no ADR-4 da [spec 003](../specs/003-reconhecimento-de-dados-pessoais/design.md), a tabela gasta menos de um terço da memória de um `Set` com os textos, e não guarda nenhum deles. O sorteio impede que um arquivo montado de propósito deixe a contagem lenta. Alternativa descartada: o `Set`. Trade-off: a tabela é código do repositório, e dois e-mails podem, muito raramente, ter o mesmo código.
+
+**Estudar:** tabela de dispersão com endereçamento aberto, `Float64Array`, por que um número guarda inteiros exatos até 2^53, `Math.imul`.
+
+**Docs:** [MDN: Float64Array (em inglês)](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Float64Array), [MDN: Crypto.getRandomValues (em inglês)](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/getRandomValues).
 
 ### JSDoc com `// @ts-check` e TypeScript 7 como verificador
 
