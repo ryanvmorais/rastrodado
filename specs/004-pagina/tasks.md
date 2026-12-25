@@ -42,9 +42,9 @@ PR: 2 (2a: as frases e os nomes, no Node; 2b: a leitura e o primeiro resultado n
 
 Entrega: a pessoa escolhe ou solta uma planilha e lê de quantas pessoas são os dados e em quais colunas, sem que nada saia do computador.
 
-- [ ] `frases.js`: todas as recusas, todos os avisos, as orientações e as bases da contagem, em tabelas tipadas pelos códigos do motor. — RF-08, RF-10, RF-14, RF-15, RNF-10, ADR-4
-- [ ] `nomes-de-fora.js`: o nome sem caracteres de controle nem de inversão, cortado em 120. — RF-18
-- [ ] `test/pagina/frases.test.js` e `test/pagina/nomes.test.js`: cada código, o singular e o plural, o CSV e a aba, e os nomes hostis; nenhum código interno sai numa frase. — RF-14, RF-15, RF-18
+- [x] `frases.js`: todas as recusas, todos os avisos, as orientações e as bases da contagem, em tabelas tipadas pelos códigos do motor. — RF-08, RF-10, RF-14, RF-15, RNF-10, ADR-4
+- [x] `nomes-de-fora.js`: o nome sem caracteres de controle nem de inversão, cortado em 120. — RF-18
+- [x] `test/pagina/frases.test.js` e `test/pagina/nomes.test.js`: cada código, o singular e o plural, o CSV e a aba, e os nomes hostis; nenhum código interno sai numa frase. — RF-14, RF-15, RF-18
 - [ ] `eslint.config.mjs` e `test/guardas-lint.test.js`: a navegação e o `Worker` proibidos em `public/**`, com o `leitura.js` como exceção do segundo. — RNF-02, ADR-1, ADR-6
 - [ ] `leitura.js` e `trabalhador.js`: o worker que segue a CSP da página, as mensagens numeradas e o worker de reserva. — RNF-01, RNF-05, ADR-1, ADR-2
 - [ ] `escolha.js` e `pagina.js`: o botão e o arrastar na janela inteira, sem que o navegador abra o arquivo solto. — RF-04, ADR-8
