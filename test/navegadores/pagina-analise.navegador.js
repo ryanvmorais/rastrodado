@@ -185,6 +185,7 @@ const ESTOQUE_OCULTO = arquivo(
 // Nomes feitos para virar marcação, quebrar o leiaute ou trocar de lugar o texto em volta. O
 // arquivo do computador não chega a tanto: o nome dele tem menos de 300 caracteres.
 const MARCACAO = "<img src=x onerror=alert(1)>";
+const MARCACAO_NO_XML = "&lt;img src=x onerror=alert(1)&gt;";
 const INVERTIDO = "Ven\u{202E}das";
 const ENORME = "x".repeat(5_000);
 const NOME_HOSTIL = `${MARCACAO}${INVERTIDO}${"x".repeat(250)}`;
@@ -192,10 +193,10 @@ const HOSTIL = arquivo(
   `${NOME_HOSTIL}.xlsx`,
   montarZip(
     partesComAbas(
-      [MARCACAO, INVERTIDO, ENORME].map((nome) => ({
-        nome: nome.replace("<", "&lt;"),
+      [MARCACAO_NO_XML, INVERTIDO, ENORME].map((nome) => ({
+        nome,
         conteudo: montarFolha(
-          linha(1, [MARCACAO.replace("<", "&lt;"), INVERTIDO, ENORME, `${ENORME}2`]) +
+          linha(1, [MARCACAO_NO_XML, INVERTIDO, ENORME, `${ENORME}2`]) +
             linha(2, ["ok", "ok", pontuarCpf(CPFS[0] ?? ""), "ok"]),
         ),
       })),
