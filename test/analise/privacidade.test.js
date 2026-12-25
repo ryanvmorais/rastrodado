@@ -186,6 +186,22 @@ describe("o nome da coluna", () => {
     { caso: "um telefone sem o DDD, com o nome de um", nome: "fone do plantão 98765-4321" },
     { caso: "um telefone sem o DDD e sem o hífen, com o nome de um", nome: "Tel 33334444" },
     { caso: "um telefone sem o DDD, colado ao nome de um", nome: "celular987654321" },
+    {
+      caso: "um CPF dividido por um caractere que inverte a ordem do texto",
+      nome: `contrato ${cpf.slice(0, 5)}\u{202E}${cpf.slice(5)}`,
+    },
+    {
+      caso: "um CPF dividido por um espaço sem largura",
+      nome: `contrato ${cpf.slice(0, 5)}\u{200B}${cpf.slice(5)}`,
+    },
+    {
+      caso: "um telefone cujo anúncio está dividido",
+      nome: "celu\u{200B}lar 98765-4321",
+    },
+    {
+      caso: "um CPF que uma tabulação separa de outro número",
+      nome: `lote 12\t${cpf}`,
+    },
   ]) {
     it(`é omitido se traz ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);
