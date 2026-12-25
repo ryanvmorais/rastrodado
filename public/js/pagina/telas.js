@@ -20,7 +20,10 @@ import {
   fraseDasLinhas,
   fraseDasLinhasCitadas,
   fraseDasLinhasFora,
+  fraseDaLeitura,
   fraseDeOnde,
+  fraseDoArquivo,
+  fraseDoConjunto,
   fraseDoDetalhe,
   fraseDoEfeitoDaFalta,
   fraseDoQueFazer,
@@ -30,21 +33,30 @@ import {
   fraseSemNome,
   frasesDoQueFaltou,
   frasesSemPerda,
+  juntarAchados,
   letraDaColuna,
   lugarDaTabela,
   NOME_COM_DADO,
   nomeDoTipo,
   NUMEROS_DO_CSV,
+  SEM_COMO_CONTAR,
   tituloDaFalta,
 } from "./frases.js";
 import { prepararNome } from "./nomes-de-fora.js";
 
 /** @import { ColunaAnalisada, ItemPlanilha } from "../motor/analise/analisar-planilhas.js" */
+/** @import { ItemConjunto, ItemDeArquivo } from "../motor/analise/analisar-planilhas.js" */
 /** @import { TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Achado } from "../motor/analise/coluna.js" */
 /** @import { MotivoDeRecusa } from "../motor/planilha/avisos.js" */
 /** @import { Filho } from "./elementos.js" */
 /** @import { FraseDoAviso } from "./frases.js" */
+
+/**
+ * O nível de um título: o da aba desce um quando o arquivo dela tem o seu.
+ *
+ * @typedef {"h2" | "h3"} Nivel
+ */
 
 /**
  * O que os botões das telas fazem.
@@ -248,16 +260,17 @@ const montarSemAchado = (colunas) => {
  * Monta o título de uma aba.
  *
  * @param {TabelaAnalisada} tabela A aba.
+ * @param {Nivel} nivel O nível do título.
  * @returns {HTMLElement} O nome ou por que ele não veio, se ela está oculta e quantas linhas tem.
  */
-const montarTituloDaAba = (tabela) => {
+const montarTituloDaAba = (tabela, nivel) => {
   const { nome, nomeOmitido, aba, oculta, totalDeLinhas } = tabela;
   const temNome = nome !== null && prepararNome(nome) !== "";
   return criar(
     "header",
     {},
     // Sem o nome, a posição diz qual é.
-    criar("h2", { class: "t-bloco" }, "Aba ", temNome ? criarNome(nome) : String(aba)),
+    criar(nivel, { class: "t-bloco" }, "Aba ", temNome ? criarNome(nome) : String(aba)),
     oculta ? criar("span", { class: "badge outline" }, "oculta") : null,
     montarApoio(fraseDasLinhas(totalDeLinhas)),
     montarApoio(nomeOmitido === null ? null : NOME_COM_DADO),
@@ -296,9 +309,10 @@ const montarForaDaTabela = (achados) =>
  * Monta o resultado de uma aba, ou da planilha inteira, num CSV.
  *
  * @param {TabelaAnalisada} tabela A aba.
+ * @param {Nivel} nivel O nível do título dela.
  * @returns {HTMLElement} O quadro dela.
  */
-const montarAba = (tabela) => {
+const montarAba = (tabela, nivel) => {
   const { foraDosDados, colunas } = tabela;
   const citaLinhas = [...foraDosDados, ...colunas.flatMap(({ achados }) => achados)].some(
     ({ linhas }) => linhas.length > 0,
@@ -306,7 +320,7 @@ const montarAba = (tabela) => {
   return criar(
     "section",
     { class: "aba painel" },
-    ehDeCsv(tabela) ? null : montarTituloDaAba(tabela),
+    ehDeCsv(tabela) ? null : montarTituloDaAba(tabela, nivel),
     montarForaDaTabela(foraDosDados),
     montarAchados(tabela),
     ehDeCsv(tabela) && citaLinhas ? criar("p", { class: "apoio" }, NUMEROS_DO_CSV) : null,
@@ -325,7 +339,7 @@ const montarAbasSemAchado = (tabelas) => {
   const [unica, ...outras] = tabelas;
   return unica && !unica.oculta && outras.length === 0
     ? montarOResto(unica)
-    : tabelas.map(montarAba);
+    : tabelas.map((tabela) => montarAba(tabela, "h2"));
 };
 
 // ---------------------------------------------------------------------------
@@ -337,21 +351,22 @@ const NAO_PROCURADOS =
   "Nome, endereço, data de nascimento, RG, cartão, dado de saúde e outros não são procurados. Uma planilha sem achados ainda pode ter dado pessoal.";
 
 /**
- * Monta a caixa do que faltou ler. Ela fica na faixa, junto do total que muda por causa disso.
+ * Monta a caixa do que faltou ler. Ela fica junto do total que muda por causa disso: na faixa ou,
+ * com vários arquivos, no começo da seção de cada um.
  *
  * @param {ItemPlanilha} item O resultado.
- * @param {FraseDoAviso[]} faltas O que faltou.
- * @param {boolean} achou Se há algum achado no arquivo.
+ * @param {Nivel} nivel O nível do título: o `h3` é o do arquivo que está entre outros.
  * @returns {HTMLElement | null} A caixa; `null` se ele foi lido inteiro.
  */
-const montarFalta = (item, faltas, achou) => {
+const montarFalta = (item, nivel) => {
+  const faltas = frasesDoQueFaltou(item);
   const [primeira, ...outras] = faltas;
   if (!primeira) return null;
-  const efeito = fraseDoEfeitoDaFalta(item, achou);
+  const efeito = fraseDoEfeitoDaFalta(item, juntarAchados(item).length > 0, nivel === "h3");
   return criar(
     "section",
     { class: "falta" },
-    criar("h2", { class: "t-bloco" }, tituloDaFalta(item)),
+    criar(nivel, { class: "t-bloco" }, tituloDaFalta(item)),
     outras.length === 0
       ? criar("p", {}, ...criarFrase(primeira.trechos))
       : criar("ul", {}, ...faltas.map(({ trechos }) => criar("li", {}, ...criarFrase(trechos)))),
@@ -362,9 +377,9 @@ const montarFalta = (item, faltas, achou) => {
 /**
  * Monta a resposta: de quantas pessoas são os dados ou por que não há um número.
  *
- * @param {ItemPlanilha} item O resultado.
- * @param {Achado[]} achados Todos os do arquivo.
- * @param {boolean} inteiro Se ele foi lido inteiro.
+ * @param {Pick<ItemPlanilha, "pessoas">} item O resultado do arquivo ou do conjunto.
+ * @param {Achado[]} achados Todos os dele.
+ * @param {boolean} inteiro Se tudo foi lido.
  * @returns {HTMLElement[]} O título e a frase que o explica.
  */
 const montarConta = ({ pessoas: { base, total } }, achados, inteiro) => {
@@ -377,7 +392,7 @@ const montarConta = ({ pessoas: { base, total } }, achados, inteiro) => {
   }
   if (achados.length > 0) {
     return [
-      criar("h1", {}, "Não há como contar as pessoas"),
+      criar("h1", {}, SEM_COMO_CONTAR),
       criar("p", { class: "abre" }, fraseSemBase(achados.map(({ tipo }) => tipo))),
     ];
   }
@@ -393,8 +408,20 @@ const montarConta = ({ pessoas: { base, total } }, achados, inteiro) => {
   ];
 };
 
+/**
+ * Monta os botões de quem já tem um resultado.
+ *
+ * @param {Acoes} acoes O que eles fazem.
+ * @returns {HTMLElement} A fileira.
+ */
+const montarBotoesDoResultado = (acoes) =>
+  montarBotoes(
+    criarBotao("Copiar resumo", null),
+    criarBotao("Analisar outros", acoes.recomecar, "outline"),
+  );
+
 // ---------------------------------------------------------------------------
-// AS TELAS
+// AS TELAS DE UM ARQUIVO
 // ---------------------------------------------------------------------------
 
 /**
@@ -410,7 +437,7 @@ export const telaDaEspera = (nome, acoes) => [
     criar(
       "div",
       { class: "espera" },
-      criar("p", { class: "abre" }, "Lendo ", criarNome(nome)),
+      criar("p", { class: "abre" }, ...criarFrase(fraseDaLeitura([nome], 0))),
       criar("progress", { "aria-label": "Análise em andamento" }),
     ),
     montarBotoes(criarBotao("Cancelar", acoes.cancelar, "outline")),
@@ -426,13 +453,9 @@ export const telaDaEspera = (nome, acoes) => [
  * @returns {HTMLElement[]} A tela: a resposta na faixa e, abaixo, cada aba.
  */
 export const telaDoResultado = (nome, item, acoes) => {
-  const achados = item.tabelas.flatMap(({ foraDosDados, colunas }) => [
-    ...foraDosDados,
-    ...colunas.flatMap((coluna) => coluna.achados),
-  ]);
+  const achados = juntarAchados(item);
   const fora = fraseDasLinhasFora(item.pessoas);
   const nada = achados.length === 0;
-  const faltas = frasesDoQueFaltou(item);
   return [
     criar(
       "div",
@@ -441,20 +464,19 @@ export const telaDoResultado = (nome, item, acoes) => {
         "div",
         { class: `${nada ? "mensagem" : "resposta"} trilho` },
         criar("p", {}, criarNome(nome)),
-        ...montarConta(item, achados, faltas.length === 0),
+        ...montarConta(item, achados, frasesDoQueFaltou(item).length === 0),
         fora === null ? null : criar("p", {}, fora),
-        montarFalta(item, faltas, !nada),
-        montarBotoes(
-          criarBotao("Copiar resumo", null),
-          criarBotao("Analisar outros", acoes.recomecar, "outline"),
-        ),
+        montarFalta(item, "h2"),
+        montarBotoesDoResultado(acoes),
       ),
     ),
     criar(
       "div",
       { class: "corpo trilho" },
       nada ? criar("p", { class: "aviso" }, NAO_PROCURADOS) : null,
-      ...(nada ? montarAbasSemAchado(item.tabelas) : item.tabelas.map(montarAba)),
+      ...(nada
+        ? montarAbasSemAchado(item.tabelas)
+        : item.tabelas.map((tabela) => montarAba(tabela, "h2"))),
       montarAvisos(frasesSemPerda(item.avisos, null)),
     ),
   ];
@@ -483,7 +505,7 @@ export const telaDaRecusa = (nome, motivo, acoes) => {
 /**
  * Monta a tela de uma análise que parou no meio.
  *
- * @param {string} nome O nome do arquivo.
+ * @param {string} nome O nome do arquivo que estava sendo lido.
  * @param {Acoes} acoes O que os botões fazem.
  * @param {HTMLElement | null} recarregar O link que recarrega a página, se não há como tentar de
  *   novo; `null` se há. Ele vem pronto do HTML, porque nenhum link nasce no código (ADR-6).
@@ -514,3 +536,131 @@ export const telaDaFalha = (nome, acoes, recarregar) => [
         ),
   ),
 ];
+
+// ---------------------------------------------------------------------------
+// AS TELAS DE VÁRIOS ARQUIVOS
+// ---------------------------------------------------------------------------
+
+/**
+ * Monta a faixa de vários arquivos, que tem abaixo dela a seção de cada um.
+ *
+ * @param {Filho[]} conteudo O que ela diz.
+ * @returns {HTMLElement} A faixa.
+ */
+const montarFaixaDeVarios = (...conteudo) =>
+  criar(
+    "div",
+    { class: "faixa sobre-cor" },
+    criar("div", { class: "resposta trilho" }, ...conteudo),
+  );
+
+/**
+ * Monta a seção de um arquivo que está entre outros.
+ *
+ * @param {string} nome O nome dele.
+ * @param {ItemDeArquivo} item O que o motor disse dele.
+ * @returns {HTMLElement} A seção: o nome, a conta dele e cada aba, ou por que ele não foi lido.
+ */
+const montarArquivo = (nome, item) => {
+  /**
+   * @param {string} frase O que houve com ele, em uma frase.
+   * @returns {HTMLElement} O título da seção.
+   */
+  const montarTitulo = (frase) =>
+    criar("header", {}, criar("h2", { class: "t-secao" }, criarNome(nome)), criar("p", {}, frase));
+
+  if (item.tipo === "recusa") {
+    const { motivo, oQueFazer } = fraseDaRecusa(item.motivo);
+    return criar(
+      "section",
+      { class: "arquivo" },
+      montarTitulo("Não foi lido"),
+      criar("p", { class: "aviso" }, `${motivo} ${oQueFazer}`),
+    );
+  }
+  return criar(
+    "section",
+    { class: "arquivo" },
+    montarTitulo(fraseDoArquivo(item)),
+    montarFalta(item, "h3"),
+    ...item.tabelas.map((tabela) => montarAba(tabela, "h3")),
+    montarAvisos(frasesSemPerda(item.avisos, null)),
+  );
+};
+
+/**
+ * A espera de vários arquivos, que muda a cada um que é lido.
+ *
+ * @typedef {object} EsperaDeVarios
+ * @property {HTMLElement} faixa O andamento. No fim, a do total toma o lugar dela.
+ * @property {HTMLElement} corpo A seção de cada arquivo já lido, que fica até a próxima análise.
+ * @property {(item: ItemDeArquivo) => void} receber Mostra o resultado do próximo arquivo.
+ */
+
+/**
+ * Monta a tela de vários arquivos em análise.
+ *
+ * @param {string[]} nomes Os nomes deles, na ordem.
+ * @param {Acoes} acoes O que os botões fazem.
+ * @returns {EsperaDeVarios} A tela, em duas partes.
+ */
+export const criarEsperaDeVarios = (nomes, acoes) => {
+  const frase = criar("p", { class: "abre" }, ...criarFrase(fraseDaLeitura(nomes, 0)));
+  const barra = criar("progress", { "aria-label": "Arquivos lidos" });
+  barra.max = nomes.length;
+  barra.value = 0;
+  const faixa = montarFaixaDeVarios(
+    criar("h1", {}, `Analisando ${escreverNumero(nomes.length)} arquivos`),
+    criar("div", { class: "espera" }, frase, barra),
+    criar("p", {}, "O total dos arquivos juntos aparece no fim."),
+    montarBotoes(criarBotao("Cancelar", acoes.cancelar, "outline")),
+  );
+  // Sem nenhum resultado abaixo, ela vai até o rodapé.
+  faixa.classList.add("inteira");
+  const corpo = criar("div", { class: "corpo trilho" });
+  return {
+    faixa,
+    corpo,
+    receber: (item) => {
+      faixa.classList.remove("inteira");
+      corpo.append(montarArquivo(nomes[item.arquivo - 1] ?? "", item));
+      barra.value = item.arquivo;
+      frase.replaceChildren(...criarFrase(fraseDaLeitura(nomes, item.arquivo)));
+    },
+  };
+};
+
+/**
+ * Monta a faixa do fim da análise de vários arquivos.
+ *
+ * @param {string[]} nomes Os nomes deles, na ordem.
+ * @param {ItemDeArquivo[]} itens O resultado de cada um, na mesma ordem.
+ * @param {ItemConjunto} conjunto O total deles.
+ * @param {Acoes} acoes O que os botões fazem.
+ * @returns {HTMLElement} A faixa: o total do conjunto ou, se nenhum foi lido, só isso.
+ */
+export const faixaDeVarios = (nomes, itens, conjunto, acoes) => {
+  const quantos = escreverNumero(nomes.length);
+  const lidos = itens.filter((item) => item.tipo === "planilha");
+  if (lidos.length === 0) {
+    return montarFaixaDeVarios(
+      criar("h1", {}, `Nenhum dos ${quantos} arquivos foi lido`),
+      criar("p", {}, "O motivo e o que fazer estão abaixo, em cada um."),
+      montarBotoes(criarBotao("Escolher outras planilhas", acoes.escolher)),
+    );
+  }
+  const achados = lidos.flatMap(juntarAchados);
+  const inteiro =
+    conjunto.recusados === 0 && lidos.every((item) => frasesDoQueFaltou(item).length === 0);
+  const explicacao = fraseDoConjunto(nomes, itens, conjunto.pessoas.base !== null);
+  const fora = fraseDasLinhasFora(conjunto.pessoas);
+  return montarFaixaDeVarios(
+    criar("p", {}, `${quantos} arquivos, juntos`),
+    ...montarConta(conjunto, achados, inteiro),
+    // Aqui, e não abaixo como no de um arquivo só: quem já lê o primeiro não o vê descer.
+    achados.length === 0 ? criar("p", {}, NAO_PROCURADOS) : null,
+    explicacao.length === 0 ? null : criar("p", {}, ...criarFrase(explicacao)),
+    fora === null ? null : criar("p", {}, fora),
+    montarBotoesDoResultado(acoes),
+  );
+};

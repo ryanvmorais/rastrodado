@@ -93,12 +93,12 @@ PR: 1 de 1.
 
 Entrega: a pessoa solta várias planilhas e lê o total do conjunto e o resultado de cada uma.
 
-- [ ] `telas.js`: a espera com a posição, o resultado de cada arquivo assim que sai, o total do conjunto, os arquivos fora dele e todos recusados. — RF-05, RF-13, RF-14
-- [ ] `escolha.js`: a pasta solta, sozinha ou junto com arquivos. — RF-04
-- [ ] `pagina.js`: o fim da análise não tira o foco de quem já lê o primeiro arquivo. — RNF-06
-- [ ] `test/navegadores/pagina.navegador.js`: a mesma pessoa em dois arquivos conta uma vez, o primeiro resultado antes do fim, uma recusa entre outros, todos recusados, a pasta e o cancelamento no segundo arquivo. — RF-04, RF-05, RF-06, RF-13, RF-14
-- [ ] Analisando, vários arquivos, o total parcial do conjunto, todos recusados e pasta solta iguais ao desenho de referência. — RNF-06, RNF-11
-- [ ] Portão.
+- [x] `telas.js`: a espera com a posição, o resultado de cada arquivo assim que sai, o total do conjunto, os arquivos fora dele e todos recusados. — RF-05, RF-13, RF-14
+- [x] `escolha.js`: a pasta solta, sozinha ou junto com arquivos. — RF-04
+- [x] `pagina.js`: o fim da análise não tira o foco de quem já lê o primeiro arquivo. — RNF-06
+- [x] `test/navegadores/pagina-analise.navegador.js`: a mesma pessoa em dois arquivos conta uma vez, o primeiro resultado antes do fim, uma recusa entre outros, todos recusados, a pasta e o cancelamento no segundo arquivo. — RF-04, RF-05, RF-06, RF-13, RF-14
+- [x] Analisando, vários arquivos, o total parcial do conjunto, todos recusados e pasta solta iguais ao desenho de referência. — RNF-06, RNF-11
+- [x] Portão: verde em 2026-12-25, com 1798 testes no Node e 336 nos três navegadores.
 
 ## Etapa 6 — O resumo e o exemplo
 

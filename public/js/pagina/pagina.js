@@ -7,12 +7,21 @@
 
 // @ts-check
 
-import { criarNome } from "./elementos.js";
+import { criar, criarFrase } from "./elementos.js";
 import { ligarArrasto, ligarCampo } from "./escolha.js";
+import { fraseDaLeitura, SO_ARQUIVOS } from "./frases.js";
 import { criarLeitura } from "./leitura.js";
-import { telaDaEspera, telaDaFalha, telaDaRecusa, telaDoResultado } from "./telas.js";
+import {
+  criarEsperaDeVarios,
+  faixaDeVarios,
+  telaDaEspera,
+  telaDaFalha,
+  telaDaRecusa,
+  telaDoResultado,
+} from "./telas.js";
 
-/** @import { ItemDeArquivo } from "../motor/analise/analisar-planilhas.js" */
+/** @import { ItemConjunto, ItemDeArquivo } from "../motor/analise/analisar-planilhas.js" */
+/** @import { Destino } from "./escolha.js" */
 /** @import { Acoes } from "./telas.js" */
 
 /**
@@ -38,10 +47,14 @@ const recarregar = pegar("recarregar", HTMLAnchorElement);
 // Escondido, ele só esperava no HTML. Fora do documento, já pode ficar pronto para a tela da falha.
 recarregar.remove();
 recarregar.hidden = false;
+// O que a página diz de uma pasta solta.
+const recado = criar("p", { class: "aviso" }, SO_ARQUIVOS);
 
 const leitura = criarLeitura();
 /** @type {File[]} */
 let escolhidos = [];
+// Se uma pasta veio junto com eles: o resultado não a inclui, e a tela diz isso até o fim.
+let veioPasta = false;
 let analisando = false;
 
 /**
@@ -53,6 +66,27 @@ let analisando = false;
 const anunciar = (...frase) => anuncio.replaceChildren(...frase);
 
 /**
+ * Diz, acima dos botões da tela ou do cartão de envio, que uma pasta não é analisada.
+ *
+ * @returns {void}
+ */
+const mostrarRecado = () => (lugarDaTela.querySelector(".acoes") ?? botaoDeEscolher).before(recado);
+
+/**
+ * Leva o foco ao título da tela, que é lido em seguida.
+ *
+ * @returns {boolean} `false` se nenhuma tela está à vista, só o começo.
+ */
+const focarTitulo = () => {
+  const titulo = lugarDaTela.querySelector("h1");
+  if (!titulo) return false;
+  // Um título só recebe o foco com isto, e o Tab continua a pular por cima dele.
+  titulo.tabIndex = -1;
+  titulo.focus();
+  return true;
+};
+
+/**
  * Troca o que está à vista.
  *
  * @param {HTMLElement[]} tela Os elementos da tela; vazia para mostrar o começo.
@@ -62,14 +96,11 @@ const anunciar = (...frase) => anuncio.replaceChildren(...frase);
  */
 const mostrar = (tela, levarOFoco = true) => {
   comeco.hidden = tela.length > 0;
+  recado.remove();
   lugarDaTela.replaceChildren(...tela);
   // A tela nova começa do alto, mesmo que a anterior estivesse rolada.
   scrollTo(0, 0);
-  if (!levarOFoco) return;
-  const titulo = lugarDaTela.querySelector("h1");
-  // Um título só recebe o foco com isto, e o Tab continua a pular por cima dele.
-  if (titulo) titulo.tabIndex = -1;
-  (titulo ?? botaoDeEscolher).focus();
+  if (levarOFoco && !focarTitulo()) botaoDeEscolher.focus();
 };
 
 /**
@@ -87,47 +118,101 @@ const terminar = (tela, frase) => {
 };
 
 /**
- * Analisa o primeiro arquivo e mostra a espera e, depois, o que houve.
+ * Troca o andamento de vários arquivos pelo total deles. O resultado de cada um já está abaixo e
+ * fica como está, com a rolagem, o foco e as listas que a pessoa abriu.
  *
- * @param {File[]} arquivos Os escolhidos, pelo menos um.
+ * @param {HTMLElement} andamento A faixa que sai.
+ * @param {HTMLElement} total A que entra.
  * @returns {void}
  */
-const analisar = (arquivos) => {
-  const [arquivo] = arquivos;
-  if (!arquivo) return;
-  const { name: nome } = arquivo;
-  /** @type {ItemDeArquivo | null} */
-  let resultado = null;
+const terminarVarios = (andamento, total) => {
+  analisando = false;
+  // Quem rolou a página até um resultado já o está lendo, mesmo que o foco tenha ficado no alto.
+  const olhaOAndamento =
+    andamento.contains(document.activeElement) && andamento.getBoundingClientRect().top >= 0;
+  andamento.replaceWith(total);
+  if (olhaOAndamento) focarTitulo();
+  anunciar("Análise terminada");
+};
+
+/**
+ * Analisa os arquivos e mostra a espera e, depois, o que houve.
+ *
+ * @param {File[]} arquivos Os escolhidos, pelo menos um.
+ * @param {boolean} temPasta Se uma pasta foi solta junto.
+ * @returns {void}
+ */
+const analisar = (arquivos, temPasta) => {
+  const nomes = arquivos.map(({ name }) => name);
+  const [nome = ""] = nomes;
+  const varios = nomes.length > 1 ? criarEsperaDeVarios(nomes, acoes) : null;
+  /** @type {ItemDeArquivo[]} */
+  const itens = [];
+  /** @type {ItemConjunto | null} */
+  let conjunto = null;
+
+  /** @returns {void} */
+  const anunciarLeitura = () => anunciar(...criarFrase(fraseDaLeitura(nomes, itens.length)));
 
   /**
    * @param {boolean} daParaRepetir Se ainda há quem analise.
    * @returns {void}
    */
-  const falhar = (daParaRepetir) =>
-    terminar(telaDaFalha(nome, acoes, daParaRepetir ? null : recarregar), "Análise interrompida");
+  const falhar = (daParaRepetir) => {
+    const emLeitura = nomes[itens.length] ?? nomes.at(-1) ?? "";
+    const link = daParaRepetir ? null : recarregar;
+    terminar(telaDaFalha(emLeitura, acoes, link), "Análise interrompida");
+  };
 
   escolhidos = arquivos;
+  veioPasta = temPasta;
   analisando = true;
-  mostrar(telaDaEspera(nome, acoes));
-  anunciar("Lendo ", criarNome(nome));
-  leitura.analisar([arquivo], {
+  mostrar(varios ? [varios.faixa, varios.corpo] : telaDaEspera(nome, acoes));
+  if (temPasta) mostrarRecado();
+  anunciarLeitura();
+  leitura.analisar(arquivos, {
     item: (item) => {
-      // O do conjunto repete, com um arquivo só, o que já está no dele.
-      if (item.tipo !== "conjunto") resultado = item;
+      if (item.tipo === "conjunto") {
+        conjunto = item;
+        return;
+      }
+      itens.push(item);
+      varios?.receber(item);
+      if (itens.length < nomes.length) anunciarLeitura();
     },
     fim: () => {
-      if (resultado === null) return falhar(true);
-      const tela =
-        resultado.tipo === "recusa"
-          ? telaDaRecusa(nome, resultado.motivo, acoes)
-          : telaDoResultado(nome, resultado, acoes);
-      terminar(tela, "Análise terminada");
+      const [unico] = itens;
+      if (conjunto === null || !unico) return falhar(true);
+      if (varios) {
+        terminarVarios(varios.faixa, faixaDeVarios(nomes, itens, conjunto, acoes));
+      } else {
+        // O do conjunto repete, com um arquivo só, o que já está no dele.
+        const tela =
+          unico.tipo === "recusa"
+            ? telaDaRecusa(nome, unico.motivo, acoes)
+            : telaDoResultado(nome, unico, acoes);
+        terminar(tela, "Análise terminada");
+      }
+      if (temPasta) mostrarRecado();
     },
     falha: falhar,
   });
 };
 
-const destino = { aceita: () => !analisando, receber: analisar };
+/** @type {Destino} */
+const destino = {
+  aceita: () => !analisando,
+  receber: (arquivos, temPasta) => {
+    if (arquivos.length > 0) {
+      analisar(arquivos, temPasta);
+      return;
+    }
+    // Só uma pasta: o que está à vista fica, também o resultado da análise anterior.
+    mostrarRecado();
+    recado.scrollIntoView({ block: "nearest" });
+    anunciar(SO_ARQUIVOS);
+  },
+};
 const escolher = ligarCampo(pegar("campo", HTMLInputElement), destino);
 
 /** @type {Acoes} */
@@ -143,7 +228,7 @@ const acoes = {
     mostrar([]);
     anunciar("Análise cancelada");
   },
-  repetir: () => analisar(escolhidos),
+  repetir: () => analisar(escolhidos, veioPasta),
 };
 
 botaoDeEscolher.addEventListener("click", escolher);

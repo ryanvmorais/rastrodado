@@ -1,6 +1,6 @@
 /**
- * @file A página analisando uma planilha no Chromium, no Firefox e no WebKit: da escolha ao total,
- * o cancelamento e a falha.
+ * @file A página analisando planilhas no Chromium, no Firefox e no WebKit: da escolha ao total, uma
+ * só ou várias juntas, o cancelamento e a falha.
  *
  * Confere o que a pessoa vê e, principalmente, o que não pode acontecer: um pedido depois de a
  * página abrir, um envio feito de dentro do worker, um valor da planilha na tela.
@@ -41,7 +41,11 @@ import {
 /** @import { TestContext } from "node:test" */
 /** @import { Browser, BrowserContextOptions, Page, Worker as WorkerAberto } from "playwright" */
 
-/** @typedef {{ name: string, mimeType: string, buffer: Buffer }} Arquivo */
+/**
+ * O que o teste entrega à página. A pasta só pode ser solta: a janela de escolha não a devolve.
+ *
+ * @typedef {{ name: string, mimeType: string, buffer: Buffer, pasta?: true }} Arquivo
+ */
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
@@ -148,6 +152,15 @@ const PLANTADA = arquivo(
     ]),
   ),
 );
+
+// Uma pessoa que está também na primeira e uma que não está.
+const REPETIDA = arquivo(
+  "repetida.csv",
+  `Documento\r\n${pontuarCpf(CPFS[0] ?? "")}\r\n${pontuarCpf(CPFS[3] ?? "")}\r\n`,
+);
+
+/** @type {Arquivo} */
+const PASTA = { ...arquivo("planilhas", ""), pasta: true };
 
 // As que a página explica, em vez de contar pessoas.
 const VAZIA = arquivo("vazia.csv", "");
@@ -304,6 +317,8 @@ const LINHAS_DO_CSV =
   "Os números são das linhas do arquivo. No Excel, podem ser outros se alguma célula tiver quebra de linha.";
 const NOME_COM_DADO = "O nome contém um dos dados procurados.";
 
+const SO_ARQUIVOS = "A página só analisa arquivos. Abra a pasta e escolha as planilhas.";
+
 // Nenhuma tela pode dizer isto da planilha.
 const CHAMA_DE_SEGURA = /segur[ao]|limp[ao]|livre|sem dados? pessoa/i;
 
@@ -312,27 +327,52 @@ const CHAMA_DE_SEGURA = /segur[ao]|limp[ao]|livre|sem dados? pessoa/i;
 // ---------------------------------------------------------------------------
 
 /**
- * Solta um arquivo num elemento, como o mouse faria.
+ * Solta arquivos num elemento, como o mouse faria.
+ *
+ * Só o mouse de verdade consegue soltar uma pasta: aqui, ela é um arquivo de que o navegador
+ * responde, a quem pergunta, que é uma pasta.
  *
  * @param {Page} pagina A página aberta.
  * @param {string} seletor Onde.
- * @param {Arquivo} solto O arquivo.
- * @returns {Promise<boolean>} `true` se a página impediu o navegador de abri-lo.
+ * @param {Arquivo | Arquivo[]} soltos Um ou mais.
+ * @param {boolean} [depoisDeCancelar=false] Se antes o botão "Cancelar" é acionado, sem que a
+ *   página receba nada do worker entre os dois.
+ * @returns {Promise<boolean>} `true` se a página impediu o navegador de abri-los.
  */
-const soltar = (pagina, seletor, { name, buffer }) =>
+const soltar = (pagina, seletor, soltos, depoisDeCancelar = false) =>
   pagina.locator(seletor).evaluate(
-    (no, { nome, conteudo }) => {
+    (no, { lista, cancelar }) => {
       const transferencia = new DataTransfer();
-      transferencia.items.add(new File([Uint8Array.from(conteudo)], nome));
+      for (const { nome, conteudo } of lista) {
+        transferencia.items.add(new File([Uint8Array.from(conteudo)], nome));
+      }
+      const pastas = lista.filter(({ pasta }) => pasta).map(({ nome }) => nome);
+      if (pastas.length > 0) {
+        DataTransferItem.prototype.webkitGetAsEntry = function () {
+          const isDirectory = pastas.includes(this.getAsFile()?.name ?? "");
+          return /** @type {FileSystemEntry} */ ({ isDirectory, isFile: !isDirectory });
+        };
+      }
       const evento = new DragEvent("drop", {
         dataTransfer: transferencia,
         bubbles: true,
         cancelable: true,
       });
+      if (cancelar) {
+        const botoes = [...document.querySelectorAll("button")];
+        botoes.find(({ textContent }) => textContent === "Cancelar")?.click();
+      }
       no.dispatchEvent(evento);
       return evento.defaultPrevented;
     },
-    { nome: name, conteudo: [...buffer] },
+    {
+      lista: [soltos].flat().map(({ name, buffer, pasta }) => ({
+        nome: name,
+        conteudo: [...buffer],
+        pasta: pasta ?? false,
+      })),
+      cancelar: depoisDeCancelar,
+    },
   );
 
 /**
@@ -406,7 +446,8 @@ const entregarPedidos = (pagina) =>
  * Faz um worker nunca acabar de ler dois arquivos, e anotar o nome de cada um que começa a ler.
  *
  * O `sem-fim.csv` entrega uma linha atrás da outra, sem nenhuma pausa: o worker só ouve a página se
- * a leitura ceder a vez. O `presa.csv` nunca entrega nada, e a leitura dele não tem como parar.
+ * a leitura ceder a vez. Ele acaba se o `soltarLeitura` o deixar. O `presa.csv` nunca entrega nada,
+ * e a leitura dele não tem como parar.
  *
  * @param {WorkerAberto} worker O worker, já carregado.
  * @returns {Promise<void>} Quando estiver pronto.
@@ -427,11 +468,25 @@ const prenderLeitura = (worker) =>
         if (presa === "presa.csv") return new ReadableStream();
         if (presa !== "sem-fim.csv") return ler.call(this);
         const linha = new TextEncoder().encode("um;dois\r\n");
-        return new ReadableStream({ pull: (controle) => controle.enqueue(linha.slice()) });
+        return new ReadableStream({
+          pull: (controle) => {
+            if (Reflect.get(globalThis, prende)) controle.enqueue(linha.slice());
+            else controle.close();
+          },
+        });
       };
     },
     { onde: LIDOS, prende: PRENDE },
   );
+
+/**
+ * Deixa um worker ler até o fim os arquivos que não acabavam.
+ *
+ * @param {WorkerAberto} worker O worker, depois do `prenderLeitura`.
+ * @returns {Promise<unknown>} Quando estiver pronto.
+ */
+const soltarLeitura = (worker) =>
+  worker.evaluate((prende) => Reflect.set(globalThis, prende, false), PRENDE);
 
 /**
  * Prepara os dois workers com o `prenderLeitura` e descobre qual deles trabalha: o Firefox não os
@@ -622,22 +677,22 @@ for (const { nome, motor } of NAVEGADORES) {
     };
 
     /**
-     * Escolhe um arquivo pelo botão, na janela do sistema.
+     * Escolhe arquivos pelo botão, na janela do sistema.
      *
      * No WebKit, o Playwright não vê a janela aberta pelo `showPicker()`: ali o teste confere que o
-     * botão o chamou e entrega o arquivo direto ao campo.
+     * botão o chamou e entrega os arquivos direto ao campo.
      *
      * @param {Page} pagina A página.
      * @param {string} botao O botão que a abre.
-     * @param {Arquivo} escolhido O arquivo.
-     * @returns {Promise<void>} Quando ele foi entregue.
+     * @param {Arquivo | Arquivo[]} escolhidos Um ou mais.
+     * @returns {Promise<void>} Quando eles foram entregues.
      */
-    const escolher = async (pagina, botao, escolhido) => {
+    const escolher = async (pagina, botao, escolhidos) => {
       const acionar = () => pagina.getByRole("button", { name: botao }).click();
       if (motor.name() !== "webkit") {
         const janela = pagina.waitForEvent("filechooser");
         await acionar();
-        await (await janela).setFiles(escolhido);
+        await (await janela).setFiles(escolhidos);
         return;
       }
       await pagina.evaluate(() => {
@@ -647,7 +702,7 @@ for (const { nome, motor } of NAVEGADORES) {
       });
       await acionar();
       const campo = pagina.locator("#campo[data-aberto]");
-      await campo.setInputFiles(escolhido);
+      await campo.setInputFiles(escolhidos);
       await campo.evaluate((no) => no.removeAttribute("data-aberto"));
     };
 
@@ -1202,6 +1257,250 @@ for (const { nome, motor } of NAVEGADORES) {
       );
     });
 
+    // --- Vários arquivos ---
+
+    it("soma os arquivos, e quem se repete conta uma vez", async (t) => {
+      const { pagina, erros } = await abrir(t);
+      pedidos = [];
+      await escolher(pagina, "Escolher planilhas", [CLIENTES, REPETIDA]);
+      // São três pessoas num e duas no outro, com uma nos dois.
+      await esperarTitulo(pagina, "4 pessoas");
+      assert.deepEqual(await pagina.locator("#tela .faixa p").allInnerTexts(), [
+        "2 arquivos, juntos",
+        "Contadas pelos CPFs diferentes.",
+        "Quem aparece em mais de um arquivo conta uma vez.",
+        "Outra linha tem dado pessoal, mas nenhum CPF. Pode haver mais gente nela.",
+      ]);
+      const titulos = pagina.locator("#tela .arquivo > header");
+      assert.deepEqual(await titulos.locator("h2").allInnerTexts(), [
+        "clientes.csv",
+        "repetida.csv",
+      ]);
+      assert.deepEqual(await titulos.locator("p").allInnerTexts(), [
+        "3 pessoas, contadas pelos CPFs diferentes. Outra linha tem dado pessoal, mas nenhum CPF. Pode haver mais gente nela.",
+        "2 pessoas, contadas pelos CPFs diferentes.",
+      ]);
+      assert.equal(await pagina.locator("#tela .arquivo tbody tr").count(), 3);
+
+      // Um arquivo só, em seguida: sem um conjunto à parte e sem somar com os anteriores.
+      await soltar(pagina, "footer", OUTRA);
+      await esperarTitulo(pagina, "1 pessoa");
+      assert.equal(await pagina.locator("#tela .arquivo").count(), 0);
+      assert.deepEqual(pedidos, []);
+      assert.deepEqual(erros, []);
+    });
+
+    it("diz o que ficou fora da soma, e o motivo em cada arquivo", async (t) => {
+      const { pagina } = await abrir(t);
+      await soltar(pagina, "footer", [VAZIA, PELA_METADE, REPETIDA]);
+      await esperarTitulo(pagina, "Pelo menos 4 pessoas");
+      const tela = pagina.locator("#tela");
+      assert.equal(
+        await tela.locator(".faixa p").nth(2).innerText(),
+        "Quem aparece em mais de um arquivo conta uma vez. vazia.csv não foi lido e não entra na conta. Faltou ler uma parte de metade.xlsx. O motivo está abaixo, no resultado dele.",
+      );
+      // A caixa fica na seção do arquivo, e não junto do total do conjunto.
+      assert.equal(await tela.locator(".faixa .falta").count(), 0);
+      const [recusado, cortado] = await tela.locator(".arquivo").all();
+      assert.ok(recusado && cortado);
+      assert.deepEqual(await recusado.locator("p").allInnerTexts(), [
+        "Não foi lido",
+        "O arquivo está vazio. Confira se é o arquivo certo.",
+      ]);
+      assert.deepEqual(await cortado.locator(".falta :is(h3, li, p)").allInnerTexts(), [
+        "Faltou ler uma parte do arquivo",
+        "Uma parte da aba Antigas está danificada e não foi lida.",
+        "A aba 3 não foi lida, porque está danificada.",
+        SALVAR_COPIA,
+      ]);
+      assert.deepEqual(await cortado.locator(".aba h3").allInnerTexts(), [
+        "Aba Vendas",
+        "Aba Antigas",
+      ]);
+      await conferirLarguras(pagina);
+    });
+
+    it("com todos recusados, mostra os motivos e nenhum total", async (t) => {
+      const { pagina } = await abrir(t);
+      await soltar(pagina, "footer", [VAZIA, { ...VAZIA, name: "outra-vazia.csv" }]);
+      await esperarTitulo(pagina, "Nenhum dos 2 arquivos foi lido");
+      const tela = pagina.locator("#tela");
+      assert.deepEqual(await tela.locator(".faixa p").allInnerTexts(), [
+        "O motivo e o que fazer estão abaixo, em cada um.",
+      ]);
+      assert.deepEqual(await tela.locator(".arquivo h2").allInnerTexts(), [
+        "vazia.csv",
+        "outra-vazia.csv",
+      ]);
+      assert.doesNotMatch(await tela.innerText(), /pessoa/);
+      await escolher(pagina, "Escolher outras planilhas", OUTRA);
+      await esperarTitulo(pagina, "1 pessoa");
+    });
+
+    it("sem achados em nenhum, diz o que procura e não chama nada de seguro", async (t) => {
+      const { pagina } = await abrir(t);
+      const tela = pagina.locator("#tela");
+      for (const [arquivos, titulo, explicacao, contas] of /** @type {const} */ ([
+        [[ESTOQUE, ESTOQUE_EM_ABAS], NADA, [], ["Nenhum dos dados procurados foi encontrado."]],
+        [
+          [ESTOQUE_ILEGIVEL, VAZIA],
+          NADA_NA_PARTE_LIDA,
+          [
+            "vazia.csv não foi lido. Faltou ler uma parte de ilegivel.xlsx. O motivo está abaixo, no resultado dele.",
+          ],
+          ["Nenhum dos dados procurados foi encontrado na parte lida.", "Não foi lido"],
+        ],
+        // Um arquivo que ninguém leu também é uma parte não lida, com o outro lido inteiro.
+        [
+          [ESTOQUE, VAZIA],
+          NADA_NA_PARTE_LIDA,
+          ["vazia.csv não foi lido."],
+          ["Nenhum dos dados procurados foi encontrado.", "Não foi lido"],
+        ],
+      ])) {
+        await soltar(pagina, "footer", [...arquivos]);
+        await esperarTitulo(pagina, titulo);
+        assert.deepEqual(await tela.locator(".faixa p").allInnerTexts(), [
+          "2 arquivos, juntos",
+          ...PROCURADOS,
+          ...explicacao,
+        ]);
+        const ditas = await tela.locator(".arquivo > header p").allInnerTexts();
+        assert.deepEqual([...new Set(ditas)], contas);
+        assert.doesNotMatch(await tela.innerText(), CHAMA_DE_SEGURA);
+      }
+    });
+
+    it("mostra o primeiro resultado antes do fim, e cancelar no segundo tira tudo", async (t) => {
+      const { pagina } = await abrir(t);
+      const { emUso } = await separarWorkers(pagina);
+      const tela = pagina.locator("#tela");
+      await soltar(pagina, "footer", [CLIENTES, SEM_FIM, VAZIA]);
+      await esperarTitulo(pagina, "Analisando 3 arquivos");
+      await tela.locator(".arquivo").waitFor();
+      assert.deepEqual(await tela.locator(".arquivo h2").allInnerTexts(), ["clientes.csv"]);
+      assert.deepEqual(await tela.locator(".faixa p").allInnerTexts(), [
+        "Lendo sem-fim.csv, 2 de 3",
+        "O total dos arquivos juntos aparece no fim.",
+      ]);
+      assert.equal(await pagina.getByRole("status").innerText(), "Lendo sem-fim.csv, 2 de 3");
+      const barra = pagina.getByRole("progressbar", { name: "Arquivos lidos" });
+      assert.equal(
+        await barra.evaluate((/** @type {HTMLProgressElement} */ no) => no.position),
+        1 / 3,
+      );
+
+      await esperarLeitura(emUso, SEM_FIM.name);
+      await pagina.getByRole("button", { name: "Cancelar" }).click();
+      await esperarTitulo(pagina, COMECO);
+      assert.equal(await tela.innerHTML(), "");
+      assert.equal(await pagina.getByRole("status").innerText(), "Análise cancelada");
+
+      // Outra análise, pedida antes de a cancelada parar: o worker ainda manda o resto daquela.
+      await soltar(pagina, "footer", [CLIENTES, SEM_FIM, VAZIA]);
+      await tela.locator(".arquivo").waitFor();
+      await soltar(pagina, "footer", [OUTRA, ESTOQUE], true);
+      await esperarTitulo(pagina, "1 pessoa");
+      assert.deepEqual(await tela.locator(".arquivo h2").allInnerTexts(), [
+        "outra.csv",
+        "estoque.csv",
+      ]);
+    });
+
+    it("a falha no segundo arquivo tira também o resultado do primeiro", async (t) => {
+      const { pagina } = await abrir(t);
+      const { emUso, reserva } = await separarWorkers(pagina);
+      await soltarLeitura(reserva);
+      const tela = pagina.locator("#tela");
+      await soltar(pagina, "footer", [CLIENTES, SEM_FIM]);
+      await tela.locator(".arquivo").waitFor();
+      await derrubar(emUso);
+      await esperarTitulo(pagina, "A análise não terminou");
+      assert.match(await tela.innerText(), /parou a leitura de sem-fim\.csv antes do fim/);
+      assert.equal(await tela.locator(".arquivo").count(), 0);
+      // De novo, com os dois.
+      await pagina.getByRole("button", { name: "Tentar de novo" }).click();
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.equal(await tela.locator(".arquivo").count(), 2);
+    });
+
+    it("o total chega sem tirar do lugar quem já lê o primeiro arquivo", async (t) => {
+      const { pagina } = await abrir(t, undefined, { viewport: { width: 390, height: 500 } });
+      const { emUso } = await separarWorkers(pagina);
+      const lista = pagina.locator("#tela .arquivo").first().locator("details");
+      const resumo = lista.locator("summary");
+      /** @returns {Promise<number>} A distância da lista ao alto da janela. */
+      const medirLugar = () => resumo.evaluate((no) => no.getBoundingClientRect().top);
+
+      /**
+       * Começa a análise de dois arquivos, faz algo com o primeiro já à vista e a deixa acabar.
+       *
+       * @param {() => Promise<unknown>} agir O que a pessoa faz.
+       * @returns {Promise<{ antes: number, depois: number }>} Onde a lista estava e onde ficou.
+       */
+      const terminarDepoisDe = async (agir) => {
+        await emUso.evaluate((prende) => Reflect.set(globalThis, prende, true), PRENDE);
+        await soltar(pagina, "footer", [CLIENTES, SEM_FIM]);
+        await resumo.waitFor();
+        await agir();
+        const antes = await medirLugar();
+        await soltarLeitura(emUso);
+        await esperarTitulo(pagina, "3 pessoas");
+        assert.equal(await pagina.getByRole("status").innerText(), "Análise terminada");
+        return { antes, depois: await medirLugar() };
+      };
+
+      // O foco ainda no alto: vai para o total.
+      await terminarDepoisDe(async () => {});
+      assert.equal(await lerFoco(pagina), "3 pessoas");
+
+      // Quem abriu a lista continua nela, e a lista, aberta e no mesmo ponto da janela.
+      const comFoco = await terminarDepoisDe(() => resumo.click());
+      assert.equal(await lerFoco(pagina), "2 colunas sem os dados procurados");
+      assert.ok(await lista.locator("ul").isVisible());
+      assert.ok(Math.abs(comFoco.depois - comFoco.antes) <= 1, JSON.stringify(comFoco));
+
+      // Quem só rolou a página não é levado de volta ao alto.
+      const rolando = await terminarDepoisDe(() =>
+        resumo.evaluate((no) => no.scrollIntoView({ block: "start" })),
+      );
+      assert.notEqual(await lerFoco(pagina), "3 pessoas");
+      assert.ok(Math.abs(rolando.depois - rolando.antes) <= 1, JSON.stringify(rolando));
+    });
+
+    it("uma pasta fica de fora, e os arquivos soltos com ela são analisados", async (t) => {
+      const { pagina } = await abrir(t);
+      const recado = pagina.getByText(SO_ARQUIVOS).and(pagina.locator(".aviso"));
+      const status = pagina.getByRole("status");
+
+      // Sozinha: o começo continua ali, e o cartão diz o que fazer.
+      assert.equal(await soltar(pagina, "footer", PASTA), true);
+      assert.ok(await pagina.locator(".envio").and(pagina.locator(":has(.aviso)")).isVisible());
+      assert.equal(await recado.count(), 1);
+      assert.equal(await status.innerText(), SO_ARQUIVOS);
+      assert.equal(await pagina.locator("#tela").innerHTML(), "");
+      // O recado sai com a análise seguinte e não está no começo quando ele volta.
+      await soltar(pagina, "footer", OUTRA);
+      await pagina.getByRole("button", { name: "Analisar outros" }).click();
+      await esperarTitulo(pagina, COMECO);
+      assert.equal(await recado.count(), 0);
+
+      // Com um arquivo: a tela dele diz que ela ficou de fora.
+      await soltar(pagina, "footer", [PASTA, CLIENTES]);
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.ok(await pagina.locator("#tela").getByText(SO_ARQUIVOS).isVisible());
+      assert.equal(await recado.count(), 1);
+
+      // A próxima análise não tem mais o recado, e outra pasta não tira o resultado dela.
+      await soltar(pagina, "footer", OUTRA);
+      await esperarTitulo(pagina, "1 pessoa");
+      assert.equal(await recado.count(), 0);
+      await soltar(pagina, "footer", PASTA);
+      assert.ok(await recado.isVisible());
+      assert.equal(await status.innerText(), SO_ARQUIVOS);
+      await esperarTitulo(pagina, "1 pessoa");
+    });
+
     it("um envio feito de dentro do worker é barrado pela CSP da página", async (t) => {
       /** @type {string[]} */
       const recebidos = [];
@@ -1260,7 +1559,7 @@ for (const { nome, motor } of NAVEGADORES) {
         preparar,
         quedas,
         planilha = CLIENTES,
-      ] of /** @type {[string, string, (pagina: Page) => Promise<unknown>, number, Arquivo?][]} */ ([
+      ] of /** @type {[string, string, (pagina: Page) => Promise<unknown>, number, (Arquivo | Arquivo[])?][]} */ ([
         ["a espera", "Analisando 1 arquivo", segurarPedidos, 0],
         ["o resultado", "3 pessoas", async () => {}, 0],
         ["a falha", "A análise não terminou", segurarPedidos, 1],
@@ -1271,6 +1570,16 @@ for (const { nome, motor } of NAVEGADORES) {
         ["o total parcial", "Pelo menos 3 pessoas", async () => {}, 0, PELA_METADE],
         ["muitas linhas citadas", "1 pessoa", async () => {}, 0, CITADAS],
         ["o dado fora da tabela", "2 pessoas", async () => {}, 0, COM_TITULO],
+        ["a espera de vários", "Analisando 2 arquivos", segurarPedidos, 0, [CLIENTES, REPETIDA]],
+        [
+          "vários arquivos",
+          "Pelo menos 4 pessoas",
+          async () => {},
+          0,
+          [PASTA, PELA_METADE, REPETIDA, VAZIA],
+        ],
+        ["todos recusados", "Nenhum dos 2 arquivos foi lido", async () => {}, 0, [VAZIA, VAZIA]],
+        ["uma pasta solta", COMECO, async () => {}, 0, PASTA],
       ])) {
         it(`o axe não acha falha: ${tela} (${colorScheme})`, async (t) => {
           const { pagina } = await abrir(
@@ -1340,6 +1649,12 @@ for (const { nome, motor } of NAVEGADORES) {
       await soltar(pagina, "footer", { ...VAZIA, name: HOSTIL.name });
       const naRecusa = `${`${MARCACAO}Vendas${ENORME}`.slice(0, 120)}…`;
       await esperarTitulo(pagina, `${naRecusa} não foi lido`);
+      await conferirLarguras(pagina);
+
+      // E o da seção dele, entre outros.
+      await soltar(pagina, "footer", [HOSTIL, { ...VAZIA, name: HOSTIL.name }]);
+      await esperarTitulo(pagina, "Pelo menos 1 pessoa");
+      assert.equal(await tela.locator(".arquivo h2").last().innerText(), naRecusa);
       await conferirLarguras(pagina);
 
       assert.equal(await tela.locator("img").count(), 0);
