@@ -701,6 +701,48 @@ const lerFoco = (pagina) =>
   pagina.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).innerText);
 
 /**
+ * Lê o contorno do foco de cada controle à vista e diz se algo o corta. O estilo calculado não
+ * basta: quem esconde o que sai da própria caixa apaga o contorno sem mudar o estilo dele.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<{ controle: string, estilo: string, cortadoPor: string[] }[]>} O texto de cada
+ *   um, o estilo do contorno e as classes ou os nomes dos elementos que o cortam.
+ */
+const lerContornos = async (pagina) => {
+  // Depois de uma tecla, o navegador mostra o contorno também no foco dado pelo código.
+  await pagina.keyboard.press("Tab");
+  return pagina
+    .locator("a:visible, button:visible, summary:visible, textarea:visible")
+    .evaluateAll((controles) =>
+      controles.map((controle) => {
+        /** @type {HTMLElement} */ (controle).focus();
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(controle);
+        const folga = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+        const caixa = controle.getBoundingClientRect();
+        const cortadoPor = [];
+        for (let no = controle.parentElement; no && no !== document.body; no = no.parentElement) {
+          if (getComputedStyle(no).overflow === "visible") continue;
+          const { left, top } = no.getBoundingClientRect();
+          // O corte é na parte de dentro da borda.
+          const esquerda = left + no.clientLeft;
+          const alto = top + no.clientTop;
+          const cabe =
+            caixa.left - folga >= esquerda &&
+            caixa.top - folga >= alto &&
+            caixa.right + folga <= esquerda + no.clientWidth &&
+            caixa.bottom + folga <= alto + no.clientHeight;
+          if (!cabe) cortadoPor.push(no.className || no.localName);
+        }
+        return {
+          controle: /** @type {HTMLElement} */ (controle).innerText,
+          estilo: outlineStyle,
+          cortadoPor,
+        };
+      }),
+    );
+};
+
+/**
  * Confere, em cada largura, que nada passa da borda direita da página.
  *
  * @param {Page} pagina A página.
@@ -910,8 +952,8 @@ for (const { nome, motor } of NAVEGADORES) {
           nos.map((no) => [...no.children].map((celula) => celula.textContent)),
         );
       assert.deepEqual(linhas, [
-        ["Coluna BDocumento", "CPF", "4", "Na coluna inteira", "Veja se precisa ir junto"],
-        ["Coluna CE-mail", "E-mail", "5", "Na coluna inteira", "Veja se precisa ir junto"],
+        ["Coluna\xa0B,\xa0Documento", "CPF", "4", "Na coluna inteira", "Veja se precisa ir junto"],
+        ["Coluna\xa0C,\xa0E-mail", "E-mail", "5", "Na coluna inteira", "Veja se precisa ir junto"],
       ]);
 
       // As colunas sem achado ficam recolhidas, com a quantidade à vista.
@@ -1162,6 +1204,27 @@ for (const { nome, motor } of NAVEGADORES) {
       assert.equal(await anuncio.innerText(), "");
     });
 
+    it("o contorno do foco aparece inteiro em todos os controles do resultado", async (t) => {
+      const { pagina } = await abrir(t, recusarCopia);
+      await soltar(pagina, "footer", CITADAS);
+      await esperarTitulo(pagina, "1 pessoa");
+      await pagina.getByRole("button", { name: "Copiar resumo" }).click();
+      await pagina.locator("#tela textarea").waitFor();
+      for (const estado of ["fechadas", "abertas"]) {
+        const contornos = await lerContornos(pagina);
+        // As duas "Ver as linhas" e a das colunas sem achado.
+        const listas = contornos.filter(({ controle }) =>
+          /^Ver as linhas|sem os dados/.test(controle),
+        );
+        assert.equal(listas.length, 3);
+        for (const { controle, estilo, cortadoPor } of contornos) {
+          assert.equal(estilo, "solid", controle);
+          assert.deepEqual(cortadoPor, [], `"${controle}", com as listas ${estado}`);
+        }
+        await abrirListas(pagina);
+      }
+    });
+
     it("o fim da análise não tira o foco de quem já foi para outro lugar", async (t) => {
       const { pagina } = await abrir(t, segurarPedidos);
       for (const [titulo, frase, acabar] of /** @type {const} */ ([
@@ -1382,18 +1445,29 @@ for (const { nome, motor } of NAVEGADORES) {
       await soltar(pagina, "footer", COM_TITULO);
       await esperarTitulo(pagina, "2 pessoas");
       const coluna = tela.locator("tbody .coluna");
-      assert.equal(await coluna.textContent(), `Coluna Cnome omitido${NOME_COM_DADO}`);
+      assert.equal(await coluna.textContent(), `Coluna\xa0C,\xa0nome omitido.\xa0${NOME_COM_DADO}`);
 
       // Aqui o motivo é outro, e está no aviso da aba.
       await soltar(pagina, "footer", SEM_CERTEZA);
       await esperarTitulo(pagina, "1 pessoa");
-      assert.equal(await coluna.textContent(), "Coluna Bnome omitido");
+      assert.equal(await coluna.textContent(), "Coluna\xa0B,\xa0nome omitido");
 
       // O nome da aba também.
       await soltar(pagina, "footer", PLANTADA);
       await esperarTitulo(pagina, "3 pessoas");
       const titulo = tela.locator(".aba > header");
-      assert.equal(await titulo.textContent(), `Aba 12 linhas${NOME_COM_DADO}`);
+      assert.equal(await titulo.textContent(), `Aba 12 linhas.\xa0${NOME_COM_DADO}`);
+    });
+
+    it("nada chega colado a quem usa leitor de tela, nem a etiqueta 'oculta'", async (t) => {
+      const { pagina } = await abrir(t);
+      await pagina.getByRole("button", { name: "Ver com uma planilha de exemplo" }).click();
+      await esperarTitulo(pagina, "391 pessoas");
+      const oculta = pagina.locator("#tela tbody .coluna", { hasText: "Cadastro antigo" });
+      assert.equal(await oculta.textContent(), "Coluna\xa0H,\xa0Cadastro antigo,\xa0oculta");
+      // O título da aba já é lido à parte; o que vem depois dele, não.
+      const cabecalho = pagina.locator("#tela .aba > header", { hasText: "Fornecedores" });
+      assert.equal(await cabecalho.textContent(), "Aba Fornecedoresoculta.\xa038 linhas");
     });
 
     it("diz quantos tinham perdido os zeros e quantos passam por acaso", async (t) => {
@@ -1401,13 +1475,13 @@ for (const { nome, motor } of NAVEGADORES) {
       await soltar(pagina, "footer", SEM_ZEROS);
       await esperarTitulo(pagina, "5 pessoas");
       const tela = pagina.locator("#tela");
-      assert.deepEqual(await tela.locator("td .apoio").allInnerTexts(), [
-        "2 tinham perdido os zeros do começo",
+      assert.deepEqual(await tela.locator("td .apoio").allTextContents(), [
+        ".\xa02 tinham perdido os zeros do começo",
       ]);
       await tela.locator("summary").click();
       await tela.locator("details li").last().waitFor();
-      assert.deepEqual(await tela.locator("details .apoio").allInnerTexts(), [
-        "1 número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
+      assert.deepEqual(await tela.locator("details .apoio").allTextContents(), [
+        ".\xa01 número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
       ]);
     });
 

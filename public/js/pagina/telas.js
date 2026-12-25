@@ -118,12 +118,26 @@ const montarAvisos = (frases) => {
 };
 
 /**
+ * Separa dois textos vizinhos para quem usa leitor de tela. Na tela, o que os separa é o espaço
+ * entre as caixas, e o leitor leria os dois colados. O espaço é sem quebra porque o navegador
+ * descarta um comum na ponta do texto.
+ *
+ * @param {"," | "."} sinal O que vem entre eles.
+ * @returns {HTMLElement} O sinal e o espaço, fora da vista.
+ */
+const separar = (sinal) => criar("span", { class: "oculto-visual" }, `${sinal}\xa0`);
+
+/**
  * Mostra uma frase curta de apoio.
  *
  * @param {string | null} frase A frase.
+ * @param {boolean} [depoisDeTexto=true] Se há um texto logo antes, de que ela precisa ser separada.
  * @returns {HTMLElement | null} A frase, em letra menor; `null` se não há.
  */
-const montarApoio = (frase) => (frase === null ? null : criar("span", { class: "apoio" }, frase));
+const montarApoio = (frase, depoisDeTexto = true) =>
+  frase === null
+    ? null
+    : criar("span", { class: "apoio" }, depoisDeTexto ? separar(".") : null, frase);
 
 /**
  * Mostra uma coluna da planilha: a letra, o nome ou por que ele não veio, e se ela está oculta.
@@ -140,14 +154,15 @@ const montarColuna = (coluna) => {
     criar(
       "span",
       { class: "letra" },
-      criar("span", { class: "oculto-visual" }, "Coluna "),
+      criar("span", { class: "oculto-visual" }, "Coluna\xa0"),
       letraDaColuna(coluna.posicao),
+      separar(","),
     ),
     criar(
       "span",
       {},
       temNome ? criarNome(coluna.nome ?? "") : fraseSemNome(coluna),
-      coluna.oculta ? criar("span", { class: "badge outline" }, "oculta") : null,
+      coluna.oculta ? criar("span", { class: "badge outline" }, separar(","), "oculta") : null,
       montarApoio(coluna.nomeOmitido === "contem-dado" ? NOME_COM_DADO : null),
     ),
   );
@@ -354,7 +369,7 @@ const montarTituloDaAba = (tabela, nivel) => {
     // Sem o nome, a posição diz qual é.
     criar(nivel, { class: "t-bloco" }, "Aba ", temNome ? criarNome(nome) : String(aba)),
     oculta ? criar("span", { class: "badge outline" }, "oculta") : null,
-    montarApoio(fraseDasLinhas(totalDeLinhas)),
+    montarApoio(fraseDasLinhas(totalDeLinhas), oculta),
     montarApoio(nomeOmitido === null ? null : NOME_COM_DADO),
   );
 };

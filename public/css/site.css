@@ -397,6 +397,12 @@ summary {
   font-weight: 600;
 }
 
+/* A lista esconde o que sai da caixa dela, e o contorno do foco sumia: aqui ele fica por dentro. */
+summary:focus-visible {
+  border-radius: calc(var(--radius-medium) - 1px);
+  outline-offset: -2px;
+}
+
 /* A seta do Oat é um `data:`, que a CSP recusa. Um arquivo só seria pedido quando a primeira lista
    aparecesse, com a planilha já lida, e nada é pedido depois de a página abrir (RNF-01): a mesma
    seta é recortada aqui. */
@@ -442,7 +448,11 @@ details li {
 
 /* "Ver as linhas", dentro da célula: sem a caixa das outras listas que abrem. */
 .linhas {
+  /* Sem a caixa, nada a esconder: o contorno do foco aparece por fora. O `flow-root` segura as
+     margens de dentro, como o `overflow` do Oat fazia. */
+  display: flow-root;
   margin: 0.25rem 0 0;
+  overflow: visible;
   border: 0;
   border-radius: 0;
   background: none;
@@ -455,6 +465,10 @@ details li {
   min-height: 1.75rem;
   padding: 0;
   font-size: var(--text-7);
+}
+
+.linhas summary:focus-visible {
+  outline-offset: 2px;
 }
 
 .linhas[open] summary {
