@@ -18,9 +18,9 @@ O teste não reconhece nome, e-mail, telefone nem um CPF que perdeu o zero à es
 
 ## Desenvolvimento
 
-O projeto usa [pnpm](https://pnpm.io/pt/). `pnpm install` instala as ferramentas de desenvolvimento (ESLint, Prettier, TypeScript como verificador de JSDoc, `@types/node` e Playwright). O código de `public/` **não tem dependência nem build** e precisa continuar assim: o arquivo do repositório é o que se executa, e qualquer pessoa pode conferir o que ele faz.
+O projeto usa [pnpm](https://pnpm.io/pt/). `pnpm install` instala as ferramentas de desenvolvimento (ESLint, Prettier, TypeScript como verificador de JSDoc, `@types/node`, Playwright e `axe-core`). O código de `public/` **não tem dependência nem build** e precisa continuar assim: o arquivo do repositório é o que se executa, e qualquer pessoa pode conferir o que ele faz.
 
-O preparo do ambiente e os comandos estão na seção [Desenvolvimento](README.md#desenvolvimento) do README.
+O preparo do ambiente e os comandos estão na seção [Desenvolvimento](README.md#desenvolvimento) do README. Para ver uma mudança na página, `pnpm servir` a serve em `http://127.0.0.1:8000`, com os arquivos como estão no seu clone: basta recarregar.
 
 ### O hook de pre-commit
 
@@ -42,7 +42,10 @@ Sem o hook, rode o portão antes de cada push. O próximo `pnpm install` que ins
 
 ### Os testes nos navegadores
 
-O motor precisa dar o mesmo resultado em qualquer navegador. Se você mudou como ele lê os bytes, o texto ou a compactação de um arquivo, ou uma das expressões que reconhecem os dados, rode também estes testes, que passam as mesmas planilhas pelo leitor (`leitor.navegador.js`) e pela análise (`analise.navegador.js`) no Chromium, no Firefox e no WebKit:
+Estes testes rodam no Chromium, no Firefox e no WebKit. Rode-os também se você mudou:
+
+- **a página:** o `pagina.navegador.js` e o `pagina-analise.navegador.js` a usam da escolha do arquivo ao resumo copiado, conferem que nada é pedido nem enviado depois de ela abrir e passam o `axe-core` em cada tela;
+- **o motor:** como ele lê os bytes, o texto ou a compactação de um arquivo, ou uma das expressões que reconhecem os dados. O `leitor.navegador.js` e o `analise.navegador.js` comparam o resultado com o do Node.
 
 ```bash
 pnpm exec playwright install chromium firefox webkit
@@ -69,7 +72,9 @@ O caminho é o de costume: faça um fork, crie uma branch, faça os commits e ab
 
 ## Mudando uma guarda do lint
 
-O ESLint recusa, em `public/`, conexão de rede, armazenamento no navegador, console e HTML montado a partir de texto; em `public/js/motor/`, recusa também o que só existe na tela ou no Node. São as garantias do projeto. Um comentário `eslint-disable` não as desliga: liberar uma delas é mudar o [eslint.config.mjs](eslint.config.mjs) numa spec, com o motivo. Regra nova entra com um caso que falha e um que passa em `test/guardas-lint.test.js`.
+O ESLint recusa, em `public/`, conexão de rede, armazenamento no navegador, console, HTML montado a partir de texto e a ida a outro endereço pelo código, e só aceita `Worker` no `leitura.js`; em `public/js/motor/`, recusa também o que só existe na tela ou no Node. São as garantias do projeto. Um comentário `eslint-disable` não as desliga: liberar uma delas é mudar o [eslint.config.mjs](eslint.config.mjs) numa spec, com o motivo. Regra nova entra com um caso que falha e um que passa em `test/guardas-lint.test.js`.
+
+O lint vê só o uso direto. Um envio que ele não vê, a CSP do `index.html` e do `404.html` barra no navegador, também dentro do worker que lê a planilha. A ida a outro endereço ela não barra: só o lint e os testes nos navegadores a conferem. Afrouxar uma diretiva dela segue a mesma regra do lint, e o `test/pagina/html.test.js` muda junto.
 
 ## Mudando um workflow
 

@@ -293,6 +293,14 @@ describe("ícones", () => {
   });
 });
 
+describe("o que chega ao navegador", () => {
+  it("não vem de nenhum pacote: o package.json só tem ferramentas de desenvolvimento", () => {
+    const pacote = JSON.parse(readFileSync(new URL("../package.json", PUBLIC), "utf8"));
+    const listas = Object.keys(pacote).filter((chave) => /dependencies$/i.test(chave));
+    assert.deepEqual(listas, ["devDependencies"]);
+  });
+});
+
 describe("link compartilhado", () => {
   /** @type {Record<string, string | undefined>} */
   const dados = Object.fromEntries(

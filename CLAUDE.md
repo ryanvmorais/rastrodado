@@ -64,7 +64,7 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 | um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor                                 |
 | planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                                           |
 | texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                                       |
-| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas                                                               |
+| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas. Sem teste: as imagens de `docs/imagens/` acompanham as telas |
 | um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                                                |
 | o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação"                    |
 | uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada                                |
@@ -104,9 +104,9 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 ## Qualidade e automação
 
 - **Pre-commit** (`.githooks/pre-commit`): o portão inteiro, em modo de verificação. O script `prepare` o liga no `pnpm install`.
-- **CI** (`ci.yml`): o job `qualidade` roda o mesmo portão, e o job `seguranca`, o `pnpm audit`, que reprova só a partir de severidade alta. O job `navegadores` roda o `pnpm test:navegadores` e informa, sem bloquear o merge.
+- **CI** (`ci.yml`): o job `qualidade` roda o mesmo portão, e o job `seguranca`, o `pnpm audit`, que reprova só a partir de severidade alta. O job `navegadores` roda o `pnpm test:navegadores`, o único que prova que nada sai da página. Os três são exigidos na `main`.
 
-  > Cuidado: o check exigido na `main` é preso ao nome do job. Renomear o `qualidade` ou o `seguranca` trava todo PR até o ruleset ser atualizado.
+  > Cuidado: o check exigido na `main` é preso ao nome do job. Renomear um deles trava todo PR até o ruleset ser atualizado.
 
 - **Teste nos navegadores** (`test/navegadores/`): fica fora do `pnpm test` e do pre-commit, porque pede os navegadores do Playwright. Rode-o depois de mudar a página, como o motor lê os bytes, o texto ou a compactação, ou uma expressão do `formas.js`.
 

@@ -1,11 +1,11 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 # Pipeline de CI (GitHub Actions). Três jobs independentes, para a falha de um não esconder a
-# dos outros:
+# dos outros. Os três são exigidos na `main`, pelo nome do job:
 #   qualidade    o mesmo portão do pre-commit local (.githooks/pre-commit): Prettier, ESLint, tsc e
 #                os testes, num ambiente instalado a partir do lockfile
 #   seguranca    `pnpm audit --audit-level high` sobre o lockfile
-#   navegadores  as mesmas planilhas lidas no Chromium, no Firefox e no WebKit; informa, sem ser
-#                exigido na `main`
+#   navegadores  a página usada da escolha do arquivo ao resumo e as mesmas planilhas lidas no
+#                Chromium, no Firefox e no WebKit; é o único que prova que nada sai da página
 name: CI
 
 on:

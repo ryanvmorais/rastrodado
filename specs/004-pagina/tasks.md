@@ -1,6 +1,6 @@
 ---
 feature: Página que analisa planilhas no navegador e mostra onde há dado pessoal e de quantas pessoas
-status: em andamento
+status: concluído
 date: 2026-12-24
 related:
   - 004-pagina/requirements.md
@@ -139,10 +139,10 @@ PR: 1 de 1.
 
 Entrega: quem abre o repositório sabe usar a página, e a spec é fechada.
 
-- [ ] Os dois README: como usar a página, como abri-la a partir de um clone, a demonstração com dados fictícios, o que ela não faz e o ícone no título. O texto sobre as guardas passa a citar a CSP e a navegação. — RF-20, RNF-12
-- [ ] `test/readmes.test.js`: a lista nova de seções. — RF-20
-- [ ] `docs/stack.md`, `CLAUDE.md` e `CONTRIBUTING.md`: a página, o Oat, as fontes, o `axe-core`, o `pnpm servir` e as armadilhas novas, como a do worker que não segue a CSP. — RF-20, ADR-1
-- [ ] `.github/workflows/ci.yml`, com o job `navegadores` descrito como exigido, se ele ficou estável nos PRs desta spec; o check passa a ser exigido na `main`. — RNF-01
-- [ ] Conferência de aderência: cada requisito com o teste ou a medida que o prova, e as diferenças em "Desvios" do `design.md`. — todos os RF e RNF
-- [ ] `status: concluído` nos três documentos e no roadmap de `specs/README.md`. — RF-20
-- [ ] Portão.
+- [x] Os dois README: como usar a página, como abri-la a partir de um clone, a demonstração com dados fictícios, o que ela não faz e o ícone no título. O texto sobre as guardas passa a citar a CSP e a navegação. — RF-20, RNF-12
+- [x] `test/readmes.test.js`: a lista nova de seções. — RF-20
+- [x] `docs/stack.md`, `CLAUDE.md` e `CONTRIBUTING.md`: a página, o Oat, as fontes, o `axe-core`, o `pnpm servir` e as armadilhas novas, como a do worker que não segue a CSP. — RF-20, ADR-1
+- [x] `.github/workflows/ci.yml`, com o job `navegadores` descrito como exigido, se ele ficou estável nos PRs desta spec; o check passa a ser exigido na `main`. — RNF-01
+- [x] Conferência de aderência: cada requisito com o teste ou a medida que o prova, e as diferenças em "Desvios" do `design.md`. — todos os RF e RNF
+- [x] `status: concluído` nos três documentos e no roadmap de `specs/README.md`. — RF-20
+- [x] Portão: verde em 2026-12-25, com 1830 testes no Node e 384 nos três navegadores.

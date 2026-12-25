@@ -17,9 +17,15 @@ const { arquivos, pulo } = lerVersionados();
 
 // Cada linha é uma seção: o título em português e o mesmo título em inglês.
 const SECOES = [
-  ["# 🔎 Rastrodado", "# 🔎 Rastrodado"],
+  [
+    '# <img align="absmiddle" alt="Logotipo do Rastrodado: três colunas de uma planilha, com a do meio em destaque" src="public/favicon.svg" width="30"> Rastrodado',
+    '# <img align="absmiddle" alt="Rastrodado logo: three spreadsheet columns, with the middle one highlighted" src="public/favicon.svg" width="30"> Rastrodado',
+  ],
   ["## O que ele faz", "## What it does"],
   ["### O que ele garante", "### What you can rely on"],
+  ["## Início rápido", "## Quick start"],
+  ["## Rastrodado e outras ferramentas", "## Rastrodado and other tools"],
+  ["## Escopo e limitações", "## Scope and limitations"],
   ["## Desenvolvimento", "## Development"],
   ["## Licença", "## License"],
 ];

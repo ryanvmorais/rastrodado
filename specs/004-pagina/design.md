@@ -1,6 +1,6 @@
 ---
 feature: Página que analisa planilhas no navegador e mostra onde há dado pessoal e de quantas pessoas
-status: em andamento
+status: concluído
 date: 2026-12-24
 related:
   - 004-pagina/requirements.md
@@ -549,3 +549,37 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, o alto c
 - **PR 7a, os testes:** os blocos são contados quadro a quadro, e não pelo relógio, que falharia num computador lento. Um teste que olha as colunas sem achado abre a lista antes: fechada, ela está vazia. Todos ficam no `pagina-analise.navegador.js`.
 - **PR 7b, o teclado, o alto contraste e a internet desligada:** o fluxo, menos a tela da falha, foi feito no Chromium só com o Tab, o Enter e o Espaço, com a internet desligada depois de a página abrir: a escolha, o cancelamento, o resultado, as listas, a cópia recusada, a recusa, vários arquivos e o exemplo. Nenhum pedido saiu. Em alto contraste, claro e escuro, essas telas e a página de erro continuam legíveis. A captura de página inteira do Playwright perde o alto contraste: a janela alta o mantém. O percurso achou o defeito do desvio 28, que o estilo calculado do contorno não mostrava: só a imagem mostrou.
 - **PR 7b, o leitor de tela:** com o NVDA 2026.3.2 e o Chrome, foram ouvidos o começo, a espera, o cancelamento, o fim, a tabela, as listas que abrem, a cópia feita e a recusada, e vários arquivos com um recusado. Ele achou o defeito do desvio 29. Os nomes que o Chrome calcula já vinham separados: só a fala mostrou os textos colados.
+- **Etapa 8, a conferência de aderência:** o que prova cada requisito. Os testes ficam em `test/pagina/`, em `test/navegadores/` e na raiz de `test/`.
+
+  | Requisito      | Onde está a prova                                                                                                                                                                          |
+  | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | RF-01          | `pagina.navegador.js`: o começo. O trecho de resultado: `exemplo.test.js`.                                                                                                                 |
+  | RF-02          | `pagina-analise.navegador.js`: nenhum pedido depois de abrir e o cancelamento com e sem internet. À mão, o fluxo inteiro com a internet desligada.                                         |
+  | RF-03          | `exemplo.test.js` e, na tela e no resumo, `pagina-analise.navegador.js`.                                                                                                                   |
+  | RF-04          | `pagina-analise.navegador.js`: o botão, o arquivo solto em qualquer ponto e a pasta.                                                                                                       |
+  | RF-05          | `pagina-analise.navegador.js`: a espera e o primeiro resultado antes do fim. As frases: `frases.test.js`.                                                                                  |
+  | RF-06          | `pagina-analise.navegador.js`: os três casos de cancelamento.                                                                                                                              |
+  | RF-07          | `pagina-analise.navegador.js`: a mesma planilha duas vezes e outra solta sobre o resultado.                                                                                                |
+  | RF-08          | `frases.test.js`: o total, a base, as linhas fora e a falta de base. Na tela, `pagina-analise.navegador.js`.                                                                               |
+  | RF-09, RF-10   | `frases.test.js`: onde está e o que fazer. Na tela, `pagina-analise.navegador.js`: as linhas citadas, o nome omitido, a parte oculta e os zeros.                                           |
+  | RF-11          | `pagina-analise.navegador.js`: a lista recolhida, que só é montada ao abrir, e as coincidências.                                                                                           |
+  | RF-12          | `pagina-analise.navegador.js`: nada encontrado, inteiro e em parte, sem nenhuma palavra que chame a planilha de segura.                                                                    |
+  | RF-13          | `pagina-analise.navegador.js`: a soma, o que ficou fora dela e todos recusados.                                                                                                            |
+  | RF-14, RF-15   | `frases.test.js`: cada motivo e cada aviso do motor. O `tsc` reprova um código sem frase.                                                                                                  |
+  | RF-16          | `pagina-analise.navegador.js`: a falha e os dois workers perdidos. `pagina.navegador.js`: sem JavaScript e sem um recurso.                                                                 |
+  | RF-17          | `resumo.test.js` e, na página, `pagina-analise.navegador.js`: a cópia, a recusa e o texto para copiar à mão.                                                                               |
+  | RF-18          | `resumo.test.js`, `nomes.test.js` e `pagina-analise.navegador.js`: os valores plantados e os nomes hostis.                                                                                 |
+  | RF-19          | `html.test.js`: os ícones, o manifesto e os dados do link.                                                                                                                                 |
+  | RF-20          | `readmes.test.js`: as seções dos dois README.                                                                                                                                              |
+  | RF-21          | `pagina.navegador.js`: a página de erro, com e sem JavaScript. `servir.test.js`: a resposta do servidor local.                                                                             |
+  | RNF-01         | `html.test.js`: a CSP, diretiva por diretiva. `pagina-analise.navegador.js`: nenhum pedido, e o envio de dentro do worker barrado. `guardas-lint.test.js`: rede e armazenamento.           |
+  | RNF-02         | `guardas-lint.test.js`: cada forma de navegação. `html.test.js`: os links fixos.                                                                                                           |
+  | RNF-03, RNF-04 | As medidas dos PRs 2b e 7a, acima.                                                                                                                                                         |
+  | RNF-05         | A medida do cancelamento e a das 16.384 colunas, do PR 7a. `pagina-analise.navegador.js`: um bloco por quadro.                                                                             |
+  | RNF-06         | O `axe-core` em cada tela, o foco e os anúncios nos dois `pagina*.navegador.js`. À mão, o teclado, o alto contraste e o leitor de tela, no PR 7b.                                          |
+  | RNF-07         | O `axe-core` e a comparação com o desenho, nos dois temas.                                                                                                                                 |
+  | RNF-08         | `pagina.navegador.js` e `pagina-analise.navegador.js`: Chromium, Firefox e WebKit, de 360 a 1440 px, sem rolagem para o lado. Um navegador sem um dos recursos recebe a mensagem do RF-16. |
+  | RNF-09         | `html.test.js`: o `package.json` sem `dependencies` e nenhum recurso de fora.                                                                                                              |
+  | RNF-10         | `frases.test.js`: nenhum código interno numa frase.                                                                                                                                        |
+  | RNF-11         | As comparações com o desenho de cada etapa e a do PR 7a, com todas as telas.                                                                                                               |
+  | RNF-12         | `dados-pessoais.test.js` e `exemplo.test.js`. A demonstração do README é a planilha de exemplo.                                                                                            |
