@@ -12,7 +12,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
 
-> **Status:** em construção. A página já abre e explica o que vai fazer, mas ainda não analisa: os botões dela não têm efeito. Também não há linha de comando. O que existe é o começo dessa página, a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento de CPF, de CNPJ, de e-mail e de telefone nas colunas, com a contagem de pessoas. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** em construção. A página já analisa uma planilha por vez e mostra de quantas pessoas são os dados e em quais colunas eles estão. Cancelar a análise, copiar o resumo, abrir a planilha de exemplo e analisar várias juntas ainda não funcionam nela. Também não há linha de comando. O que existe é essa página, a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento de CPF, de CNPJ, de e-mail e de telefone nas colunas, com a contagem de pessoas. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -38,12 +38,12 @@ O motor roda igual no navegador e no Node, sem biblioteca e sem build: o arquivo
 
 O projeto começa pelas garantias, porque uma planilha com dados de gente não admite descuido. Cada uma é uma regra de lint sobre o código de `public/` ou um teste, conferida antes de cada commit e no CI.
 
-- **Nada sai do computador.** O lint recusa conexão de rede (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `navigator.sendBeacon`) e o `import` de outro endereço.
+- **Nada sai do computador.** O lint recusa conexão de rede (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `navigator.sendBeacon`), o `import` de outro endereço e a ida a outra página pelo código (`location`, `open`).
 - **Nada fica guardado.** O lint recusa `localStorage`, `sessionStorage`, IndexedDB, Cache Storage e cookies, e recusa também o console, onde o conteúdo da planilha poderia aparecer.
 - **Texto vira texto, não marcação.** O lint recusa montar HTML a partir de texto (`innerHTML`, `insertAdjacentHTML`, `document.write` e os parecidos) e executar código montado de texto (`eval`, `new Function`).
 - **Nenhuma planilha de verdade no repositório.** O teste reprova planilha fora de `test/planilhas/` e qualquer CPF ou CNPJ válido que não seja um dos [números fictícios do projeto](test/ajudas/ficticios.js).
 
-O lint pega o uso direto dessas funções. Ele não vê o uso disfarçado, como um nome montado a partir de texto, nem o pedido feito por um elemento da página (`img.src`) ou por navegação (`location.href`).
+O lint pega o uso direto dessas funções. Ele não vê o uso disfarçado, como um nome montado a partir de texto, nem o pedido feito por um elemento da página (`img.src`).
 
 ## Desenvolvimento
 

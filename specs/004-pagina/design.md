@@ -251,20 +251,20 @@ Ficam numa caixa junto do total, que passa a ser "Pelo menos 391 pessoas". O tí
 
 ### Outras situações
 
-| Situação                                        | Texto                                                                                                                                                      |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sem base, só CNPJ (RF-08)                       | Título: "Não há como contar as pessoas". "Só foram encontrados CNPJs, que identificam empresas."                                                           |
-| Sem base, CPF mascarado (RF-08)                 | Mesmo título. "Os CPFs estão com uma parte escondida, e a parte visível não basta para saber se dois são da mesma pessoa."                                 |
-| Nada encontrado, com parte não lida (RF-12)     | Título: "Nenhum CPF, CNPJ, e-mail ou telefone na parte lida". Na caixa do que faltou ler: "Pode haver dados nela."                                         |
-| Dado acima da tabela ou no cabeçalho (RF-09)    | "Fora das linhas da tabela: E-mail, nas linhas 1 e 2. Revise essas linhas."                                                                                |
-| Mais de 10 linhas citadas (RF-09)               | "No meio do texto, em 17 linhas", com "Ver as linhas" para abrir a lista; cortada, "em 100 linhas ou mais", e a lista começa por "As 100 primeiras linhas" |
-| Coluna do tipo, com a aba lida em parte (RF-09) | "Em toda a parte lida da coluna", no lugar de "Na coluna inteira"                                                                                          |
-| Linhas de um CSV (RF-09)                        | "Os números são das linhas do arquivo. No Excel, podem ser outros se alguma célula tiver quebra de linha."                                                 |
-| Nome omitido, com dado (RF-09)                  | "nome omitido", com "O nome contém um dos dados procurados."                                                                                               |
-| Cabeçalho incerto (RF-09)                       | Uma vez por aba: "Não dá para saber se a primeira linha é um cabeçalho. Os nomes das colunas foram omitidos, porque podem ser os dados de alguém."         |
-| Pasta solta (RF-04)                             | "A página só analisa arquivos. Abra a pasta e escolha as planilhas."                                                                                       |
-| Todos recusados (RF-14)                         | "Nenhum dos 3 arquivos foi lido", com "O motivo e o que fazer estão abaixo, em cada um."                                                                   |
-| Workers esgotados (RF-16)                       | "Recarregue a página para analisar outra planilha.", com "Recarregar a página", um link com a forma de botão                                               |
+| Situação                                        | Texto                                                                                                                                                               |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sem base, só CNPJ (RF-08)                       | Título: "Não há como contar as pessoas". "Só foram encontrados CNPJs, que identificam empresas."                                                                    |
+| Sem base, CPF mascarado (RF-08)                 | Mesmo título. "Os CPFs estão com uma parte escondida, e a parte visível não basta para saber se dois são da mesma pessoa."                                          |
+| Nada encontrado, com parte não lida (RF-12)     | Título: "Nenhum CPF, CNPJ, e-mail ou telefone na parte lida". Na caixa do que faltou ler: "Pode haver dados nela."                                                  |
+| Dado acima da tabela ou no cabeçalho (RF-09)    | "Fora das linhas da tabela: E-mail, nas linhas 1 e 2. Revise essas linhas."                                                                                         |
+| Mais de 10 linhas citadas (RF-09)               | "No meio de outros valores, em 17 linhas", com "Ver as linhas" para abrir a lista; cortada, "em 100 linhas ou mais", e a lista começa por "As 100 primeiras linhas" |
+| Coluna do tipo, com a aba lida em parte (RF-09) | "Em toda a parte lida da coluna", no lugar de "Na coluna inteira"                                                                                                   |
+| Linhas de um CSV (RF-09)                        | "Os números são das linhas do arquivo. No Excel, podem ser outros se alguma célula tiver quebra de linha."                                                          |
+| Nome omitido, com dado (RF-09)                  | "nome omitido", com "O nome contém um dos dados procurados."                                                                                                        |
+| Cabeçalho incerto (RF-09)                       | Uma vez por aba: "Não dá para saber se a primeira linha é um cabeçalho. Os nomes das colunas foram omitidos, porque podem ser os dados de alguém."                  |
+| Pasta solta (RF-04)                             | "A página só analisa arquivos. Abra a pasta e escolha as planilhas."                                                                                                |
+| Todos recusados (RF-14)                         | "Nenhum dos 3 arquivos foi lido", com "O motivo e o que fazer estão abaixo, em cada um."                                                                            |
+| Workers esgotados (RF-16)                       | "Recarregue a página para analisar outra planilha.", com "Recarregar a página", um link com a forma de botão                                                        |
 
 ### Onde está e o que fazer (RF-09, RF-10)
 
@@ -274,9 +274,9 @@ Ficam numa caixa junto do total, que passa a ser "Pelo menos 391 pessoas". O tí
 | Os mesmos, em parte da coluna             | "Em 480 das 500 células preenchidas"                     | "Veja se precisa ir junto"                                       |
 | CNPJ, na coluna                           | uma das duas acima                                       | "É de empresa e não conta como pessoa. Veja se precisa ir junto" |
 | CPF mascarado, na coluna                  | uma das duas acima, com "Parte do número está escondida" | "Não conta como pessoa, mas pode ajudar a identificar alguém"    |
-| Qualquer um, no meio do texto             | "No meio do texto, nas linhas 4 e 9"                     | "Revise essas linhas"                                            |
+| Qualquer um, no meio do texto             | "No meio de outros valores, nas linhas 4 e 9"            | "Revise essas linhas"                                            |
 
-Com zeros recuperados: "23 tinham perdido os zeros do começo". Com coincidências: "4 números passam no cálculo do CPF por acaso e não foram contados". A lista recolhida se chama "6 colunas sem os dados procurados".
+Com zeros recuperados: "23 tinham perdido os zeros do começo". Com coincidências: "4 números passam no cálculo do CPF ou do CNPJ por acaso e não foram contados". A lista recolhida se chama "6 colunas sem os dados procurados".
 
 Com uma linha só, "Revise essa linha". Se a segunda leitura do arquivo parou antes de chegar ao achado, não há linha para citar: "Revise essa coluna".
 
@@ -473,7 +473,11 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 2. **O worker de módulo não é conferido à parte (RF-16).** Não há como saber se o navegador o aceita sem criar um worker, e a página não cria um só para isso. O `light-dark()` é mais novo do que ele nos três navegadores: quem tem um tem o outro.
 3. **O botão da página de erro mantém a cor do texto com o mouse em cima (RNF-06).** No desenho de referência, a regra que faz o link herdar a cor alcançava também o botão, que ficava com texto branco sobre lavanda, com contraste de 1,4:1. O `site.css` deixa o botão fora dela, e o contraste é de 8,9:1 no tema claro e de 8,6:1 no escuro.
 4. **O `fraseDoAviso` recebe a tabela, e não só se ela é de um CSV (RF-15).** A frase do que faltou ler cita a aba pelo nome ou, se ele foi omitido, pela posição. Num aviso do arquivo, que não é de uma tabela, recebe `null`.
-5. **As frases concordam com o que citam (RNF-10).** O desenho de referência só tinha o plural e o masculino em casos que nenhuma tela dele mostra: "1 pessoa, contada pelos CPFs diferentes", "Outra linha tem dado pessoal" e "imagens, que não são lidas". O número de uma linha não leva o ponto do milhar, como no Excel.
+5. **As frases concordam com o que citam (RNF-10).** O desenho de referência só tinha o plural e o masculino em casos que nenhuma tela dele mostra: "1 pessoa, contada pelos CPFs diferentes", "Outra linha tem dado pessoal" e "imagens, que não são lidas". O número de uma linha não leva o ponto do milhar, como no Excel. No celular, "1 encontrado".
+6. **A seta das listas é recortada no CSS, sem arquivo (RNF-01, ADR-7).** Como arquivo, o navegador só a pedia quando a primeira lista aparecia, com a planilha já lida: era um pedido depois de a página abrir, e sem internet ela faltaria. O contorno é o mesmo do desenho de referência; a maior diferença num ponto da tela é de 7 em 255.
+7. **O `leitura.js` pode usar o `Worker`, e não o `SharedWorker` (ADR-1).** Ele não precisa do segundo. O lint também recusa o `requestSubmit()`, que é outra forma do `submit()`.
+8. **Só o nome com 20 caracteres ou mais sem espaço se parte em qualquer ponto (RF-18).** Com todos assim, a tabela contava com a quebra e encolhia a coluna dos nomes entre 720 e 1279 px, diferente do desenho de referência.
+9. **A aba de nome omitido tem título, com a posição, como "Aba 2" (RF-09).** No desenho de referência, ela ficava sem nenhum.
 
 ## Notas de implementação
 
@@ -483,3 +487,14 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 - **PR 1b, a comparação com o desenho:** a página de erro não tem nenhuma diferença em 10 comparações, nas mesmas larguras e temas. Os ícones e a imagem social foram comparados ponto a ponto com o desenho e são iguais.
 - **PR 1b, a página de erro nos testes:** o Chromium escreve no console, como erro, todo endereço que responde 404. O teste que não aceita nenhum erro abre a página pelo arquivo, `/404.html`, que responde 200; os outros a abrem num endereço que não existe.
 - **PR 2a, as frases:** comparadas com as do desenho de referência em 565 comparações, só diferem nos casos do desvio 5.
+- **PR 2b, a comparação com o desenho:** a espera de um arquivo e o resultado, com as listas fechadas e abertas, não têm nenhuma diferença em 30 comparações, com 390, 720, 900, 1024 e 1280 px, nos dois temas.
+- **PR 2b, as medidas (RNF-03, RNF-04):** da escolha ao resultado na tela, com a planilha sintética de 7 colunas da spec 003, no Chrome 159 e num notebook com 8 GB de memória. O pico é o do processo da aba, com os dois workers. O ADR-2 fica como está.
+
+  | Linhas   | Medidas | Tempo         | Pico de memória | Maior pausa da tela |
+  | -------- | ------- | ------------- | --------------- | ------------------- |
+  | 100 mil  | 3       | 3,7 s         | 226 a 231 MB    | 20 ms               |
+  | 1 milhão | 2       | 28,9 e 31,9 s | 726 e 868 MB    | 20 ms               |
+
+- **PR 2b, a janela de escolha nos testes:** o Playwright não vê a janela que o `showPicker()` abre no WebKit. Ali, o teste confere que o botão o chamou e entrega o arquivo direto ao campo. O código do WebKit abre a mesma janela pelos dois caminhos, também no Safari 17.5.
+- **PR 2b, o controle da CSP nos testes:** a página sem a CSP vem de um servidor local. Vinda de uma interceptação, o Chromium barrava o pedido dela à própria máquina, e o controle não provava nada.
+- **PR 2b, os testes da análise na página** ficam no `test/navegadores/pagina-analise.navegador.js`, separados dos do começo e da página de erro.

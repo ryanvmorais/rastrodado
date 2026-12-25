@@ -155,8 +155,9 @@ for (const { nome, motor } of NAVEGADORES) {
         return [...document.fonts].map((f) => `${f.family.replaceAll('"', "")}: ${f.status}`);
       });
       assert.deepEqual(fontes.sort(), ["Literata: loaded", "Source Sans 3: loaded"]);
+      // O `blob:` é o do worker, feito pela própria página.
       assert.deepEqual(
-        pedidos.filter((pedido) => !pedido.startsWith(endereco)),
+        pedidos.filter((pedido) => !pedido.replace(/^blob:/, "").startsWith(endereco)),
         [],
       );
       // Controle: os pedidos foram mesmo anotados.
@@ -167,7 +168,6 @@ for (const { nome, motor } of NAVEGADORES) {
 
     it("a CSP barra uma conexão, e a recusa é anotada", async (t) => {
       const { pagina, pedidos } = await abrir(t);
-      const antes = pedidos.length;
       const saiu = await pagina.evaluate(async () => {
         const recusa = new Promise((resolve) => {
           document.addEventListener("securitypolicyviolation", resolve, { once: true });
@@ -182,7 +182,11 @@ for (const { nome, motor } of NAVEGADORES) {
       });
       assert.equal(saiu, false);
       assert.deepEqual(await lerRecusas(pagina), ["connect-src"]);
-      assert.equal(pedidos.length, antes);
+      // Pelo endereço, e não pela quantidade: os workers ainda podem estar carregando.
+      assert.deepEqual(
+        pedidos.filter((pedido) => pedido.endsWith("?tentativa")),
+        [],
+      );
     });
 
     it("com o JavaScript desligado, diz que não funciona ali e onde funciona", async (t) => {

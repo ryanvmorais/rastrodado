@@ -16,8 +16,10 @@ import { ESLint } from "eslint";
 
 const eslint = new ESLint({ cwd: fileURLToPath(new URL("..", import.meta.url)) });
 
-// Um caminho para cada conjunto de regras: a página, o motor e o código que roda no Node.
+// Um caminho para cada conjunto de regras: a página, o arquivo dela que cria o worker, o motor e o
+// código que roda no Node.
 const ARQUIVO_SITE = "public/js/exemplo.js";
+const ARQUIVO_LEITURA = "public/js/pagina/leitura.js";
 const ARQUIVO_MOTOR = "public/js/motor/exemplo.js";
 const ARQUIVO_TESTE = "test/exemplo.test.js";
 
@@ -87,6 +89,33 @@ const REDE = [
     "export const f = () => globalThis.navigator.sendBeacon('/x');",
   ]),
 ];
+
+const NAVEGACAO = [
+  ...recusados("no-restricted-globals", /ir a outro endereço/, [
+    "export const f = (a) => { location.href = a; };",
+    "export const f = (a) => globalThis.location.assign(a);",
+    "export const f = (a) => history.pushState(null, '', a);",
+    "export const f = (a) => navigation.navigate(a);",
+    "export const f = (a) => open(a);",
+    "export const f = (a) => globalThis.open(a);",
+  ]),
+  ...recusados("no-restricted-properties", /ir a outro endereço/, [
+    "export const f = (a) => { document.location = a; };",
+    "export const f = (link) => link.click();",
+    "export const f = (formulario) => formulario.submit();",
+    "export const f = (formulario) => formulario.requestSubmit();",
+  ]),
+  ...recusados("no-restricted-syntax", /ir a outro endereço/, [
+    "export const f = (a) => { window.document.location = a; };",
+    "export const f = (a) => globalThis.document.location.assign(a);",
+  ]),
+];
+
+const WORKER = recusados("no-restricted-globals", /só o leitura\.js/, [
+  "export const f = () => new Worker(new URL('./leitor.js', import.meta.url));",
+  "export const f = () => new globalThis.Worker('/x.js');",
+  "export const f = () => new SharedWorker('/x.js');",
+]);
 
 const ARMAZENAMENTO = [
   ...recusados("no-restricted-globals", /não guarda nada no navegador/, [
@@ -163,6 +192,8 @@ for (const [grupo, casos] of /** @type {const} */ ([
   ["rede (RF-03)", REDE],
   ["import de fora (RF-03)", IMPORT_DE_FORA],
   ["import sem texto fixo (RF-03)", IMPORT_SEM_TEXTO_FIXO],
+  ["navegação (RNF-02 da spec 004)", NAVEGACAO],
+  ["worker (ADR-1 da spec 004)", WORKER],
   ["armazenamento (RF-04)", ARMAZENAMENTO],
   ["console (RF-05)", CONSOLE],
   ["HTML a partir de texto (RF-06)", HTML_DE_TEXTO],
@@ -196,6 +227,9 @@ describe("guardas do lint: pelo objeto global da página", () => {
     "export const f = () => self.fetch('/x');",
     "export const f = () => window.localStorage;",
     "export const f = () => window.console.log('x');",
+    "export const f = () => window.location.reload();",
+    "export const f = () => window.open('/x');",
+    "export const f = () => new window.Worker('/x.js');",
   ]) {
     it(`recusa: ${trecho}`, async () => {
       assert.deepEqual(resumir(await lintar(trecho, ARQUIVO_SITE)), [
@@ -223,7 +257,7 @@ describe("guardas do lint: o motor isolado (RF-07)", () => {
   }
 
   // O que existe só na página ou só no Node e não está em lista nenhuma.
-  for (const nome of ["alert", "HTMLElement", "Worker", "setImmediate", "require"]) {
+  for (const nome of ["alert", "HTMLElement", "setImmediate", "require"]) {
     it(`não conhece ${nome}`, async () => {
       assert.deepEqual(resumir(await lintar(`export const f = () => ${nome};`, ARQUIVO_MOTOR)), [
         ["no-undef", LINHA_DO_TRECHO, ERRO],
@@ -253,7 +287,6 @@ describe("guardas do lint: o motor isolado (RF-07)", () => {
 describe("guardas do lint: o que a página pode usar", () => {
   for (const trecho of [
     "export const f = (texto) => { document.createElement('p').textContent = texto; };",
-    "export const f = () => new Worker(new URL('./leitor.js', import.meta.url));",
     "export const f = (g) => setTimeout(g, 0);",
     "export const f = () => navigator.language;",
     // Campos do próprio código com o nome de uma API: nada sai nem fica guardado.
@@ -262,6 +295,9 @@ describe("guardas do lint: o que a página pode usar", () => {
     "export const f = (fluxo, bytes) => fluxo.write(bytes);",
     "export const f = (envio, bytes) => [envio.pedido.cookie, envio.fluxo.write(bytes)];",
     "export const f = () => window.document.title;",
+    "export const f = (celula) => [celula.location, celula.history, celula.open()];",
+    "export const f = (campo) => campo.showPicker();",
+    "export const f = (botao, g) => botao.addEventListener('click', g);",
     "import './outro.js';",
     "import '../inicio.js';",
     "import './motor/digitos.js';",
@@ -290,6 +326,28 @@ describe("guardas do lint: o que o motor pode usar (RF-07)", () => {
   ])) {
     it(`em ${caminho}, aceita o import de ${origem}`, async () => {
       assert.deepEqual(await lintar(`import '${origem}';`, caminho), []);
+    });
+  }
+});
+
+describe("guardas do lint: o arquivo que cria o worker", () => {
+  it("aceita o Worker", async () => {
+    const trecho = "export const f = (endereco) => new Worker(endereco, { type: 'module' });";
+    assert.deepEqual(await lintar(trecho, ARQUIVO_LEITURA), []);
+  });
+
+  // O bloco dele substitui a lista do site: um nome esquecido ali só apareceria nestes casos.
+  for (const { trecho, regra } of [
+    ...REDE,
+    ...NAVEGACAO,
+    ...ARMAZENAMENTO,
+    ...CONSOLE,
+    ...WORKER.filter(({ trecho }) => trecho.includes("SharedWorker")),
+  ]) {
+    it(`recusa: ${trecho}`, async () => {
+      assert.deepEqual(resumir(await lintar(trecho, ARQUIVO_LEITURA)), [
+        [regra, LINHA_DO_TRECHO, ERRO],
+      ]);
     });
   }
 });

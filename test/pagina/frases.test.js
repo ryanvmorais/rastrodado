@@ -14,11 +14,19 @@ import { describe, it } from "node:test";
 import {
   fraseDaBase,
   fraseDaRecusa,
+  fraseDasCoincidencias,
+  fraseDasColunasSemAchado,
+  fraseDasLinhas,
   fraseDasLinhasFora,
+  fraseDeOnde,
   fraseDoAviso,
+  fraseDoDetalhe,
   fraseDoQueFazer,
   fraseDoTotal,
   fraseSemBase,
+  fraseSemNome,
+  letraDaColuna,
+  nomeDoTipo,
 } from "../../public/js/pagina/frases.js";
 
 /** @import { Tipo } from "../../public/js/motor/analise/formas.js" */
@@ -113,6 +121,108 @@ describe("fraseSemBase", () => {
       assert.equal(fraseSemBase(tipos), frase);
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// ONDE ESTÁ
+// ---------------------------------------------------------------------------
+
+/**
+ * @param {number} quantas Quantas linhas.
+ * @returns {number[]} Os números delas, de duas em duas, a partir da 2.
+ */
+const numerar = (quantas) => Array.from({ length: quantas }, (_, i) => 2 * (i + 1));
+
+describe("fraseDeOnde", () => {
+  for (const [celulas, preenchidas, completa, frase] of /** @type {const} */ ([
+    [500, 500, true, "Na coluna inteira"],
+    [500, 500, false, "Em toda a parte lida da coluna"],
+    [499, 500, true, "Em 499 das 500 células preenchidas"],
+    [1_480, 1_500, false, "Em 1.480 das 1.500 células preenchidas"],
+  ])) {
+    it(`numa coluna do tipo, diz "${frase}"`, () => {
+      assert.equal(
+        fraseDeOnde({ veredito: "coluna", celulas, linhas: [] }, preenchidas, completa),
+        frase,
+      );
+    });
+  }
+
+  for (const [linhas, frase] of /** @type {[number[], string][]} */ ([
+    [[], "No meio de outros valores"],
+    [[1_234], "No meio de outros valores, na linha 1234"],
+    [[4, 9], "No meio de outros valores, nas linhas 4 e 9"],
+    [numerar(10), "No meio de outros valores, nas linhas 2, 4, 6, 8, 10, 12, 14, 16, 18 e 20"],
+    [numerar(11), "No meio de outros valores, em 11 linhas"],
+    [numerar(99), "No meio de outros valores, em 99 linhas"],
+    [numerar(100), "No meio de outros valores, em 100 linhas ou mais"],
+  ])) {
+    it(`com ${linhas.length} linhas citadas, diz "${frase}"`, () => {
+      // Tantas células quantas as preenchidas: o veredito é que manda.
+      assert.equal(fraseDeOnde({ veredito: "no-meio", celulas: 3, linhas }, 3, true), frase);
+    });
+  }
+});
+
+describe("fraseDoDetalhe", () => {
+  for (const [tipo, recuperados, frase] of /** @type {const} */ ([
+    ["cpf", 0, null],
+    ["cpf", 1, "1 tinha perdido os zeros do começo"],
+    ["cnpj", 1_023, "1.023 tinham perdido os zeros do começo"],
+    ["cpf-mascarado", 0, "Parte do número está escondida"],
+  ])) {
+    it(`com ${recuperados} recuperados de ${tipo}, diz ${frase}`, () => {
+      assert.equal(fraseDoDetalhe({ tipo, recuperados }), frase);
+    });
+  }
+});
+
+describe("as peças da tabela", () => {
+  it("cada tipo tem o seu nome", () => {
+    /** @type {Record<Tipo, string>} */
+    const nomes = {
+      cpf: "CPF",
+      "cpf-mascarado": "CPF mascarado",
+      cnpj: "CNPJ",
+      email: "E-mail",
+      telefone: "Telefone",
+    };
+    for (const [tipo, nome] of Object.entries(nomes)) {
+      assert.equal(nomeDoTipo(/** @type {Tipo} */ (tipo)), nome);
+    }
+  });
+
+  it("a letra da coluna é a do programa de planilhas", () => {
+    const letras = [1, 26, 27, 52, 53, 702, 703, 16_384].map(letraDaColuna);
+    assert.deepEqual(letras, ["A", "Z", "AA", "AZ", "BA", "ZZ", "AAA", "XFD"]);
+  });
+
+  it("a coluna sem nome não se confunde com a de nome omitido", () => {
+    assert.equal(fraseSemNome({ nomeOmitido: null }), "sem nome");
+    assert.equal(fraseSemNome({ nomeOmitido: "contem-dado" }), "nome omitido");
+    assert.equal(fraseSemNome({ nomeOmitido: "cabecalho-incerto" }), "nome omitido");
+  });
+
+  it("conta as linhas da aba", () => {
+    assert.deepEqual([0, 1, 1_512].map(fraseDasLinhas), ["0 linhas", "1 linha", "1.512 linhas"]);
+  });
+
+  it("conta as colunas sem achado", () => {
+    assert.equal(fraseDasColunasSemAchado(1), "1 coluna sem os dados procurados");
+    assert.equal(fraseDasColunasSemAchado(6), "6 colunas sem os dados procurados");
+  });
+
+  it("explica as coincidências", () => {
+    assert.equal(fraseDasCoincidencias(0), null);
+    assert.equal(
+      fraseDasCoincidencias(1),
+      "1 número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
+    );
+    assert.equal(
+      fraseDasCoincidencias(4),
+      "4 números passam no cálculo do CPF ou do CNPJ por acaso e não foram contados",
+    );
+  });
 });
 
 // ---------------------------------------------------------------------------

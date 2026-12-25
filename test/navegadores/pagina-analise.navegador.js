@@ -1,0 +1,595 @@
+/**
+ * @file A página analisando uma planilha no Chromium, no Firefox e no WebKit: da escolha ao total.
+ *
+ * Confere o que a pessoa vê e, principalmente, o que não pode acontecer: um pedido depois de a
+ * página abrir, um envio feito de dentro do worker, um valor da planilha na tela.
+ *
+ * O nome não termina em `.test.js` de propósito: `pnpm test` não pede navegador instalado. Este
+ * arquivo roda com `pnpm test:navegadores`.
+ */
+
+// @ts-check
+
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { after, before, describe, it } from "node:test";
+
+import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
+import { servir } from "../../scripts/servir.mjs";
+import { NAVEGADORES } from "../ajudas/abrir-navegador.js";
+import { montarCnpjs, montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
+import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
+
+/** @import { RequestListener, Server } from "node:http" */
+/** @import { AddressInfo } from "node:net" */
+/** @import { TestContext } from "node:test" */
+/** @import { Browser, BrowserContextOptions, Page } from "playwright" */
+
+/** @typedef {{ name: string, mimeType: string, buffer: Buffer }} Arquivo */
+
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+
+// O título do começo da página, escrito aqui de novo: é por ele que se sabe que ela voltou.
+const COMECO = "Encontre CPFs, e-mails e telefones na sua planilha e saiba de quantas pessoas são";
+
+// A menor que a página atende, as duas do desenho e as vizinhas de cada quebra do leiaute.
+const LARGURAS = [360, 390, 719, 720, 1279, 1280, 1440];
+
+// Onde a página aberta guarda as mensagens que o teste segurou.
+const SEGURADAS = "mensagensSeguradas";
+
+// Onde ela guarda os workers que criou.
+const WORKERS = "workersCriados";
+
+// ---------------------------------------------------------------------------
+// AS PLANILHAS
+// ---------------------------------------------------------------------------
+
+// Dois grupos: o que está no cabeçalho e na aba não pode repetir um das linhas.
+const CPFS = montarCpfs(4);
+const [DO_CABECALHO = "", DA_ABA = ""] = montarCpfs(2, "7");
+
+/**
+ * Monta um arquivo para entregar à página.
+ *
+ * @param {string} name O nome.
+ * @param {string | Uint8Array} conteudo O conteúdo.
+ * @returns {Arquivo} O arquivo.
+ */
+const arquivo = (name, conteudo) => ({
+  name,
+  mimeType: "application/octet-stream",
+  buffer: Buffer.from(conteudo),
+});
+
+// Três pessoas em quatro linhas; a última tem um e-mail e nenhum CPF.
+const CLIENTES = arquivo(
+  "clientes.csv",
+  [
+    "Nome;Documento;E-mail;Recado",
+    ...[0, 1, 2, 0].map(
+      (pessoa, i) => `Cliente ${i};${pontuarCpf(CPFS[pessoa] ?? "")};c${i}@exemplo.com.br;ok`,
+    ),
+    "Cliente 5;;c5@exemplo.com.br;ok",
+    "",
+  ].join("\r\n"),
+);
+
+// Uma pessoa só, para o total não se confundir com o da primeira.
+const OUTRA = arquivo("outra.csv", `Documento\r\n${pontuarCpf(CPFS[3] ?? "")}\r\n`);
+
+/**
+ * Escreve uma linha de uma aba.
+ *
+ * @param {number} numero O número dela.
+ * @param {string[]} valores As células, a partir da coluna A.
+ * @returns {string} O elemento `row`.
+ */
+const linha = (numero, valores) =>
+  `<row r="${numero}">${valores
+    .map((valor, i) => celulaDeTexto(`${String.fromCharCode(65 + i)}${numero}`, valor))
+    .join("")}</row>`;
+
+// O que não pode aparecer: um valor de cada tipo, um texto comum, e o CPF no cabeçalho e na aba.
+const PLANTADOS = [
+  pontuarCpf(CPFS[0] ?? ""),
+  "plantado@exemplo.com.br",
+  "(81) 98765-4321",
+  "texto comum plantado",
+  DO_CABECALHO,
+  DA_ABA,
+];
+
+// Traz os valores acima em cada lugar de onde poderiam vazar: células, cabeçalho e nome da aba.
+const PLANTADA = arquivo(
+  "plantada.xlsx",
+  montarZip(
+    partesComAbas([
+      {
+        nome: `Ficha ${DA_ABA}`,
+        conteudo: montarFolha(
+          linha(1, ["Documento", "E-mail", "Celular", "Recado", `Ficha ${DO_CABECALHO}`]) +
+            linha(2, [...PLANTADOS.slice(0, 4), "ok"]) +
+            linha(3, [pontuarCpf(CPFS[1] ?? ""), "b@exemplo.com.br", "(81) 98765-1234", "", "ok"]),
+        ),
+      },
+    ]),
+  ),
+);
+
+// ---------------------------------------------------------------------------
+// O QUE RODA DENTRO DA PÁGINA
+// ---------------------------------------------------------------------------
+
+/**
+ * Solta um arquivo num elemento, como o mouse faria.
+ *
+ * @param {Page} pagina A página aberta.
+ * @param {string} seletor Onde.
+ * @param {Arquivo} solto O arquivo.
+ * @returns {Promise<boolean>} `true` se a página impediu o navegador de abri-lo.
+ */
+const soltar = (pagina, seletor, { name, buffer }) =>
+  pagina.locator(seletor).evaluate(
+    (no, { nome, conteudo }) => {
+      const transferencia = new DataTransfer();
+      transferencia.items.add(new File([Uint8Array.from(conteudo)], nome));
+      const evento = new DragEvent("drop", {
+        dataTransfer: transferencia,
+        bubbles: true,
+        cancelable: true,
+      });
+      no.dispatchEvent(evento);
+      return evento.defaultPrevented;
+    },
+    { nome: name, conteudo: [...buffer] },
+  );
+
+/**
+ * Passa algo por cima da página, sem soltar.
+ *
+ * @param {Page} pagina A página aberta.
+ * @param {"arquivo" | "texto"} oQue O que está sendo arrastado.
+ * @returns {Promise<{ aceito: boolean, contorno: string }>} Se a página aceita recebê-lo e o
+ *   contorno do cartão.
+ */
+const arrastar = (pagina, oQue) =>
+  pagina.locator("footer").evaluate((no, tipo) => {
+    const transferencia = new DataTransfer();
+    if (tipo === "arquivo") transferencia.items.add(new File(["x"], "a.csv"));
+    else transferencia.setData("text/plain", "um texto");
+    const evento = new DragEvent("dragover", {
+      dataTransfer: transferencia,
+      bubbles: true,
+      cancelable: true,
+    });
+    no.dispatchEvent(evento);
+    const cartao = /** @type {Element} */ (document.querySelector(".envio"));
+    return { aceito: evento.defaultPrevented, contorno: getComputedStyle(cartao).outlineStyle };
+  }, oQue);
+
+/**
+ * Faz a página guardar os pedidos aos workers em vez de os entregar, e os próprios workers.
+ *
+ * @param {Page} pagina A página, antes de abrir.
+ * @returns {Promise<unknown>} Quando estiver pronto.
+ */
+const segurarPedidos = (pagina) =>
+  pagina.addInitScript(
+    ({ seguradas, criados }) => {
+      /** @type {(() => void)[]} */
+      const pedidos = [];
+      /** @type {Worker[]} */
+      const workers = [];
+      Reflect.set(globalThis, seguradas, pedidos);
+      Reflect.set(globalThis, criados, workers);
+      const entregar = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (/** @type {unknown} */ pedido) {
+        pedidos.push(() => entregar.call(this, pedido));
+      };
+      globalThis.Worker = class extends Worker {
+        /** @param {ConstructorParameters<typeof Worker>} argumentos Os do construtor. */
+        constructor(...argumentos) {
+          super(...argumentos);
+          workers.push(this);
+        }
+      };
+    },
+    { seguradas: SEGURADAS, criados: WORKERS },
+  );
+
+/**
+ * Entrega aos workers os pedidos guardados.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<number>} Quantos eram.
+ */
+const entregarPedidos = (pagina) =>
+  pagina.evaluate((nome) => {
+    const pedidos = /** @type {(() => void)[]} */ (Reflect.get(globalThis, nome));
+    const quantos = pedidos.length;
+    for (const entregar of pedidos.splice(0)) entregar();
+    return quantos;
+  }, SEGURADAS);
+
+/**
+ * Espera um título e confere que é o único à vista.
+ *
+ * @param {Page} pagina A página.
+ * @param {string} titulo O título.
+ * @returns {Promise<void>} Quando ele estiver à vista.
+ */
+const esperarTitulo = async (pagina, titulo) => {
+  await pagina.getByRole("heading", { level: 1, name: titulo, exact: true }).waitFor();
+  assert.equal(await pagina.locator("h1:visible").count(), 1);
+};
+
+/**
+ * Abre um servidor nesta máquina, que fecha com o teste.
+ *
+ * @param {TestContext} t O teste.
+ * @param {RequestListener} atender O que ele responde.
+ * @returns {Promise<string>} O endereço, com a barra do fim.
+ */
+const abrirServidor = async (t, atender) => {
+  const servidor = createServer(atender);
+  servidor.listen(0, "127.0.0.1");
+  await once(servidor, "listening");
+  t.after(() => servidor.close());
+  const { port } = /** @type {AddressInfo} */ (servidor.address());
+  return `http://127.0.0.1:${port}/`;
+};
+
+// ---------------------------------------------------------------------------
+// OS TESTES
+// ---------------------------------------------------------------------------
+
+for (const { nome, motor } of NAVEGADORES) {
+  describe(`a análise na página, no ${nome}`, () => {
+    /** @type {Server} */
+    let servidor;
+    /** @type {string} */
+    let endereco;
+    /** @type {Browser} */
+    let navegador;
+    // Contados no servidor: o que sai de dentro de um worker também chega aqui.
+    /** @type {string[]} */
+    let pedidos;
+
+    before(async () => {
+      ({ servidor, endereco } = await servir(0));
+      servidor.on("request", (pedido) => pedidos.push(pedido.url ?? ""));
+      navegador = await motor.launch();
+    });
+
+    after(async () => {
+      await navegador?.close();
+      servidor?.close();
+    });
+
+    /**
+     * Abre a página numa sessão nova, que fecha com o teste, e espera os workers carregarem.
+     *
+     * @param {TestContext} t O teste.
+     * @param {(pagina: Page) => Promise<unknown>} [preparar] O que fazer antes de abrir.
+     * @param {BrowserContextOptions} [opcoes] O tema e a largura.
+     * @param {string} [onde=endereco] O endereço, se não é o da página como ela é.
+     * @returns {Promise<{ pagina: Page, erros: string[] }>} A página e o que ela escreveu no
+     *   console.
+     */
+    const abrir = async (t, preparar = async () => {}, opcoes = {}, onde = endereco) => {
+      pedidos = [];
+      const sessao = await navegador.newContext(opcoes);
+      t.after(() => sessao.close());
+      // Uma tela que não vem falha logo: nenhuma destas planilhas leva um segundo.
+      sessao.setDefaultTimeout(10_000);
+      const pagina = await sessao.newPage();
+      /** @type {string[]} */
+      const erros = [];
+      pagina.on("console", (msg) => erros.push(msg.text()));
+      pagina.on("pageerror", (erro) => erros.push(erro.message));
+      await preparar(pagina);
+      await pagina.goto(onde, { waitUntil: "networkidle" });
+      return { pagina, erros };
+    };
+
+    /**
+     * Escolhe um arquivo pelo botão, na janela do sistema.
+     *
+     * No WebKit, o Playwright não vê a janela aberta pelo `showPicker()`: ali o teste confere que o
+     * botão o chamou e entrega o arquivo direto ao campo.
+     *
+     * @param {Page} pagina A página.
+     * @param {string} botao O botão que a abre.
+     * @param {Arquivo} escolhido O arquivo.
+     * @returns {Promise<void>} Quando ele foi entregue.
+     */
+    const escolher = async (pagina, botao, escolhido) => {
+      const acionar = () => pagina.getByRole("button", { name: botao }).click();
+      if (motor.name() !== "webkit") {
+        const janela = pagina.waitForEvent("filechooser");
+        await acionar();
+        await (await janela).setFiles(escolhido);
+        return;
+      }
+      await pagina.evaluate(() => {
+        HTMLInputElement.prototype.showPicker = function () {
+          this.dataset["aberto"] = "sim";
+        };
+      });
+      await acionar();
+      const campo = pagina.locator("#campo[data-aberto]");
+      await campo.setInputFiles(escolhido);
+      await campo.evaluate((no) => no.removeAttribute("data-aberto"));
+    };
+
+    it("da escolha ao total, sem nenhum pedido ao servidor", async (t) => {
+      const { pagina, erros } = await abrir(t);
+      // Controle: a mesma contagem viu a página abrir, e cada worker pediu os módulos dele.
+      assert.ok(pedidos.includes("/js/motor/analise/analisar-planilhas.js"));
+      pedidos = [];
+
+      await escolher(pagina, "Escolher planilhas", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+      const faixa = pagina.locator("#tela .faixa");
+      assert.deepEqual(await faixa.locator("p").allInnerTexts(), [
+        "clientes.csv",
+        "Contadas pelos CPFs diferentes.",
+        "Outra linha tem dado pessoal, mas nenhum CPF. Pode haver mais gente nela.",
+      ]);
+      const linhas = await pagina
+        .locator("#tela tbody tr")
+        .evaluateAll((nos) =>
+          nos.map((no) => [...no.children].map((celula) => celula.textContent)),
+        );
+      assert.deepEqual(linhas, [
+        ["Coluna BDocumento", "CPF", "4", "Na coluna inteira", "Veja se precisa ir junto"],
+        ["Coluna CE-mail", "E-mail", "5", "Na coluna inteira", "Veja se precisa ir junto"],
+      ]);
+
+      // As colunas sem achado ficam recolhidas, com a quantidade à vista.
+      const lista = pagina.locator("details");
+      assert.equal(await lista.locator("ul").isVisible(), false);
+      await lista.getByText("2 colunas sem os dados procurados").click();
+      assert.deepEqual(await lista.locator("bdi").allInnerTexts(), ["Nome", "Recado"]);
+
+      // O campo foi esvaziado: cheio, o navegador não avisaria da escolha do mesmo arquivo.
+      assert.equal(await pagina.locator("#campo").inputValue(), "");
+      // O mesmo arquivo, outra vez: a análise nova não soma com a anterior.
+      await pagina.getByRole("button", { name: "Analisar outros" }).click();
+      await esperarTitulo(pagina, COMECO);
+      await escolher(pagina, "Escolher planilhas", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+
+      assert.deepEqual(pedidos, []);
+      assert.deepEqual(erros, []);
+    });
+
+    it("recebe o arquivo solto em qualquer ponto, e o navegador não o abre", async (t) => {
+      const { pagina } = await abrir(t);
+      assert.equal(await soltar(pagina, "footer", CLIENTES), true);
+      await esperarTitulo(pagina, "3 pessoas");
+      // Com um resultado na tela, outro arquivo começa do zero.
+      assert.equal(await soltar(pagina, "header.sobre-cor", OUTRA), true);
+      await esperarTitulo(pagina, "1 pessoa");
+      assert.equal(pagina.url(), endereco);
+    });
+
+    it("mostra que recebe um arquivo, e deixa em paz um texto arrastado", async (t) => {
+      const { pagina } = await abrir(t);
+      assert.deepEqual(await arrastar(pagina, "texto"), { aceito: false, contorno: "none" });
+      assert.deepEqual(await arrastar(pagina, "arquivo"), { aceito: true, contorno: "solid" });
+      await pagina.evaluate(() => dispatchEvent(new DragEvent("dragleave")));
+      const cartao = pagina.locator(".envio");
+      assert.equal(await cartao.evaluate((no) => getComputedStyle(no).outlineStyle), "none");
+    });
+
+    it("na espera, diz o que está lendo e não aceita outro arquivo", async (t) => {
+      const { pagina } = await abrir(t, segurarPedidos);
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "Analisando 1 arquivo");
+      assert.equal(await pagina.getByRole("status").innerText(), "Lendo clientes.csv");
+      const barra = pagina.getByRole("progressbar", { name: "Análise em andamento" });
+      assert.ok(await barra.isVisible());
+
+      // O navegador também não abre o segundo no lugar da página.
+      assert.equal(await soltar(pagina, "footer", OUTRA), true);
+      assert.equal(await entregarPedidos(pagina), 1);
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.equal(await pagina.locator("#tela .faixa bdi").innerText(), "clientes.csv");
+    });
+
+    it("um worker que falha dá lugar ao outro, sem mostrar um resultado", async (t) => {
+      const { pagina } = await abrir(t, segurarPedidos);
+      await soltar(pagina, "footer", CLIENTES);
+      await pagina.evaluate((onde) => {
+        const [worker] = /** @type {Worker[]} */ (Reflect.get(globalThis, onde));
+        // Duas vezes: o segundo aviso do mesmo worker não pode levar embora o de reserva.
+        for (let i = 0; i < 2; i++)
+          worker?.dispatchEvent(new ErrorEvent("error", { cancelable: true }));
+      }, WORKERS);
+      await esperarTitulo(pagina, "A análise não terminou");
+      await entregarPedidos(pagina);
+
+      await escolher(pagina, "Escolher outra planilha", OUTRA);
+      assert.equal(await entregarPedidos(pagina), 1);
+      await esperarTitulo(pagina, "1 pessoa");
+    });
+
+    for (const [
+      caso,
+      planilha,
+      titulo,
+      frase,
+      dados,
+    ] of /** @type {[string, Arquivo, string, string, string[]][]} */ ([
+      [
+        "um arquivo recusado",
+        arquivo("vazia.csv", ""),
+        "vazia.csv não foi lido",
+        "O arquivo está vazio.",
+        [],
+      ],
+      [
+        "só CNPJ",
+        arquivo("empresas.csv", `Empresa;CNPJ\r\nUma;${montarCnpjs(1)[0]}\r\n`),
+        "Não há como contar as pessoas",
+        "Só foram encontrados CNPJs, que identificam empresas.",
+        ["CNPJ"],
+      ],
+      [
+        "nada encontrado",
+        arquivo("estoque.csv", "Produto;Preço\r\nLápis;3,90\r\n"),
+        "Nenhum CPF, CNPJ, e-mail ou telefone encontrado",
+        "São os quatro dados que a página procura.",
+        [],
+      ],
+    ])) {
+      it(`explica: ${caso}`, async (t) => {
+        const { pagina } = await abrir(t);
+        await soltar(pagina, "footer", planilha);
+        await esperarTitulo(pagina, titulo);
+        assert.ok(await pagina.getByText(frase, { exact: true }).isVisible());
+        assert.deepEqual(await pagina.locator("#tela .dado").allInnerTexts(), dados);
+      });
+    }
+
+    it("nenhum valor da planilha aparece na página, no título nem no endereço", async (t) => {
+      // Controle: o leitor entrega todos eles.
+      let lido = "";
+      for await (const evento of lerPlanilha(new Blob([new Uint8Array(PLANTADA.buffer)]))) {
+        lido += JSON.stringify(evento);
+      }
+      assert.deepEqual(
+        PLANTADOS.filter((valor) => !lido.includes(valor)),
+        [],
+      );
+
+      const { pagina } = await abrir(t);
+      await soltar(pagina, "footer", PLANTADA);
+      // As duas das células e a do cabeçalho.
+      await esperarTitulo(pagina, "3 pessoas");
+      const tudo = `${await pagina.content()} ${await pagina.title()} ${pagina.url()}`;
+      // O resultado desta planilha está mesmo ali.
+      assert.ok(tudo.includes("nome omitido"));
+      assert.deepEqual(
+        PLANTADOS.filter((valor) => tudo.includes(valor)),
+        [],
+      );
+    });
+
+    it("um envio feito de dentro do worker é barrado pela CSP da página", async (t) => {
+      /** @type {string[]} */
+      const recebidos = [];
+      const fora = await abrirServidor(t, (pedido, resposta) => {
+        recebidos.push(pedido.url ?? "");
+        resposta.end();
+      });
+      // A mesma página, sem a CSP. Vem de um servidor, e não de uma interceptação: o Chromium barra
+      // os pedidos à própria máquina de uma página que não veio dela, e o controle não provaria nada.
+      const semPolitica = await abrirServidor(t, async (pedido, resposta) => {
+        const original = await fetch(new URL(pedido.url ?? "", endereco));
+        const tipo = original.headers.get("content-type") ?? "";
+        resposta.setHeader("Content-Type", tipo);
+        if (!tipo.startsWith("text/html")) {
+          resposta.end(Buffer.from(await original.arrayBuffer()));
+          return;
+        }
+        const html = await original.text();
+        resposta.end(html.replace("Content-Security-Policy", "sem-politica"));
+      });
+
+      for (const [caminho, onde] of [
+        ["com-csp", endereco],
+        ["sem-csp", semPolitica],
+      ]) {
+        const { pagina } = await abrir(t, undefined, undefined, onde);
+        const workers = pagina.workers();
+        assert.equal(workers.length, 2);
+        await workers[0]?.evaluate(
+          (alvo) => fetch(alvo, { mode: "no-cors" }).catch(() => {}),
+          `${fora}${caminho}`,
+        );
+      }
+      assert.deepEqual(recebidos, ["/sem-csp"]);
+    });
+
+    it("o criar() só aceita os atributos da lista dele", async (t) => {
+      const { pagina } = await abrir(t);
+      const aceitos = await pagina.evaluate(async () => {
+        const modulo = "/js/pagina/elementos.js";
+        const { criar } = await import(modulo);
+        return ["class", "href", "src", "style", "onclick", "srcdoc"].filter((atributo) => {
+          try {
+            return criar("a", { [atributo]: "x" }).hasAttribute(atributo);
+          } catch {
+            return false;
+          }
+        });
+      });
+      assert.deepEqual(aceitos, ["class"]);
+    });
+
+    for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
+      for (const [tela, titulo, preparar] of /** @type {const} */ ([
+        ["a espera", "Analisando 1 arquivo", segurarPedidos],
+        ["o resultado", "3 pessoas", async () => {}],
+      ])) {
+        it(`o axe não acha falha: ${tela} (${colorScheme})`, async (t) => {
+          const { pagina } = await abrir(
+            t,
+            async (nova) => {
+              await preparar(nova);
+              await nova.addInitScript({ path: AXE });
+            },
+            // Parado: no meio da animação de abrir a lista, o texto ainda está transparente.
+            { colorScheme, reducedMotion: "reduce" },
+          );
+          await soltar(pagina, "footer", CLIENTES);
+          await esperarTitulo(pagina, titulo);
+          await pagina.locator("details").evaluateAll((listas) => {
+            for (const lista of listas) lista.setAttribute("open", "");
+          });
+          for (const width of [390, 1280]) {
+            await pagina.setViewportSize({ width, height: 800 });
+            const { falhas, conferidas } = await pagina.evaluate(async () => {
+              const { axe } = /** @type {{ axe: typeof import("axe-core") }} */ (
+                /** @type {unknown} */ (globalThis)
+              );
+              const { violations, passes } = await axe.run();
+              return {
+                falhas: violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`),
+                conferidas: passes.map(({ id }) => id),
+              };
+            });
+            assert.deepEqual(falhas, [], `a ${width} px`);
+            // Controle: o axe mediu mesmo o contraste.
+            assert.ok(conferidas.includes("color-contrast"));
+          }
+        });
+      }
+    }
+
+    it("um nome enorme não faz a página rolar para o lado", async (t) => {
+      const enorme = "x".repeat(300);
+      const { pagina } = await abrir(t);
+      const { buffer } = arquivo("", `${enorme};${enorme}2\r\n${pontuarCpf(CPFS[0] ?? "")};ok\r\n`);
+      await soltar(pagina, "footer", { ...OUTRA, name: `${enorme}.csv`, buffer });
+      await esperarTitulo(pagina, "1 pessoa");
+      await pagina.locator("summary").click();
+      for (const width of LARGURAS) {
+        await pagina.setViewportSize({ width, height: 800 });
+        // O `overflow-x: clip` do corpo esconderia a sobra: cada elemento é medido.
+        const sobras = await pagina.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter((no) => !no.closest(".oculto-visual"))
+            .filter((no) => no.getBoundingClientRect().right > document.documentElement.clientWidth)
+            .map((no) => no.outerHTML.slice(0, 80)),
+        );
+        assert.deepEqual(sobras, [], `a ${width} px`);
+      }
+    });
+  });
+}
