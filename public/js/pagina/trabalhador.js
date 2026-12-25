@@ -7,6 +7,7 @@
 // @ts-check
 
 import { analisarPlanilhas } from "../motor/analise/analisar-planilhas.js";
+import { criarInterruptor } from "./interrompivel.js";
 
 /** @import { Pedido, Resposta } from "./leitura.js" */
 
@@ -18,10 +19,21 @@ import { analisarPlanilhas } from "../motor/analise/analisar-planilhas.js";
  */
 const responder = (resposta) => postMessage(resposta);
 
+// O da análise em curso.
+let interruptor = criarInterruptor();
+
 addEventListener("message", async (evento) => {
-  const { vez, arquivos } = /** @type {Pedido} */ (evento.data);
+  const pedido = /** @type {Pedido} */ (evento.data);
+  if (pedido.tipo === "cancelar") {
+    interruptor.interromper();
+    return;
+  }
+  const { vez, arquivos } = pedido;
+  interruptor = criarInterruptor();
   try {
-    for await (const item of analisarPlanilhas(arquivos)) responder({ tipo: "item", vez, item });
+    for await (const item of analisarPlanilhas(arquivos.map(interruptor.embrulhar))) {
+      responder({ tipo: "item", vez, item });
+    }
     responder({ tipo: "fim", vez });
   } catch {
     // Sem a mensagem do erro, que pode trazer um pedaço da planilha. Solto, ele também iria ao

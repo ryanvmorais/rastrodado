@@ -183,6 +183,12 @@ h1 {
   line-height: 1.12;
 }
 
+/* O título de uma tela nova recebe o foco só para o leitor de tela o ler (RNF-06). Nele não há o que
+   acionar, e o contorno o faria parecer um botão. */
+h1:focus-visible {
+  outline: none;
+}
+
 p,
 ul,
 ol {

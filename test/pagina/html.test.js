@@ -218,8 +218,8 @@ for (const { arquivo, aberta, inicio, html, marcas } of [COMECO, ERRO]) {
         ({ href }) => href === REPOSITORIO || href === `${REPOSITORIO}/blob/main/LICENSE`,
       );
       assert.deepEqual(doRepositorio, paraFora);
-      // O nome no cabeçalho e, na página de erro, também o botão.
-      assert.equal(links.length - paraFora.length, arquivo === "404.html" ? 2 : 1);
+      // O nome no cabeçalho e um botão: o da página de erro ou o de recarregar, da falha.
+      assert.equal(links.length - paraFora.length, 2);
       assert.equal(paraFora.length, arquivo === "404.html" ? 2 : 4);
     });
 

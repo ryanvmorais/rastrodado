@@ -62,13 +62,13 @@ PR: 1 de 1.
 
 Entrega: a pessoa interrompe uma análise na hora, e uma falha nunca parece um resultado, também sem internet.
 
-- [ ] `interrompivel.js` e `trabalhador.js`: a leitura que falha depois do cancelamento e cede a vez a cada 50 ms. — RF-06, ADR-2
-- [ ] `leitura.js`: o encerramento depois de 1 segundo, a troca pelo worker de reserva e os itens atrasados ignorados. — RF-06, RNF-05, ADR-2
-- [ ] `pagina.js` e `telas.js`: a tela de falha, "Tentar de novo", o pedido para recarregar, "Analisar outros" e o arquivo solto durante uma análise, que não faz nada. — RF-07, RF-16
-- [ ] `pagina.js`: o foco e os anúncios do começo, do fim, do cancelamento e da falha. — RNF-06
-- [ ] `test/navegadores/pagina.navegador.js`: cancelar no meio, a leitura que não para, a falha do worker de trabalho e a dos dois, a análise seguinte sem somar com a anterior, e tudo com a rede desligada, sem nenhum pedido. — RF-02, RF-06, RF-07, RF-16
-- [ ] Falha e pedido para recarregar iguais ao desenho de referência. — RNF-06, RNF-11
-- [ ] Portão.
+- [x] `interrompivel.js` e `trabalhador.js`: a leitura que falha depois do cancelamento e cede a vez a cada 50 ms. — RF-06, ADR-2
+- [x] `leitura.js`: o encerramento depois de 1 segundo, a troca pelo worker de reserva e os itens atrasados ignorados. — RF-06, RNF-05, ADR-2
+- [x] `pagina.js` e `telas.js`: a tela de falha, "Tentar de novo", o pedido para recarregar, "Analisar outros" e o arquivo solto durante uma análise, que não faz nada. — RF-07, RF-16
+- [x] `pagina.js`: o foco e os anúncios do começo, do fim, do cancelamento e da falha. — RNF-06
+- [x] `test/navegadores/pagina-analise.navegador.js`: cancelar no meio, a leitura que não para, a falha do worker de trabalho e a dos dois, a análise seguinte sem somar com a anterior, e tudo com a rede desligada, sem nenhum pedido. — RF-02, RF-06, RF-07, RF-16
+- [x] Falha e pedido para recarregar iguais ao desenho de referência. — RNF-06, RNF-11
+- [x] Portão: verde em 2026-12-25, com 1760 testes no Node e 213 nos três navegadores.
 
 ## Etapa 4 — Recusas, avisos e casos raros
 
