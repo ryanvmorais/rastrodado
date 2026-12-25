@@ -1,5 +1,6 @@
 /**
- * @file Testes do HTML da página, lido como texto: a CSP, os recursos e os links.
+ * @file Testes do HTML da página e da página de erro, lido como texto: a CSP, os recursos, os
+ * links, os ícones e os dados do link compartilhado.
  *
  * A CSP é o que barra a saída da planilha no navegador, e uma diretiva afrouxada não muda nada na
  * tela. O que o navegador faz com ela é conferido em `test/navegadores/pagina.navegador.js`.
@@ -13,11 +14,12 @@ import { describe, it } from "node:test";
 
 const PUBLIC = new URL("../../public/", import.meta.url);
 const REPOSITORIO = "https://github.com/ryanvmorais/rastrodado";
+// Não existe: serve para resolver os endereços como o navegador faz.
+const SITE = "http://pagina.test";
 
-const html = readFileSync(new URL("index.html", PUBLIC), "utf8");
 const css = readFileSync(new URL("css/site.css", PUBLIC), "utf8");
 
-// Escrita aqui à mão, e não lida da página: afrouxar uma diretiva exige mudar os dois lugares.
+// Escrita aqui à mão, e não lida das páginas: afrouxar uma diretiva exige mudar os três lugares.
 const CSP = {
   "default-src": "'none'",
   "script-src": "'self'",
@@ -61,98 +63,259 @@ const lerMarcas = (texto) =>
       ),
     }));
 
-const marcas = lerMarcas(html);
-
 /**
- * Diz se um endereço é de um arquivo da pasta `public/`, por caminho relativo.
+ * Lê uma página como o teste a confere.
  *
- * @param {string} endereco O endereço, como está escrito.
- * @param {URL} base O arquivo que o cita.
- * @returns {boolean} `true` se o arquivo existe na pasta.
+ * @param {string} arquivo O nome do arquivo em `public/`.
+ * @param {string} aberta O endereço em que ela aparece, de que os caminhos relativos dependem.
+ * @param {string} inicio O endereço do começo da página, como ela o escreve nos links.
+ * @returns {{ arquivo: string, aberta: URL, inicio: string, html: string, marcas: Marca[] }} A
+ *   página.
  */
-const ehDaPagina = (endereco, base) => {
-  const alvo = new URL(endereco, base);
-  return alvo.href.startsWith(PUBLIC.href) && existsSync(alvo);
+const lerPagina = (arquivo, aberta, inicio) => {
+  const html = readFileSync(new URL(arquivo, PUBLIC), "utf8");
+  return { arquivo, aberta: new URL(aberta, SITE), inicio, html, marcas: lerMarcas(html) };
 };
 
-describe("CSP da página", () => {
-  const politicas = marcas.filter(
-    ({ atributos }) => atributos["http-equiv"] === "Content-Security-Policy",
-  );
+const COMECO = lerPagina("index.html", "/", "./");
+// Num endereço com pastas: um caminho relativo, que ali não acha nada, reprova.
+const ERRO = lerPagina("404.html", "/pasta/que/nao-existe", "/");
 
-  it("tem cada diretiva com o valor combinado, e nenhuma a mais", () => {
-    assert.equal(politicas.length, 1);
-    const diretivas = (politicas[0]?.atributos["content"] ?? "")
-      .split(";")
-      .map((diretiva) => diretiva.trim().split(/\s+/))
-      .map(([nome = "", ...valores]) => [nome, valores.join(" ")]);
-    // Em pares, porque a diretiva repetida sumiria num objeto.
-    assert.deepEqual(diretivas, Object.entries(CSP));
+/**
+ * Acha o arquivo de `public/` que um endereço pede, como o navegador o resolve.
+ *
+ * @param {string} endereco O endereço, como está escrito.
+ * @param {URL} base O endereço de quem o cita.
+ * @returns {URL | null} O arquivo; `null` se o endereço é de outra origem ou o arquivo não existe.
+ */
+const acharArquivo = (endereco, base) => {
+  const { origin, pathname } = new URL(endereco, base);
+  const arquivo = new URL(`.${pathname}`, PUBLIC);
+  return origin === SITE && existsSync(arquivo) ? arquivo : null;
+};
+
+/**
+ * Lê o tamanho de um PNG no próprio arquivo, e se ele pode ter transparência.
+ *
+ * @param {Buffer} bytes O arquivo.
+ * @returns {{ tamanho: string, transparente: boolean }} O tamanho, como `180x180`.
+ */
+const lerPng = (bytes) => {
+  assert.equal(bytes.toString("latin1", 0, 8), "\x89PNG\r\n\x1a\n");
+  // No tipo de cor, o bit 4 é o canal de transparência.
+  return {
+    tamanho: `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`,
+    transparente: (bytes.readUInt8(25) & 4) !== 0,
+  };
+};
+
+/**
+ * Lê o tamanho de cada imagem de um ICO, nas imagens e não no índice, que poderia mentir.
+ *
+ * @param {Buffer} bytes O arquivo, com imagens em PNG.
+ * @returns {string[]} Os tamanhos, na ordem.
+ */
+const lerIco = (bytes) =>
+  Array.from({ length: bytes.readUInt16LE(4) }, (_, i) => {
+    const entrada = 6 + 16 * i;
+    const comeco = bytes.readUInt32LE(entrada + 12);
+    const imagem = bytes.subarray(comeco, comeco + bytes.readUInt32LE(entrada + 8));
+    const { tamanho } = lerPng(imagem);
+    assert.equal(`${bytes[entrada]}x${bytes[entrada + 1]}`, tamanho);
+    return tamanho;
   });
 
-  it("vem logo depois do charset, antes de qualquer recurso", () => {
-    const inicio = marcas.slice(0, 4).map(({ nome, atributos }) => [nome, Object.keys(atributos)]);
-    assert.deepEqual(inicio, [
-      ["html", ["lang"]],
-      ["head", []],
-      ["meta", ["charset"]],
-      ["meta", ["http-equiv", "content"]],
-    ]);
-  });
-});
+/**
+ * Lê um arquivo que a página cita e que tem de existir.
+ *
+ * @param {string} endereco O endereço, como está escrito.
+ * @param {URL} base O endereço de quem o cita.
+ * @returns {Buffer} O conteúdo.
+ */
+const lerCitado = (endereco, base) => {
+  const arquivo = acharArquivo(endereco, base);
+  assert.ok(arquivo, `${endereco} não existe em public/`);
+  return readFileSync(arquivo);
+};
 
-describe("recursos da página", () => {
-  it("todo arquivo citado no HTML é da própria página", () => {
-    const enderecos = marcas
-      .filter(({ nome }) => nome !== "a")
-      .flatMap(({ atributos }) => [atributos["src"], atributos["href"]])
-      .filter((endereco) => endereco !== undefined);
-    // Controle: a leitura enxerga o script, a folha, a fonte e o ícone.
-    for (const esperado of ["js/conferir-navegador.js", "css/site.css", "favicon.svg"]) {
-      assert.ok(enderecos.includes(esperado), `${esperado} não foi encontrado no HTML`);
-    }
-    const deFora = enderecos.filter((e) => !ehDaPagina(e, new URL("index.html", PUBLIC)));
-    assert.deepEqual(deFora, []);
+for (const { arquivo, aberta, inicio, html, marcas } of [COMECO, ERRO]) {
+  describe(`CSP do ${arquivo}`, () => {
+    const politicas = marcas.filter(
+      ({ atributos }) => atributos["http-equiv"] === "Content-Security-Policy",
+    );
+
+    it("tem cada diretiva com o valor combinado, e nenhuma a mais", () => {
+      assert.equal(politicas.length, 1);
+      const diretivas = (politicas[0]?.atributos["content"] ?? "")
+        .split(";")
+        .map((diretiva) => diretiva.trim().split(/\s+/))
+        .map(([nome = "", ...valores]) => [nome, valores.join(" ")]);
+      // Em pares, porque a diretiva repetida sumiria num objeto.
+      assert.deepEqual(diretivas, Object.entries(CSP));
+    });
+
+    it("vem logo depois do charset, antes de qualquer recurso", () => {
+      const comeco = marcas
+        .slice(0, 4)
+        .map(({ nome, atributos }) => [nome, Object.keys(atributos)]);
+      assert.deepEqual(comeco, [
+        ["html", ["lang"]],
+        ["head", []],
+        ["meta", ["charset"]],
+        ["meta", ["http-equiv", "content"]],
+      ]);
+    });
   });
 
-  it("todo arquivo citado no CSS é da própria página", () => {
+  describe(`recursos do ${arquivo}`, () => {
+    it("todo arquivo citado é da própria página", () => {
+      const enderecos = marcas
+        .filter(({ nome }) => nome !== "a")
+        .flatMap(({ atributos }) => [atributos["src"], atributos["href"]])
+        .filter((endereco) => endereco !== undefined);
+      // Controle: a leitura enxerga a folha, a fonte e o ícone.
+      const lidos = enderecos.map((endereco) => new URL(endereco, aberta).pathname);
+      for (const esperado of ["/css/site.css", "/fontes/literata.woff2", "/favicon.svg"]) {
+        assert.ok(lidos.includes(esperado), `${esperado} não foi encontrado no HTML`);
+      }
+      const deFora = enderecos.filter((endereco) => acharArquivo(endereco, aberta) === null);
+      assert.deepEqual(deFora, []);
+    });
+
+    it("não há script, estilo nem evento escrito no HTML", () => {
+      const escritos = marcas.filter(
+        ({ nome, atributos }) =>
+          nome === "style" ||
+          (nome === "script" && !atributos["src"]) ||
+          Object.keys(atributos).some((atributo) => atributo === "style" || /^on/.test(atributo)),
+      );
+      assert.deepEqual(escritos, []);
+    });
+
+    it("cita os ícones e o manifesto, cada um com o tamanho que tem", () => {
+      const citados = marcas
+        .filter(
+          ({ nome, atributos }) => nome === "link" && /icon|manifest/.test(atributos["rel"] ?? ""),
+        )
+        .map(({ atributos: { rel, href = "", sizes } }) => {
+          return [rel, new URL(href, aberta).pathname, sizes];
+        });
+      assert.deepEqual(citados, [
+        ["icon", "/favicon.ico", "16x16 32x32 48x48"],
+        ["icon", "/favicon.svg", undefined],
+        ["apple-touch-icon", "/apple-touch-icon.png", undefined],
+        ["manifest", "/site.webmanifest", undefined],
+      ]);
+    });
+  });
+
+  describe(`links do ${arquivo}`, () => {
+    const links = marcas.filter(({ nome }) => nome === "a").map(({ atributos }) => atributos);
+    const paraFora = links.filter(({ href }) => href !== inicio);
+
+    it("só levam ao começo da página ou ao repositório", () => {
+      const doRepositorio = paraFora.filter(
+        ({ href }) => href === REPOSITORIO || href === `${REPOSITORIO}/blob/main/LICENSE`,
+      );
+      assert.deepEqual(doRepositorio, paraFora);
+      // O nome no cabeçalho e, na página de erro, também o botão.
+      assert.equal(links.length - paraFora.length, arquivo === "404.html" ? 2 : 1);
+      assert.equal(paraFora.length, arquivo === "404.html" ? 2 : 4);
+    });
+
+    it("os que saem abrem em nova aba e avisam disso ao leitor de tela", () => {
+      for (const { target, rel } of paraFora) {
+        assert.deepEqual({ target, rel }, { target: "_blank", rel: "noopener" });
+      }
+      const avisos = html.match(/<span class="oculto-visual">&nbsp;\(abre em nova aba\)<\/span>/g);
+      assert.equal(avisos?.length, paraFora.length);
+    });
+  });
+}
+
+describe("site.css", () => {
+  it("todo arquivo citado é da própria página", () => {
     const enderecos = [...css.matchAll(/url\("?([^")]+)"?\)/g)].map(
       ([, endereco = ""]) => endereco,
     );
     assert.ok(enderecos.includes("../img/planilha.svg"), "a leitura não achou o desenho do cartão");
-    const deFora = enderecos.filter((e) => !ehDaPagina(e, new URL("css/site.css", PUBLIC)));
+    const folha = new URL("/css/site.css", SITE);
+    const deFora = enderecos.filter((endereco) => acharArquivo(endereco, folha) === null);
     assert.deepEqual(deFora, []);
     assert.doesNotMatch(css, /@import/);
   });
+});
 
-  it("não há script, estilo nem evento escrito no HTML", () => {
-    const escritos = marcas.filter(
-      ({ nome, atributos }) =>
-        nome === "style" ||
-        (nome === "script" && !atributos["src"]) ||
-        Object.keys(atributos).some((atributo) => atributo === "style" || /^on/.test(atributo)),
+describe("404.html", () => {
+  it("não usa script e fica fora das buscas", () => {
+    assert.deepEqual(
+      ERRO.marcas.filter(({ nome }) => nome === "script"),
+      [],
     );
-    assert.deepEqual(escritos, []);
+    const robos = ERRO.marcas.filter(({ atributos }) => atributos["name"] === "robots");
+    assert.deepEqual(
+      robos.map(({ atributos }) => atributos["content"]),
+      ["noindex"],
+    );
   });
 });
 
-describe("links da página", () => {
-  const links = marcas.filter(({ nome }) => nome === "a").map(({ atributos }) => atributos);
-  const paraFora = links.filter(({ href }) => href !== "./");
-
-  it("só levam ao começo da página ou ao repositório", () => {
-    assert.equal(links.length - paraFora.length, 1);
-    assert.deepEqual(
-      paraFora.map(({ href }) => href),
-      [REPOSITORIO, REPOSITORIO, REPOSITORIO, `${REPOSITORIO}/blob/main/LICENSE`],
-    );
+describe("ícones", () => {
+  it("o favicon.ico tem os três tamanhos anunciados", () => {
+    assert.deepEqual(lerIco(lerCitado("/favicon.ico", COMECO.aberta)), ["16x16", "32x32", "48x48"]);
   });
 
-  it("os que saem abrem em nova aba e avisam disso ao leitor de tela", () => {
-    for (const { target, rel } of paraFora) {
-      assert.deepEqual({ target, rel }, { target: "_blank", rel: "noopener" });
-    }
-    const avisos = html.match(/<span class="oculto-visual">&nbsp;\(abre em nova aba\)<\/span>/g);
-    assert.equal(avisos?.length, paraFora.length);
+  it("o do iPhone tem 180 px e nenhuma transparência, que sairia preta", () => {
+    assert.deepEqual(lerPng(lerCitado("/apple-touch-icon.png", COMECO.aberta)), {
+      tamanho: "180x180",
+      transparente: false,
+    });
+  });
+
+  it("os do manifesto têm o tamanho anunciado, e só o recortável é um quadrado cheio", () => {
+    const endereco = new URL("/site.webmanifest", SITE);
+    const manifesto = JSON.parse(lerCitado(endereco.href, endereco).toString("utf8"));
+    /** @type {{ src: string, sizes: string, type: string, purpose?: string }[]} */
+    const icones = manifesto.icons;
+    const lidos = icones.map(({ src, sizes, type, purpose = "any" }) => {
+      const { tamanho, transparente } = lerPng(lerCitado(src, endereco));
+      assert.deepEqual([sizes, type], [tamanho, "image/png"]);
+      return [purpose, tamanho, transparente];
+    });
+    assert.deepEqual(lidos, [
+      ["any", "192x192", true],
+      ["any", "512x512", true],
+      ["maskable", "512x512", false],
+    ]);
+    // Sem internet a página não abre: ela não se oferece como aplicativo instalado.
+    assert.equal(manifesto.display, "browser");
+    assert.equal(new URL(manifesto.start_url, endereco).pathname, "/");
+  });
+});
+
+describe("link compartilhado", () => {
+  /** @type {Record<string, string | undefined>} */
+  const dados = Object.fromEntries(
+    COMECO.marcas
+      .filter(({ nome }) => nome === "meta")
+      .map(({ atributos }) => [atributos["property"] ?? atributos["name"], atributos["content"]]),
+  );
+
+  it("mostra o título e a descrição da própria página", () => {
+    const titulo = COMECO.html.match(/<title>([^<]+)<\/title>/)?.[1];
+    assert.equal(titulo, "Rastrodado: encontre CPF, e-mail e telefone em planilhas");
+    assert.equal(dados["og:title"], titulo);
+    assert.ok(dados["description"]?.startsWith("Veja em quais colunas"));
+    assert.equal(dados["og:description"], dados["description"]);
+  });
+
+  it("mostra a imagem social, com o tamanho anunciado e uma descrição", () => {
+    // Pela raiz e sem domínio, como decide o ADR-10 da spec 004.
+    assert.equal(dados["og:image"], "/img/social.png");
+    const { tamanho } = lerPng(lerCitado("/img/social.png", COMECO.aberta));
+    assert.equal(tamanho, "1280x640");
+    assert.equal(`${dados["og:image:width"]}x${dados["og:image:height"]}`, tamanho);
+    assert.match(dados["og:image:alt"] ?? "", /^Sua planilha tem dados de quantas pessoas\?/);
+    assert.equal(dados["twitter:card"], "summary_large_image");
   });
 });

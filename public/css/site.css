@@ -98,7 +98,8 @@ html.serve #sem-suporte {
   display: none;
 }
 
-/* A faixa da mensagem vai até o rodapé. */
+/* A faixa da mensagem vai até o rodapé. A 404.html não tem script e, por isso, nunca tem a classe:
+   esta regra e as cores abaixo valem também para ela. */
 html:not(.serve) main {
   display: grid;
 }
@@ -188,7 +189,8 @@ a {
   text-underline-offset: 3px;
 }
 
-a:hover {
+/* O botão fica de fora: na faixa, herdar a cor o deixaria branco sobre lavanda. */
+a:not(.button):hover {
   color: inherit;
 }
 
@@ -239,12 +241,14 @@ a:hover {
   white-space: nowrap;
 }
 
-button {
+button,
+a.button {
   min-height: 2.75rem;
   padding: 0.5rem 1.25rem;
   border-radius: 999px;
   font-size: var(--text-6);
   font-weight: 600;
+  text-decoration: none;
 }
 
 button.large {
@@ -255,6 +259,14 @@ button.large {
 
 button.outline {
   border-color: var(--input);
+}
+
+/* Os botões do fim de uma mensagem. */
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
 }
 
 table {
@@ -377,6 +389,10 @@ body > header {
 
 .mensagem > p {
   max-width: 44rem;
+}
+
+.mensagem .acoes {
+  margin-top: 0.75rem;
 }
 
 .rodape {
@@ -612,6 +628,10 @@ body > header {
 
   .mensagem {
     padding-block: 1.25rem 2.25rem;
+  }
+
+  .acoes > a.button {
+    width: 100%;
   }
 
   .cartao {

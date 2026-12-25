@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 /** @import { AddressInfo } from "node:net" */
 
 const PUBLIC = fileURLToPath(new URL("../public", import.meta.url));
+const PAGINA_DE_ERRO = join(PUBLIC, "404.html");
 
 // Só esta máquina: em `0.0.0.0`, qualquer aparelho da rede abriria a página.
 const ENDERECO = "127.0.0.1";
@@ -27,9 +28,12 @@ const PORTA = 8000;
 const TIPOS = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
+  ".ico": "image/x-icon",
   ".js": "text/javascript; charset=utf-8",
+  ".png": "image/png",
   ".svg": "image/svg+xml",
   ".txt": "text/plain; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".woff2": "font/woff2",
 };
 
@@ -81,8 +85,8 @@ export const servir = async (porta = PORTA) => {
     const arquivo = acharArquivo(pedido.url ?? "/");
     const conteudo = await lerSeExiste(arquivo);
     if (arquivo === null || conteudo === null) {
-      resposta.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-      resposta.end("Página não encontrada\n");
+      resposta.writeHead(404, { "Content-Type": TIPOS[".html"] });
+      resposta.end(await readFile(PAGINA_DE_ERRO));
       return;
     }
     resposta.writeHead(200, {

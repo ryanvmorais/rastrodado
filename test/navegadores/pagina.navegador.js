@@ -24,6 +24,10 @@ const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 const COMECO = "Encontre CPFs, e-mails e telefones na sua planilha e saiba de quantas pessoas são";
 const SEM_SUPORTE = "A página não funciona neste navegador";
+const NAO_ENCONTRADA = "Página não encontrada";
+
+// Não existe, e tem pastas: um caminho relativo da página de erro não acharia nada a partir daqui.
+const ENDERECO_ERRADO = "pasta/que/nao-existe";
 
 /** @type {("light" | "dark")[]} */
 const TEMAS = ["light", "dark"];
@@ -93,10 +97,11 @@ for (const { nome, motor } of NAVEGADORES) {
      * @param {import("node:test").TestContext} t O teste.
      * @param {BrowserContextOptions} [opcoes] O tema, a largura e o JavaScript.
      * @param {(pagina: Page) => Promise<unknown>} [preparar] O que fazer antes de abrir.
+     * @param {string} [caminho] O que abrir, a partir da raiz; sem ele, o começo da página.
      * @returns {Promise<{ pagina: Page, pedidos: string[], erros: string[] }>} A página, os endereços
      *   pedidos e os erros que o navegador escreveu.
      */
-    const abrir = async (t, opcoes = {}, preparar = async () => {}) => {
+    const abrir = async (t, opcoes = {}, preparar = async () => {}, caminho = "") => {
       const sessao = await navegador.newContext(opcoes);
       t.after(() => sessao.close());
       const pagina = await sessao.newPage();
@@ -118,7 +123,7 @@ for (const { nome, motor } of NAVEGADORES) {
         });
       }, RECUSAS);
       await preparar(pagina);
-      await pagina.goto(endereco);
+      await pagina.goto(endereco + caminho);
       return { pagina, pedidos, erros };
     };
 
@@ -191,6 +196,53 @@ for (const { nome, motor } of NAVEGADORES) {
       await conferirTitulo(pagina, SEM_SUPORTE);
     });
 
+    for (const javaScriptEnabled of [true, false]) {
+      const comOuSem = javaScriptEnabled ? "com" : "sem";
+      it(`um endereço errado mostra a página de erro, ${comOuSem} JavaScript`, async (t) => {
+        const { pagina, pedidos } = await abrir(
+          t,
+          { javaScriptEnabled },
+          undefined,
+          ENDERECO_ERRADO,
+        );
+        await conferirTitulo(pagina, NAO_ENCONTRADA);
+        assert.equal(await pagina.title(), "Página não encontrada | Rastrodado");
+        // A folha e o desenho chegaram, e só da própria página.
+        const faixa = pagina.locator(".faixa");
+        assert.equal(
+          await faixa.evaluate((no) => getComputedStyle(no).color),
+          "rgb(255, 255, 255)",
+        );
+        const largura = await pagina
+          .locator(".marca img")
+          .evaluate((no) => /** @type {HTMLImageElement} */ (no).naturalWidth);
+        assert.ok(largura > 0);
+        assert.deepEqual(
+          pedidos.filter((pedido) => !pedido.startsWith(endereco)),
+          [],
+        );
+        await pagina.getByRole("link", { name: "Ir para a análise de planilhas" }).click();
+        await pagina.waitForURL(endereco);
+        await conferirTitulo(pagina, javaScriptEnabled ? COMECO : SEM_SUPORTE);
+      });
+    }
+
+    it("a página de erro abre sem nenhum erro da CSP", async (t) => {
+      // Pelo arquivo, que responde 200: o Chromium escreve como erro todo endereço com 404.
+      const { pagina, erros } = await abrir(t, {}, undefined, "404.html");
+      await conferirTitulo(pagina, NAO_ENCONTRADA);
+      assert.deepEqual(erros, []);
+      assert.deepEqual(await lerRecusas(pagina), []);
+    });
+
+    it("o botão da página de erro continua legível com o mouse em cima", async (t) => {
+      const { pagina } = await abrir(t, {}, undefined, ENDERECO_ERRADO);
+      const botao = pagina.locator("a.button");
+      await botao.hover();
+      const cor = await botao.evaluate((no) => getComputedStyle(no).color);
+      assert.equal(cor, "rgb(58, 33, 117)");
+    });
+
     for (const tema of TEMAS) {
       it(`num navegador sem light-dark(), a mensagem tem as mesmas cores (${tema})`, async (t) => {
         const novo = await abrir(t, { colorScheme: tema }, semDescompactacao);
@@ -218,15 +270,21 @@ for (const { nome, motor } of NAVEGADORES) {
         );
       });
 
-      for (const [parte, preparar] of /** @type {const} */ ([
-        ["o começo", async () => {}],
-        ["a mensagem", semDescompactacao],
+      for (const [parte, preparar, caminho] of /** @type {const} */ ([
+        ["o começo", async () => {}, ""],
+        ["a mensagem", semDescompactacao, ""],
+        ["a página de erro", async () => {}, ENDERECO_ERRADO],
       ])) {
         it(`o axe não acha falha: ${parte} (${tema})`, async (t) => {
-          const { pagina } = await abrir(t, { colorScheme: tema }, async (nova) => {
-            await preparar(nova);
-            await nova.addInitScript({ path: AXE });
-          });
+          const { pagina } = await abrir(
+            t,
+            { colorScheme: tema },
+            async (nova) => {
+              await preparar(nova);
+              await nova.addInitScript({ path: AXE });
+            },
+            caminho,
+          );
           for (const width of [390, 1280]) {
             await pagina.setViewportSize({ width, height: 800 });
             const { falhas, conferidas } = await pagina.evaluate(async () => {
@@ -247,19 +305,26 @@ for (const { nome, motor } of NAVEGADORES) {
       }
     }
 
-    it("não rola para o lado em nenhuma largura", async (t) => {
-      const { pagina } = await abrir(t);
-      for (const width of LARGURAS) {
-        await pagina.setViewportSize({ width, height: 800 });
-        // O `overflow-x: clip` do corpo esconderia a sobra: cada elemento é medido.
-        const sobras = await pagina.evaluate(() =>
-          [...document.querySelectorAll("body *")]
-            .filter((no) => !no.closest(".oculto-visual"))
-            .filter((no) => no.getBoundingClientRect().right > document.documentElement.clientWidth)
-            .map((no) => no.outerHTML.slice(0, 80)),
-        );
-        assert.deepEqual(sobras, [], `a ${width} px`);
-      }
-    });
+    for (const [parte, caminho] of [
+      ["o começo", ""],
+      ["a página de erro", ENDERECO_ERRADO],
+    ]) {
+      it(`não rola para o lado em nenhuma largura: ${parte}`, async (t) => {
+        const { pagina } = await abrir(t, {}, undefined, caminho);
+        for (const width of LARGURAS) {
+          await pagina.setViewportSize({ width, height: 800 });
+          // O `overflow-x: clip` do corpo esconderia a sobra: cada elemento é medido.
+          const sobras = await pagina.evaluate(() =>
+            [...document.querySelectorAll("body *")]
+              .filter((no) => !no.closest(".oculto-visual"))
+              .filter(
+                (no) => no.getBoundingClientRect().right > document.documentElement.clientWidth,
+              )
+              .map((no) => no.outerHTML.slice(0, 80)),
+          );
+          assert.deepEqual(sobras, [], `a ${width} px`);
+        }
+      });
+    }
   });
 }

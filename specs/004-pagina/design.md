@@ -469,9 +469,12 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 
 1. **Sem o `<noscript>`, uma regra só decide entre o começo e a mensagem (RF-16).** O texto aprovado previa duas trocas: um `<noscript>` com o JavaScript desligado e o `conferir-navegador.js` num navegador antigo. O HTML traz os dois blocos, e o `site.css` mostra a mensagem enquanto o `<html>` não tem a classe `serve`, que o script põe quando o navegador tem tudo. A mesma regra atende os dois casos, e também o script que não carregou. O que a pessoa vê é o que foi aprovado.
 2. **O worker de módulo não é conferido à parte (RF-16).** Não há como saber se o navegador o aceita sem criar um worker, e a página não cria um só para isso. O `light-dark()` é mais novo do que ele nos três navegadores: quem tem um tem o outro.
+3. **O botão da página de erro mantém a cor do texto com o mouse em cima (RNF-06).** No desenho de referência, a regra que faz o link herdar a cor alcançava também o botão, que ficava com texto branco sobre lavanda, com contraste de 1,4:1. O `site.css` deixa o botão fora dela, e o contraste é de 8,9:1 no tema claro e de 8,6:1 no escuro.
 
 ## Notas de implementação
 
 - **Etapa 1, a fonte dos títulos:** o arquivo da Literata é o variável, de 400 a 700, com 86 KB, embora a página só use o peso 600. O arquivo só com esse peso tem 50 KB, mas as larguras das letras mudam 0,1%, e o título deixa de ser igual ao desenho de referência.
 - **Etapa 1, a CSP nos testes:** o Firefox não entrega ao teste, pelo console, o que a CSP recusou. Os testes contam as recusas pelo evento `securitypolicyviolation`.
 - **PR 1a, a comparação com o desenho:** o começo e a mensagem de navegador sem suporte não têm nenhuma diferença em 20 comparações, com 390, 720, 900, 1024 e 1280 px, nos dois temas.
+- **PR 1b, a comparação com o desenho:** a página de erro não tem nenhuma diferença em 10 comparações, nas mesmas larguras e temas. Os ícones e a imagem social foram comparados ponto a ponto com o desenho e são iguais.
+- **PR 1b, a página de erro nos testes:** o Chromium escreve no console, como erro, todo endereço que responde 404. O teste que não aceita nenhum erro abre a página pelo arquivo, `/404.html`, que responde 200; os outros a abrem num endereço que não existe.

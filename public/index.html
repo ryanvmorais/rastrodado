@@ -26,7 +26,29 @@
       name="description"
       content="Veja em quais colunas estão e de quantas pessoas são. Grátis, sem cadastro e sem enviar o arquivo."
     />
+    <!-- O que aparece quando alguém cola o link numa conversa. Vários serviços só mostram a imagem com
+         o endereço completo, que a página ainda não tem (ADR-10 da spec 004). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Rastrodado" />
+    <meta property="og:title" content="Rastrodado: encontre CPF, e-mail e telefone em planilhas" />
+    <meta
+      property="og:description"
+      content="Veja em quais colunas estão e de quantas pessoas são. Grátis, sem cadastro e sem enviar o arquivo."
+    />
+    <meta property="og:image" content="/img/social.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="Sua planilha tem dados de quantas pessoas? Descubra sem enviar o arquivo. É grátis. Ao lado, uma planilha com as colunas de CPF e de e-mail marcadas e a etiqueta 391 pessoas."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- O .ico é para o navegador que não lê ícone em SVG; os outros escolhem o SVG. -->
+    <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
     <!-- O crossorigin é exigido na pré-carga de fonte, mesmo da própria origem: sem ele, o navegador
          a baixa duas vezes. -->
     <link rel="preload" href="fontes/literata.woff2" as="font" type="font/woff2" crossorigin />

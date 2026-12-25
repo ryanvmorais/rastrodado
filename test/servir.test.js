@@ -74,6 +74,9 @@ describe("servir", () => {
     ["/css/site.css", "text/css; charset=utf-8"],
     ["/js/motor/digitos.js?vez=2", "text/javascript; charset=utf-8"],
     ["/favicon.svg", "image/svg+xml"],
+    ["/favicon.ico", "image/x-icon"],
+    ["/apple-touch-icon.png", "image/png"],
+    ["/site.webmanifest", "application/manifest+json; charset=utf-8"],
     ["/fontes/source-sans-3.woff2", "font/woff2"],
   ]) {
     it(`entrega ${caminho} como ${tipo}`, async () => {
@@ -83,9 +86,10 @@ describe("servir", () => {
   }
 
   for (const caminho of ["/nao-existe", "/css", "/css/", "/%", "/index.html%00.js"]) {
-    it(`responde 404 em ${caminho}`, async () => {
-      const { codigo, corpo } = await pedir(caminho);
-      assert.deepEqual([codigo, corpo], [404, "Página não encontrada\n"]);
+    it(`responde 404 em ${caminho}, com a página de erro`, async () => {
+      const { codigo, tipo, corpo } = await pedir(caminho);
+      assert.deepEqual([codigo, tipo], [404, "text/html; charset=utf-8"]);
+      assert.equal(corpo, readFileSync(new URL("../public/404.html", import.meta.url), "utf8"));
     });
   }
 
