@@ -110,13 +110,13 @@ Entrega: o resultado sai em texto, sem nenhum valor, e quem não tem planilha à
 - [x] `resumo.js`: o texto com o total, a base, as colunas, os avisos, as recusas e a ressalva, e o nome de arquivo com dado trocado pela posição. — RF-17
 - [x] `pagina.js` e `telas.js`: "Copiar resumo", a confirmação e o campo de texto quando o navegador recusa a cópia. — RF-17, RNF-06
 - [x] `test/pagina/resumo.test.js`: cada situação das etapas anteriores, e nenhum valor plantado, com o controle positivo. — RF-17, RF-18
-- [ ] `exemplo.js`: a planilha montada na memória, com os documentos calculados. — RF-03, RNF-12, ADR-5
-- [ ] `test/pagina/exemplo.test.js`: o resultado do exemplo é o do trecho da página inicial, e o segundo leitor de XLSX dos testes também o abre. — RF-01, RF-03
+- [x] `exemplo.js`: a planilha montada na memória, com os documentos calculados. — RF-03, RNF-12, ADR-5
+- [x] `test/pagina/exemplo.test.js`: o resultado do exemplo é o do trecho da página inicial, e o segundo leitor de XLSX dos testes também o abre. — RF-01, RF-03
 - [x] `test/navegadores/pagina-analise.navegador.js`: a cópia conferida pela colagem e a cópia recusada. — RF-17
-- [ ] `test/navegadores/pagina-analise.navegador.js`: o exemplo marcado na tela e no resumo. — RF-03, RF-17
+- [x] `test/navegadores/pagina-analise.navegador.js`: o exemplo marcado na tela e no resumo. — RF-03, RF-17
 - [x] Cópia recusada igual ao desenho de referência. — RNF-06, RNF-11
-- [ ] Resultado do exemplo igual ao desenho de referência. — RNF-06, RNF-11
-- [ ] Portão.
+- [x] Resultado do exemplo igual ao desenho de referência. — RNF-06, RNF-11
+- [x] Portão: verde em 2026-12-25, com 1829 testes no Node e 366 nos três navegadores.
 
 ## Etapa 7 — Planilha enorme e conferência à mão
 
