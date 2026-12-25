@@ -1,3 +1,7 @@
 # --- 1. GERADOS ---
 # O lockfile é escrito pelo pnpm. O que está no .gitignore o Prettier já pula por conta própria.
 pnpm-lock.yaml
+
+# --- 2. DE FORA ---
+# O recorte do Oat fica como veio, para se comparar com o original.
+public/css/oat.css

@@ -1,0 +1,265 @@
+/**
+ * @file A página no Chromium, no Firefox e no WebKit, servida pelo `scripts/servir.mjs`.
+ *
+ * Confere o que só o navegador mostra: a CSP em vigor, as fontes, a mensagem para quem está sem
+ * JavaScript ou num navegador antigo, a acessibilidade e as larguras.
+ *
+ * O nome não termina em `.test.js` de propósito: `pnpm test` não pede navegador instalado. Este
+ * arquivo roda com `pnpm test:navegadores`.
+ */
+
+// @ts-check
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { after, before, describe, it } from "node:test";
+
+import { servir } from "../../scripts/servir.mjs";
+import { NAVEGADORES } from "../ajudas/abrir-navegador.js";
+
+/** @import { Server } from "node:http" */
+/** @import { Browser, BrowserContextOptions, Page } from "playwright" */
+
+const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+
+const COMECO = "Encontre CPFs, e-mails e telefones na sua planilha e saiba de quantas pessoas são";
+const SEM_SUPORTE = "A página não funciona neste navegador";
+
+/** @type {("light" | "dark")[]} */
+const TEMAS = ["light", "dark"];
+
+// A menor que a página atende, as duas do desenho e as vizinhas de cada quebra do leiaute.
+const LARGURAS = [360, 390, 719, 720, 899, 900, 1280, 1440];
+
+// Onde a página aberta guarda o que a CSP recusou, para o teste ler.
+const RECUSAS = "recusasDaCsp";
+
+/**
+ * Lê o que a CSP recusou desde que a página começou a abrir. O evento é usado no lugar do console
+ * porque o Firefox não conta ali as recusas.
+ *
+ * @param {Page} pagina A página aberta.
+ * @returns {Promise<string[]>} A diretiva de cada recusa.
+ */
+const lerRecusas = (pagina) => pagina.evaluate((nome) => Reflect.get(globalThis, nome), RECUSAS);
+
+/**
+ * Lê as cores que o navegador calculou para as partes da mensagem.
+ *
+ * @param {Page} pagina A página, com a mensagem à vista.
+ * @returns {Promise<string[]>} O fundo e o texto da página e da faixa, e a linha do rodapé.
+ */
+const lerCores = async (pagina) => {
+  const corpo = pagina.locator("body");
+  const faixa = pagina.locator("#sem-suporte");
+  const rodape = pagina.locator("footer");
+  /** @type {[import("playwright").Locator, string][]} */
+  const partes = [
+    [corpo, "background-color"],
+    [corpo, "color"],
+    [faixa, "background-color"],
+    [faixa, "color"],
+    [rodape, "border-top-color"],
+  ];
+  return Promise.all(
+    partes.map(([parte, propriedade]) =>
+      parte.evaluate((no, nome) => getComputedStyle(no).getPropertyValue(nome), propriedade),
+    ),
+  );
+};
+
+for (const { nome, motor } of NAVEGADORES) {
+  describe(`a página no ${nome}`, () => {
+    /** @type {Server} */
+    let servidor;
+    /** @type {string} */
+    let endereco;
+    /** @type {Browser} */
+    let navegador;
+
+    before(async () => {
+      ({ servidor, endereco } = await servir(0));
+      navegador = await motor.launch();
+    });
+
+    after(async () => {
+      await navegador?.close();
+      servidor?.close();
+    });
+
+    /**
+     * Abre a página numa sessão nova, que fecha com o teste.
+     *
+     * @param {import("node:test").TestContext} t O teste.
+     * @param {BrowserContextOptions} [opcoes] O tema, a largura e o JavaScript.
+     * @param {(pagina: Page) => Promise<unknown>} [preparar] O que fazer antes de abrir.
+     * @returns {Promise<{ pagina: Page, pedidos: string[], erros: string[] }>} A página, os endereços
+     *   pedidos e os erros que o navegador escreveu.
+     */
+    const abrir = async (t, opcoes = {}, preparar = async () => {}) => {
+      const sessao = await navegador.newContext(opcoes);
+      t.after(() => sessao.close());
+      const pagina = await sessao.newPage();
+      /** @type {string[]} */
+      const pedidos = [];
+      /** @type {string[]} */
+      const erros = [];
+      pagina.on("request", (pedido) => pedidos.push(pedido.url()));
+      pagina.on("pageerror", (erro) => erros.push(erro.message));
+      pagina.on("console", (msg) => {
+        if (msg.type() === "error" || msg.type() === "warning") erros.push(msg.text());
+      });
+      await pagina.addInitScript((nome) => {
+        /** @type {string[]} */
+        const recusas = [];
+        Reflect.set(globalThis, nome, recusas);
+        document.addEventListener("securitypolicyviolation", (evento) => {
+          recusas.push(evento.effectiveDirective);
+        });
+      }, RECUSAS);
+      await preparar(pagina);
+      await pagina.goto(endereco);
+      return { pagina, pedidos, erros };
+    };
+
+    /**
+     * Tira do navegador um recurso de que a página precisa, antes de ela abrir.
+     *
+     * @param {Page} pagina A página.
+     * @returns {Promise<unknown>} Quando o recurso não existe mais.
+     */
+    const semDescompactacao = (pagina) =>
+      pagina.addInitScript(() => Reflect.deleteProperty(globalThis, "DecompressionStream"));
+
+    /**
+     * Confere o título à vista, que diz qual das duas partes a página mostra.
+     *
+     * @param {Page} pagina A página aberta.
+     * @param {string} titulo O título esperado.
+     */
+    const conferirTitulo = async (pagina, titulo) => {
+      const vistos = await pagina.locator("h1:visible").allInnerTexts();
+      assert.deepEqual(vistos, [titulo]);
+    };
+
+    it("mostra o começo, só com arquivos da própria página e sem nenhum erro", async (t) => {
+      const { pagina, pedidos, erros } = await abrir(t);
+      await conferirTitulo(pagina, COMECO);
+      const fontes = await pagina.evaluate(async () => {
+        await document.fonts.ready;
+        return [...document.fonts].map((f) => `${f.family.replaceAll('"', "")}: ${f.status}`);
+      });
+      assert.deepEqual(fontes.sort(), ["Literata: loaded", "Source Sans 3: loaded"]);
+      assert.deepEqual(
+        pedidos.filter((pedido) => !pedido.startsWith(endereco)),
+        [],
+      );
+      // Controle: os pedidos foram mesmo anotados.
+      assert.ok(pedidos.includes(`${endereco}css/site.css`));
+      assert.deepEqual(erros, []);
+      assert.deepEqual(await lerRecusas(pagina), []);
+    });
+
+    it("a CSP barra uma conexão, e a recusa é anotada", async (t) => {
+      const { pagina, pedidos } = await abrir(t);
+      const antes = pedidos.length;
+      const saiu = await pagina.evaluate(async () => {
+        const recusa = new Promise((resolve) => {
+          document.addEventListener("securitypolicyviolation", resolve, { once: true });
+        });
+        const chegou = await fetch("/favicon.svg?tentativa").then(
+          () => true,
+          () => false,
+        );
+        // Se a conexão passou, não há recusa a esperar.
+        if (!chegou) await recusa;
+        return chegou;
+      });
+      assert.equal(saiu, false);
+      assert.deepEqual(await lerRecusas(pagina), ["connect-src"]);
+      assert.equal(pedidos.length, antes);
+    });
+
+    it("com o JavaScript desligado, diz que não funciona ali e onde funciona", async (t) => {
+      const { pagina } = await abrir(t, { javaScriptEnabled: false });
+      await conferirTitulo(pagina, SEM_SUPORTE);
+      assert.ok(await pagina.getByText("Funciona no Chrome 123").isVisible());
+    });
+
+    it("sem um recurso de que precisa, mostra a mesma mensagem", async (t) => {
+      const { pagina } = await abrir(t, {}, semDescompactacao);
+      await conferirTitulo(pagina, SEM_SUPORTE);
+    });
+
+    for (const tema of TEMAS) {
+      it(`num navegador sem light-dark(), a mensagem tem as mesmas cores (${tema})`, async (t) => {
+        const novo = await abrir(t, { colorScheme: tema }, semDescompactacao);
+        // O navegador antigo descarta a função que não conhece: um nome que não existe tem o mesmo
+        // efeito.
+        const antigo = await abrir(t, { colorScheme: tema }, async (pagina) => {
+          await pagina.addInitScript(() => {
+            CSS.supports = () => false;
+          });
+          await pagina.route("**/*.css", async (rota) => {
+            const resposta = await rota.fetch();
+            const folha = await resposta.text();
+            await rota.fulfill({ response: resposta, body: folha.replaceAll("light-dark(", "x(") });
+          });
+        });
+        await conferirTitulo(antigo.pagina, SEM_SUPORTE);
+        const cores = await lerCores(antigo.pagina);
+        assert.deepEqual(cores, await lerCores(novo.pagina));
+        // As cores do desenho, para as duas não errarem juntas.
+        assert.deepEqual(
+          cores.slice(0, 3),
+          tema === "light"
+            ? ["rgb(255, 255, 255)", "rgb(29, 24, 48)", "rgb(75, 46, 145)"]
+            : ["rgb(19, 16, 28)", "rgb(240, 237, 248)", "rgb(51, 32, 106)"],
+        );
+      });
+
+      for (const [parte, preparar] of /** @type {const} */ ([
+        ["o começo", async () => {}],
+        ["a mensagem", semDescompactacao],
+      ])) {
+        it(`o axe não acha falha: ${parte} (${tema})`, async (t) => {
+          const { pagina } = await abrir(t, { colorScheme: tema }, async (nova) => {
+            await preparar(nova);
+            await nova.addInitScript({ path: AXE });
+          });
+          for (const width of [390, 1280]) {
+            await pagina.setViewportSize({ width, height: 800 });
+            const { falhas, conferidas } = await pagina.evaluate(async () => {
+              const { axe } = /** @type {{ axe: typeof import("axe-core") }} */ (
+                /** @type {unknown} */ (globalThis)
+              );
+              const { violations, passes } = await axe.run();
+              return {
+                falhas: violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`),
+                conferidas: passes.map(({ id }) => id),
+              };
+            });
+            assert.deepEqual(falhas, [], `a ${width} px`);
+            // Controle: o axe mediu mesmo o contraste.
+            assert.ok(conferidas.includes("color-contrast"));
+          }
+        });
+      }
+    }
+
+    it("não rola para o lado em nenhuma largura", async (t) => {
+      const { pagina } = await abrir(t);
+      for (const width of LARGURAS) {
+        await pagina.setViewportSize({ width, height: 800 });
+        // O `overflow-x: clip` do corpo esconderia a sobra: cada elemento é medido.
+        const sobras = await pagina.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter((no) => !no.closest(".oculto-visual"))
+            .filter((no) => no.getBoundingClientRect().right > document.documentElement.clientWidth)
+            .map((no) => no.outerHTML.slice(0, 80)),
+        );
+        assert.deepEqual(sobras, [], `a ${width} px`);
+      }
+    });
+  });
+}

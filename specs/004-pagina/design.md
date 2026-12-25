@@ -1,6 +1,6 @@
 ---
 feature: Página que analisa planilhas no navegador e mostra onde há dado pessoal e de quantas pessoas
-status: aprovado
+status: em andamento
 date: 2026-12-24
 related:
   - 004-pagina/requirements.md
@@ -464,3 +464,14 @@ Nenhum teste chama as funções que montam as telas nem as mensagens do worker.
 ### Conferência à mão
 
 As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celular real, o ícone na tela inicial de um celular e a comparação de cada tela com o desenho de referência, a 390 e 1280 px, nos dois temas. As notas de implementação registram os resultados.
+
+## Desvios
+
+1. **Sem o `<noscript>`, uma regra só decide entre o começo e a mensagem (RF-16).** O texto aprovado previa duas trocas: um `<noscript>` com o JavaScript desligado e o `conferir-navegador.js` num navegador antigo. O HTML traz os dois blocos, e o `site.css` mostra a mensagem enquanto o `<html>` não tem a classe `serve`, que o script põe quando o navegador tem tudo. A mesma regra atende os dois casos, e também o script que não carregou. O que a pessoa vê é o que foi aprovado.
+2. **O worker de módulo não é conferido à parte (RF-16).** Não há como saber se o navegador o aceita sem criar um worker, e a página não cria um só para isso. O `light-dark()` é mais novo do que ele nos três navegadores: quem tem um tem o outro.
+
+## Notas de implementação
+
+- **Etapa 1, a fonte dos títulos:** o arquivo da Literata é o variável, de 400 a 700, com 86 KB, embora a página só use o peso 600. O arquivo só com esse peso tem 50 KB, mas as larguras das letras mudam 0,1%, e o título deixa de ser igual ao desenho de referência.
+- **Etapa 1, a CSP nos testes:** o Firefox não entrega ao teste, pelo console, o que a CSP recusou. Os testes contam as recusas pelo evento `securitypolicyviolation`.
+- **PR 1a, a comparação com o desenho:** o começo e a mensagem de navegador sem suporte não têm nenhuma diferença em 20 comparações, com 390, 720, 900, 1024 e 1280 px, nos dois temas.

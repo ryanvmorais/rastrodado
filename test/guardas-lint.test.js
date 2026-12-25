@@ -295,6 +295,26 @@ describe("guardas do lint: o que o motor pode usar (RF-07)", () => {
 });
 
 // ---------------------------------------------------------------------------
+// A SINTAXE DO CONFERIR-NAVEGADOR
+// Um navegador antigo descarta o arquivo inteiro na primeira sintaxe que não conhece.
+// ---------------------------------------------------------------------------
+
+describe("guardas do lint: o conferir-navegador.js roda em navegador antigo", () => {
+  const caminho = "public/js/conferir-navegador.js";
+
+  it("aceita a sintaxe antiga", async () => {
+    assert.deepEqual(await lintar("(function () { var a = 1; return a; })();", caminho), []);
+  });
+
+  for (const trecho of ["const a = 1;", "(() => 1)();", "import './outro.js';", "window?.CSS;"]) {
+    it(`recusa: ${trecho}`, async () => {
+      // Sem regra: é o erro de quem lê a sintaxe.
+      assert.deepEqual(resumir(await lintar(trecho, caminho)), [[null, LINHA_DO_TRECHO, ERRO]]);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // ONDE AS GUARDAS VALEM
 // ---------------------------------------------------------------------------
 

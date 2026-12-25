@@ -1,0 +1,681 @@
+/*
+ * O desenho da página, por cima do recorte do Oat (oat.css), que fica como veio.
+ *
+ * A CSP molda este arquivo: nada depende de `style=` no HTML, o estado vira classe, e fontes e
+ * desenhos são arquivos do próprio site. As cores, a escala e as medidas são as da seção "Desenho"
+ * do design.md da spec 004.
+ *
+ * Estrutura do arquivo:
+ *   1. Fontes
+ *   2. Cores e escala
+ *   3. Navegador sem suporte
+ *   4. Base
+ *   5. Peças
+ *   6. Cabeçalho, faixa e rodapé
+ *   7. Cartão de envio
+ *   8. Seções do começo
+ *   9. Larguras menores
+ *  10. Movimento e alto contraste
+ */
+
+/* 1. Fontes
+   Servidas pela página: buscá-las em outro site contaria a ele quem a abriu, e a CSP recusa.
+   `swap` mostra o texto na fonte do sistema até elas chegarem. */
+
+@font-face {
+  font-family: Literata;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fontes/literata.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("../fontes/source-sans-3.woff2") format("woff2");
+}
+
+/* 2. Cores e escala
+   Os nomes são os do Oat, que os lê. As duas cores de cada papel ficam na mesma linha, e o tema é o
+   do sistema (RNF-07): o `color-scheme` vem do Oat. */
+
+:root {
+  --background: light-dark(#fff, #13101c);
+  --foreground: light-dark(#1d1830, #f0edf8);
+  --card: light-dark(#fff, #1e1a2b);
+  --card-foreground: var(--foreground);
+  --primary: light-dark(#4b2e91, #c2b0f5);
+  --primary-foreground: light-dark(#fff, #13101c);
+  --muted: light-dark(#f6f4fb, #1e1a2b);
+  --muted-foreground: light-dark(#5f5876, #b5aeca);
+  --accent: var(--muted);
+  --border: light-dark(#d9d4e8, #373049);
+  --input: light-dark(#877fa0, #827a9b);
+  --ring: light-dark(#4b2e91, #c2b0f5);
+
+  --radius-small: 0.375rem;
+  --radius-medium: 0.875rem;
+  --radius-large: 0.875rem;
+
+  --font-titulo: Literata, Georgia, serif;
+  --font-sans: "Source Sans 3", system-ui, sans-serif;
+  --font-bold: 700;
+
+  /* Um tamanho por papel; os do celular estão na seção 9. */
+  --text-1: 3.125rem; /* título e total */
+  --text-2: 1.875rem; /* seção */
+  --text-3: 1.375rem; /* bloco */
+  --text-4: 1.125rem; /* abertura e destaque */
+  --text-5: 1.125rem;
+  --text-6: 1rem; /* texto, menu e botão */
+  --text-7: 0.875rem; /* apoio */
+  --text-8: 0.875rem;
+}
+
+/* A faixa violeta: troca as cores dos mesmos papéis, e o que está dentro dela não muda de regra. */
+.sobre-cor {
+  --background: light-dark(#4b2e91, #33206a);
+  --foreground: #fff;
+  --primary: #fff;
+  --primary-foreground: #3a2175;
+  --muted: rgb(255 255 255 / 0.12);
+  --muted-foreground: #e2daf8;
+  --accent: rgb(255 255 255 / 0.14);
+  --border: rgb(255 255 255 / 0.3);
+  --input: rgb(255 255 255 / 0.6);
+  --ring: #fff;
+
+  color: var(--foreground);
+  background: var(--background);
+}
+
+/* 3. Navegador sem suporte (RF-16)
+   A classe `serve` é posta pelo conferir-navegador.js. Sem ela, aparece a mensagem. */
+
+html:not(.serve) #comeco,
+html.serve #sem-suporte {
+  display: none;
+}
+
+/* A faixa da mensagem vai até o rodapé. */
+html:not(.serve) main {
+  display: grid;
+}
+
+/* Quem não tem `light-dark()` ficaria com texto branco sobre branco: as cores que a mensagem usa são
+   repetidas aqui do jeito antigo. */
+html:not(.serve) {
+  --background: #fff;
+  --foreground: #1d1830;
+  --input: #877fa0;
+  --ring: #4b2e91;
+}
+
+html:not(.serve) .sobre-cor {
+  --background: #4b2e91;
+  --foreground: #fff;
+  --input: rgb(255 255 255 / 0.6);
+  --ring: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.serve) {
+    --background: #13101c;
+    --foreground: #f0edf8;
+    --input: #827a9b;
+    --ring: #c2b0f5;
+  }
+
+  html:not(.serve) .sobre-cor {
+    --background: #33206a;
+  }
+}
+
+/* 4. Base
+   O que muda nos elementos em relação ao Oat, que dá margens a títulos, parágrafos e listas: aqui, a
+   distância entre eles é a da grade em que estão. */
+
+/* Numa grade ou numa linha flexível, um item não encolhe abaixo do conteúdo sem isto, e um nome
+   comprido alargaria a página. */
+* {
+  min-width: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow-x: clip;
+  line-height: 1.55;
+  /* Só há os pesos dos dois arquivos: um negrito inventado pelo navegador sairia borrado. */
+  font-synthesis: none;
+}
+
+/* O rodapé fica no fim da janela também na página curta. */
+main {
+  flex: 1;
+  padding: 0;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-titulo);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-wrap: pretty;
+}
+
+h1 {
+  line-height: 1.12;
+}
+
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding-inline-start: 1.25rem;
+}
+
+a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: inherit;
+}
+
+.sobre-cor a:not(.button) {
+  color: #fff;
+}
+
+/* 5. Peças
+   O que se repete em mais de uma parte da página. */
+
+/* A largura do conteúdo, com as margens dos lados. */
+.trilho {
+  width: min(100% - 3rem, 66rem);
+  margin-inline: auto;
+}
+
+.t-secao {
+  font-size: var(--text-2);
+  line-height: 1.2;
+}
+
+.t-bloco {
+  font-size: var(--text-3);
+  line-height: 1.3;
+}
+
+.abre {
+  font-size: var(--text-4);
+}
+
+.apoio {
+  font-size: var(--text-7);
+  color: var(--muted-foreground);
+}
+
+/* "e-mails" não se parte no hífen. */
+.junto {
+  white-space: nowrap;
+}
+
+/* Só para leitor de tela: `display: none` esconderia também dele. */
+.oculto-visual {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 999px;
+  font-size: var(--text-6);
+  font-weight: 600;
+}
+
+button.large {
+  height: auto;
+  min-height: 3.25rem;
+  padding: 0.5rem 1.75rem;
+}
+
+button.outline {
+  border-color: var(--input);
+}
+
+table {
+  font-size: var(--text-6);
+}
+
+th {
+  font-size: var(--text-7);
+  font-weight: 600;
+}
+
+thead th {
+  padding: 0.625rem 0.75rem 0.625rem 0;
+}
+
+td,
+tbody th {
+  padding: 0.875rem 0.75rem 0.875rem 0;
+  vertical-align: top;
+}
+
+tbody th {
+  font-size: var(--text-6);
+  color: var(--foreground);
+}
+
+td {
+  text-wrap: pretty;
+}
+
+/* A linha não se aciona: sem o realce que o Oat dá a ela. */
+tbody tr:hover {
+  background: none;
+}
+
+/* O nome de uma coluna da planilha, com a letra dela ao lado. */
+.coluna {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.letra {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 1.75rem;
+  height: 1.625rem;
+  padding-inline: 0.25rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-small);
+  font-size: var(--text-7);
+  font-weight: 600;
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+/* A seta do Oat é um `data:`, que a CSP recusa. */
+summary::after {
+  mask-image: url("../img/seta.svg");
+}
+
+/* 6. Cabeçalho, faixa e rodapé
+   Uma linha fina de ponta a ponta separa a página dos dois. */
+
+body > header {
+  border-bottom: 1px solid rgb(255 255 255 / 0.45);
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 4.5rem;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: var(--text-4);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* O ícone tem o violeta da faixa: o contorno o destaca dela. */
+.marca img {
+  width: 32px;
+  height: 32px;
+  outline: 1.5px solid rgb(255 255 255 / 0.7);
+  border-radius: 22%;
+}
+
+.pergunta {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: center;
+  /* O espaço de baixo recebe a parte do cartão de envio que sobe na faixa. */
+  padding-block: 3.5rem 12rem;
+  text-align: center;
+}
+
+.pergunta h1 {
+  max-width: 62rem;
+  text-wrap: balance;
+}
+
+.pergunta .abre {
+  max-width: 48rem;
+  text-wrap: balance;
+}
+
+/* A faixa com uma mensagem só, no lugar da página inteira. */
+.mensagem {
+  display: grid;
+  gap: 0.875rem;
+  align-content: start;
+  padding-block: 3.5rem 4.5rem;
+}
+
+.mensagem > p {
+  max-width: 44rem;
+}
+
+.rodape {
+  border-top: 1px solid var(--input);
+}
+
+.rodape .trilho {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  justify-content: space-between;
+  padding-block: 1.75rem;
+}
+
+.rodape a {
+  color: inherit;
+}
+
+/* 7. Cartão de envio
+   Passa da borda de baixo da faixa. */
+
+.cartao {
+  position: relative;
+  width: min(100% - 3rem, 46rem);
+  margin: -9.5rem auto 0;
+}
+
+.envio {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  align-content: center;
+  padding: 2.25rem 2rem;
+  box-shadow:
+    0 1px 2px rgb(29 24 48 / 0.12),
+    0 18px 40px -18px rgb(29 24 48 / 0.45);
+  text-align: center;
+}
+
+/* O desenho entra como máscara, para ter a cor do tema. */
+.figura {
+  width: 44px;
+  height: 44px;
+  background: var(--primary);
+  mask: url("../img/planilha.svg") center / contain no-repeat;
+}
+
+.envio button {
+  margin-block: 0.5rem 0.25rem;
+}
+
+.envio .apoio {
+  text-wrap: balance;
+}
+
+.sem-planilha {
+  margin-top: 0.75rem;
+}
+
+/* O título do cartão nas larguras maiores e no celular; a seção 9 os troca. */
+.estreito {
+  display: none;
+}
+
+/* 8. Seções do começo
+   Uma por vez, na ordem do HTML. As de duas colunas têm o título à esquerda. */
+
+.bloco {
+  display: grid;
+  gap: 1.5rem;
+  padding-block: 4.5rem 0;
+}
+
+.passos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem 3rem;
+  padding: 0;
+  list-style: none;
+}
+
+.passos li {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  margin: 0;
+}
+
+.quando {
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: 4rem;
+  align-items: start;
+}
+
+.quando ul {
+  padding: 0;
+  font-size: var(--text-4);
+  list-style: none;
+}
+
+.quando li {
+  margin: 0;
+  padding-block: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.quando li:first-child {
+  padding-top: 0.375rem;
+  border-top: 0;
+}
+
+.quando li:last-child {
+  padding-bottom: 0;
+}
+
+.exemplo {
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: 4rem;
+  align-items: center;
+}
+
+.exemplo > div:first-child {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+.painel {
+  padding: 1.5rem 1.5rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+  background: var(--card);
+}
+
+.conta {
+  font-family: var(--font-titulo);
+  font-size: var(--text-2);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.conta + p {
+  margin: 0.25rem 0 1rem;
+}
+
+.dois {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 4rem;
+}
+
+.dois section {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.busca {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.busca li {
+  margin: 0;
+}
+
+.busca b {
+  display: block;
+  font-family: var(--font-titulo);
+  font-size: var(--text-3);
+  font-weight: 600;
+}
+
+.conferir {
+  margin-top: 4.5rem;
+  padding-block: 3.5rem;
+  background: var(--muted);
+}
+
+.conferir .trilho {
+  display: grid;
+  grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+  gap: 4rem;
+  align-items: start;
+}
+
+.conferir ol {
+  display: grid;
+  gap: 0.75rem;
+  font-size: var(--text-4);
+}
+
+.conferir li {
+  margin: 0;
+}
+
+/* 9. Larguras menores */
+
+/* As seções de duas e de três colunas viram uma. */
+@media (max-width: 899px) {
+  .passos,
+  .quando,
+  .exemplo,
+  .dois,
+  .conferir .trilho {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+}
+
+/* O celular: a escala menor, as margens menores e os botões na largura toda. */
+@media (max-width: 719px) {
+  :root {
+    --text-1: 1.875rem;
+    --text-2: 1.5rem;
+    --text-3: 1.25rem;
+  }
+
+  .trilho {
+    width: calc(100% - 2.5rem);
+  }
+
+  .topo {
+    min-height: 4rem;
+  }
+
+  .pergunta {
+    gap: 1rem;
+    padding-block: 1.5rem 7.5rem;
+  }
+
+  .mensagem {
+    padding-block: 1.25rem 2.25rem;
+  }
+
+  .cartao {
+    width: calc(100% - 2.5rem);
+    margin-top: -6rem;
+  }
+
+  .envio {
+    padding: 1.75rem 1.25rem;
+  }
+
+  .envio button {
+    width: 100%;
+    padding-inline: 0.75rem;
+  }
+
+  .estreito {
+    display: inline;
+  }
+
+  .largo {
+    display: none;
+  }
+
+  .bloco {
+    padding-top: 3rem;
+  }
+
+  .painel {
+    padding: 1.25rem 1.25rem 0.25rem;
+  }
+
+  .busca {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .conferir {
+    margin-top: 3rem;
+    padding-block: 2.5rem;
+  }
+}
+
+/* 10. Movimento e alto contraste (RNF-06)
+   Por último, para valer sobre todas as regras acima. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* O alto contraste apaga os fundos: a borda devolve o contorno do que só o fundo mostrava, e a
+   máscara do desenho precisa de uma cor do sistema. */
+@media (forced-colors: active) {
+  .letra,
+  .envio {
+    border: 1px solid;
+  }
+
+  .figura {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

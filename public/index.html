@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <!-- A política de segurança vai na própria página, para valer em qualquer servidor: só arquivos
+         daqui, nenhuma conexão e nenhum envio de formulário. O test/pagina/html.test.js a confere
+         diretiva por diretiva. O blob: serve só para criar o worker (ADR-1 da spec 004). -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        default-src 'none';
+        script-src 'self';
+        style-src 'self';
+        img-src 'self';
+        font-src 'self';
+        manifest-src 'self';
+        worker-src 'self' blob:;
+        connect-src 'none';
+        form-action 'none';
+        base-uri 'none'
+      "
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rastrodado: encontre CPF, e-mail e telefone em planilhas</title>
+    <meta
+      name="description"
+      content="Veja em quais colunas estão e de quantas pessoas são. Grátis, sem cadastro e sem enviar o arquivo."
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <!-- O crossorigin é exigido na pré-carga de fonte, mesmo da própria origem: sem ele, o navegador
+         a baixa duas vezes. -->
+    <link rel="preload" href="fontes/literata.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fontes/source-sans-3.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/oat.css" />
+    <link rel="stylesheet" href="css/site.css" />
+    <!-- Sem defer: decide, antes do primeiro desenho, entre o começo e a mensagem de que a página não
+         funciona neste navegador. -->
+    <script src="js/conferir-navegador.js"></script>
+  </head>
+  <body>
+    <header class="sobre-cor">
+      <div class="topo trilho">
+        <a class="marca" href="./">
+          <img src="favicon.svg" alt="" width="32" height="32" />
+          Rastrodado
+        </a>
+        <!-- O aviso da nova aba é só para leitor de tela. O espaço sem quebra impede que ele cole a
+             última palavra do link à primeira do aviso. -->
+        <a href="https://github.com/ryanvmorais/rastrodado" target="_blank" rel="noopener"
+          >Código-fonte<span class="oculto-visual">&nbsp;(abre em nova aba)</span></a
+        >
+      </div>
+    </header>
+
+    <main>
+      <!-- =============== SEÇÃO: COMEÇO =============== -->
+      <div id="comeco">
+        <div class="faixa sobre-cor">
+          <div class="pergunta trilho">
+            <h1>
+              Encontre CPFs, <span class="junto">e-mails</span> e telefones na sua planilha e saiba
+              de quantas pessoas são
+            </h1>
+            <p class="abre">
+              O Rastrodado mostra em quais colunas estão esses dados e também os CNPJs. A planilha é
+              lida no seu próprio aparelho e não é enviada a ninguém. É grátis e não pede cadastro.
+            </p>
+          </div>
+        </div>
+
+        <div class="cartao">
+          <section class="envio card" aria-labelledby="envio-titulo">
+            <span class="figura" aria-hidden="true"></span>
+            <!-- No celular não há o que arrastar: o site.css troca o título pela largura. -->
+            <h2 class="t-bloco" id="envio-titulo">
+              <span class="largo">Solte a planilha aqui</span>
+              <span class="estreito">Escolha a planilha</span>
+            </h2>
+            <button type="button" class="large">Escolher planilhas</button>
+            <p class="apoio">
+              Planilha do Excel (XLSX ou XLSM) ou arquivo CSV, TSV ou TXT. Pode escolher várias.
+            </p>
+            <p class="sem-planilha">Sem planilha à mão? Teste com dados fictícios.</p>
+            <button type="button" class="outline">Ver com uma planilha de exemplo</button>
+          </section>
+        </div>
+
+        <section class="bloco trilho">
+          <h2 class="t-secao">Como funciona</h2>
+          <ol class="passos">
+            <li>
+              <h3 class="t-bloco">1. Escolha a planilha</h3>
+              <p>Arraste o arquivo para a página ou use o botão.</p>
+            </li>
+            <li>
+              <h3 class="t-bloco">2. O navegador lê o arquivo</h3>
+              <p>Tudo acontece no seu aparelho, inclusive a leitura de abas e colunas ocultas.</p>
+            </li>
+            <li>
+              <h3 class="t-bloco">3. Veja o resultado</h3>
+              <p>
+                Você recebe o total de pessoas, as colunas com dados e um resumo para copiar, sem os
+                valores das células.
+              </p>
+            </li>
+          </ol>
+        </section>
+
+        <section class="bloco quando trilho">
+          <h2 class="t-secao">Quando usar</h2>
+          <ul>
+            <li><b>Antes de enviar</b> uma planilha a um colega ou fornecedor.</li>
+            <li><b>Antes de publicar</b> ou guardar uma planilha.</li>
+            <li><b>Depois de um envio errado,</b> para saber quantas pessoas estavam nele.</li>
+          </ul>
+        </section>
+
+        <section class="bloco exemplo trilho">
+          <div>
+            <h2 class="t-secao">Veja um resultado</h2>
+            <p>
+              Cada CPF diferente conta como uma pessoa, mesmo que se repita. Sem CPF, a conta usa os
+              e-mails; sem e-mails, os telefones.
+            </p>
+            <p>Este é um trecho do resultado da planilha de exemplo, com dados fictícios.</p>
+          </div>
+          <div class="painel">
+            <p class="conta">391 pessoas</p>
+            <p>Contadas pelos CPFs diferentes</p>
+            <table>
+              <caption class="oculto-visual">
+                Parte do resultado da planilha de exemplo
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Coluna</th>
+                  <th scope="col">Dado</th>
+                  <th scope="col">Onde</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">
+                    <span class="coluna">
+                      <span class="letra"><span class="oculto-visual">Coluna </span>C</span>
+                      <span>Documento</span>
+                    </span>
+                  </th>
+                  <td>CPF</td>
+                  <td>Coluna inteira</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <span class="coluna">
+                      <span class="letra"><span class="oculto-visual">Coluna </span>D</span>
+                      <span>E-mail</span>
+                    </span>
+                  </th>
+                  <td>E-mail</td>
+                  <td>Coluna inteira</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <span class="coluna">
+                      <span class="letra"><span class="oculto-visual">Coluna </span>E</span>
+                      <span>Celular</span>
+                    </span>
+                  </th>
+                  <td>Telefone</td>
+                  <td>Coluna inteira</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <span class="coluna">
+                      <span class="letra"><span class="oculto-visual">Coluna </span>G</span>
+                      <span>Observações</span>
+                    </span>
+                  </th>
+                  <td>CPF</td>
+                  <td>Linhas 43, 189 e 308</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="bloco dois trilho">
+          <section>
+            <h2 class="t-secao">O que a página procura</h2>
+            <ul class="busca">
+              <li><b>CPF</b>Completo, com parte escondida ou sem os zeros do começo.</li>
+              <li>
+                <b>CNPJ</b>Também o novo, com letras. Identifica empresas e não entra na conta de
+                pessoas.
+              </li>
+              <li><b>E-mail</b>Numa coluna própria ou no meio de um texto.</li>
+              <li><b>Telefone</b>Fixo ou celular, com o DDD.</li>
+            </ul>
+          </section>
+          <section>
+            <h2 class="t-secao">O que ela não procura</h2>
+            <p>
+              Nome, endereço, data de nascimento, RG, cartão, dado de saúde e outros não são
+              procurados. Uma planilha sem achados ainda pode ter dado pessoal.
+            </p>
+          </section>
+        </div>
+
+        <section class="conferir">
+          <div class="trilho">
+            <h2 class="t-secao">Confira você mesmo que nada é enviado</h2>
+            <ol>
+              <li>Com esta página aberta, desligue o Wi-Fi e os dados móveis.</li>
+              <li>
+                Analise a planilha. Funciona do mesmo jeito, porque a leitura não usa a internet.
+              </li>
+              <li>
+                Se você programa,
+                <a href="https://github.com/ryanvmorais/rastrodado" target="_blank" rel="noopener"
+                  >leia o código<span class="oculto-visual">&nbsp;(abre em nova aba)</span></a
+                >, que é aberto.
+              </li>
+            </ol>
+          </div>
+        </section>
+      </div>
+      <!-- =============== fim: COMEÇO =============== -->
+
+      <!-- =============== SEÇÃO: NAVEGADOR SEM SUPORTE ===============
+           No lugar do começo, com o JavaScript desligado ou num navegador antigo (RF-16). O site.css
+           mostra um dos dois blocos e esconde o outro: só um h1 existe para quem lê. -->
+      <div id="sem-suporte" class="faixa sobre-cor">
+        <div class="mensagem trilho">
+          <h1>A página não funciona neste navegador</h1>
+          <p>
+            A planilha é analisada aqui mesmo, no seu aparelho, e para isso a página precisa do
+            JavaScript ligado e de um navegador recente.
+          </p>
+          <p>Funciona no Chrome 123, Firefox 120 e Safari 17.5, ou mais novos.</p>
+          <p>
+            <a href="https://github.com/ryanvmorais/rastrodado" target="_blank" rel="noopener"
+              >Ver o código-fonte<span class="oculto-visual">&nbsp;(abre em nova aba)</span></a
+            >
+          </p>
+        </div>
+      </div>
+      <!-- =============== fim: NAVEGADOR SEM SUPORTE =============== -->
+    </main>
+
+    <footer class="rodape">
+      <div class="trilho">
+        <p>Rastrodado, software de código aberto</p>
+        <a
+          href="https://github.com/ryanvmorais/rastrodado/blob/main/LICENSE"
+          target="_blank"
+          rel="noopener"
+          >Licença Apache 2.0<span class="oculto-visual">&nbsp;(abre em nova aba)</span></a
+        >
+      </div>
+    </footer>
+  </body>
+</html>
