@@ -81,6 +81,8 @@ describe("servir", () => {
     ["/apple-touch-icon.png", "image/png"],
     ["/site.webmanifest", "application/manifest+json; charset=utf-8"],
     ["/fontes/source-sans-3.woff2", "font/woff2"],
+    ["/robots.txt", "text/plain; charset=utf-8"],
+    ["/sitemap.xml", "application/xml"],
   ]) {
     it(`entrega ${caminho} como ${tipo}`, async () => {
       const resposta = await pedir(caminho ?? "");

@@ -37,14 +37,14 @@ PR: 1 de 1.
 
 Entrega: a configuração que a plataforma aceita, e o endereço completo em tudo o que o buscador e a prévia leem.
 
-- [ ] `wrangler.json`: só `public/`, um endereço, a página de erro, e o `workers_dev` e o `preview_urls` desligados. A pasta `.wrangler/` entra no `.gitignore`. — RF-01, RF-02, RNF-02, RNF-03, ADR-1
-- [ ] `scripts/hospedagem.mjs` e `test/hospedagem.test.js`: `origemPublica`, e cada chave da configuração conferida. — RF-01, ADR-4
-- [ ] `public/index.html`, `robots.txt` e `sitemap.xml`: o `canonical`, o `og:url` e o `og:image` com o endereço completo, e o mapa com a página inicial. — RF-11, ADR-4
-- [ ] `test/descoberta.test.js` e `test/pagina/html.test.js`: todo endereço completo é o da configuração; a página de erro continua com `noindex` e sem `canonical`; o `canonical` é a única exceção à regra dos recursos da própria página, e outro `<link>` para fora reprova. — RF-11, ADR-4
-- [ ] `scripts/servir.mjs`: o tipo do `.xml`. — RF-11, RNF-04
-- [ ] Na versão do `wrangler` que o workflow vai fixar, o `deploy --dry-run` aceita o `wrangler.json`, e o `wrangler dev` aceita o `_headers`. — RF-01, RNF-06, ADR-1
-- [ ] `specs/004-pagina/design.md`: a linha que diz que o ADR-10 foi substituído. — ADR-4
-- [ ] Portão.
+- [x] `wrangler.json`: só `public/`, um endereço, a página de erro, e o `workers_dev` e o `preview_urls` desligados. A pasta `.wrangler/` entra no `.gitignore`. — RF-01, RF-02, RNF-02, RNF-03, ADR-1
+- [x] `scripts/hospedagem.mjs` e `test/hospedagem.test.js`: `origemPublica`, e cada chave da configuração conferida. — RF-01, ADR-4
+- [x] `public/index.html`, `robots.txt` e `sitemap.xml`: o `canonical`, o `og:url` e o `og:image` com o endereço completo, e o mapa com a página inicial. — RF-11, ADR-4
+- [x] `test/descoberta.test.js` e `test/pagina/html.test.js`: todo endereço completo é o da configuração; a página de erro continua com `noindex` e sem `canonical`; o `canonical` é a única exceção à regra dos recursos da própria página, e outro `<link>` para fora reprova. — RF-11, ADR-4
+- [x] `scripts/servir.mjs`: o tipo do `.xml`. — RF-11, RNF-04
+- [x] Na versão do `wrangler` que o workflow vai fixar, o `deploy --dry-run` aceita o `wrangler.json`, e o `wrangler dev` aceita o `_headers`. — RF-01, RNF-06, ADR-1
+- [x] `specs/004-pagina/design.md`: a linha que diz que o ADR-10 foi substituído. — ADR-4
+- [x] Portão: verde em 2026-12-25, com 1869 testes no Node e 387 nos três navegadores. — RNF-04
 
 ## Etapa 3 — A conferência do que está no ar
 

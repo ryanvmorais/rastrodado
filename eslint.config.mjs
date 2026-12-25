@@ -139,8 +139,9 @@ const semGlobais = (nomes) => ["error", { checkGlobalObject: true, globals: nome
 
 export default [
   {
-    // O ESLint já ignora `node_modules/`; a cobertura é gerada.
-    ignores: ["coverage/"],
+    // O ESLint já ignora `node_modules/`, mas não lê o `.gitignore`: a cobertura e os temporários
+    // do Wrangler são gerados.
+    ignores: [".wrangler/", "coverage/"],
   },
   js.configs.recommended,
   {
