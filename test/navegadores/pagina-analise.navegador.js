@@ -701,6 +701,48 @@ const lerFoco = (pagina) =>
   pagina.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).innerText);
 
 /**
+ * Lê o contorno do foco de cada controle à vista e diz se algo o corta. O estilo calculado não
+ * basta: quem esconde o que sai da própria caixa apaga o contorno sem mudar o estilo dele.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<{ controle: string, estilo: string, cortadoPor: string[] }[]>} O texto de cada
+ *   um, o estilo do contorno e as classes ou os nomes dos elementos que o cortam.
+ */
+const lerContornos = async (pagina) => {
+  // Depois de uma tecla, o navegador mostra o contorno também no foco dado pelo código.
+  await pagina.keyboard.press("Tab");
+  return pagina
+    .locator("a:visible, button:visible, summary:visible, textarea:visible")
+    .evaluateAll((controles) =>
+      controles.map((controle) => {
+        /** @type {HTMLElement} */ (controle).focus();
+        const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(controle);
+        const folga = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+        const caixa = controle.getBoundingClientRect();
+        const cortadoPor = [];
+        for (let no = controle.parentElement; no && no !== document.body; no = no.parentElement) {
+          if (getComputedStyle(no).overflow === "visible") continue;
+          const { left, top } = no.getBoundingClientRect();
+          // O corte é na parte de dentro da borda.
+          const esquerda = left + no.clientLeft;
+          const alto = top + no.clientTop;
+          const cabe =
+            caixa.left - folga >= esquerda &&
+            caixa.top - folga >= alto &&
+            caixa.right + folga <= esquerda + no.clientWidth &&
+            caixa.bottom + folga <= alto + no.clientHeight;
+          if (!cabe) cortadoPor.push(no.className || no.localName);
+        }
+        return {
+          controle: /** @type {HTMLElement} */ (controle).innerText,
+          estilo: outlineStyle,
+          cortadoPor,
+        };
+      }),
+    );
+};
+
+/**
  * Confere, em cada largura, que nada passa da borda direita da página.
  *
  * @param {Page} pagina A página.
@@ -1160,6 +1202,27 @@ for (const { nome, motor } of NAVEGADORES) {
       await pagina.getByRole("button", { name: "Analisar outros" }).click();
       assert.equal(await lerFoco(pagina), "Escolher planilhas");
       assert.equal(await anuncio.innerText(), "");
+    });
+
+    it("o contorno do foco aparece inteiro em todos os controles do resultado", async (t) => {
+      const { pagina } = await abrir(t, recusarCopia);
+      await soltar(pagina, "footer", CITADAS);
+      await esperarTitulo(pagina, "1 pessoa");
+      await pagina.getByRole("button", { name: "Copiar resumo" }).click();
+      await pagina.locator("#tela textarea").waitFor();
+      for (const estado of ["fechadas", "abertas"]) {
+        const contornos = await lerContornos(pagina);
+        // As duas "Ver as linhas" e a das colunas sem achado.
+        const listas = contornos.filter(({ controle }) =>
+          /^Ver as linhas|sem os dados/.test(controle),
+        );
+        assert.equal(listas.length, 3);
+        for (const { controle, estilo, cortadoPor } of contornos) {
+          assert.equal(estilo, "solid", controle);
+          assert.deepEqual(cortadoPor, [], `"${controle}", com as listas ${estado}`);
+        }
+        await abrirListas(pagina);
+      }
     });
 
     it("o fim da análise não tira o foco de quem já foi para outro lugar", async (t) => {
