@@ -49,3 +49,4 @@ O projeto não tem versão numerada. A tabela ganha uma linha quando a spec é a
 | [001](001-fundacao/)                         | A fundação: portão de qualidade, guardas de privacidade, repositório sem dado pessoal, CI, cadeia de suprimentos, proteção da `main` e documentação | concluído |
 | [002](002-leitor-de-planilhas/)              | O leitor do motor: CSV e XLSX viram a mesma forma de tabela, com aviso do que não foi lido e recusa explicada                                       | concluído |
 | [003](003-reconhecimento-de-dados-pessoais/) | O reconhecimento no motor: quais colunas têm CPF, CNPJ, e-mail ou telefone, e de quantas pessoas, somando vários arquivos                           | concluído |
+| [004](004-pagina/)                           | A página: a pessoa solta as planilhas no navegador e lê onde há dado pessoal, de quantas pessoas e o que não foi lido                               | aprovado  |
