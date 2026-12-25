@@ -1,4 +1,4 @@
-# 🔎 Rastrodado
+# <img align="absmiddle" alt="Logotipo do Rastrodado: três colunas de uma planilha, com a do meio em destaque" src="public/favicon.svg" width="30"> Rastrodado
 
 **Português (Brasil)** · [English](README.en.md)
 
@@ -6,54 +6,116 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/rastrodado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/rastrodado/actions/workflows/ci.yml)
 ![license](https://img.shields.io/badge/license-Apache%202.0-blue?logo=apache&logoColor=white)
 
-**O Rastrodado é um projeto para descobrir em quais colunas de uma planilha há dado pessoal brasileiro, e de quantas pessoas, sem que a planilha saia do seu computador.**
+**O Rastrodado é uma página que encontra CPF, CNPJ, e-mail e telefone em planilhas do Excel e CSV: você solta o arquivo e vê em quais colunas estão esses dados e de quantas pessoas são, sem que a planilha saia do seu computador.**
 
-Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando alguém pergunta o que havia nela, a resposta costuma sair de uma leitura a olho, coluna por coluna: o CPF escrito no meio das observações passa despercebido, e ninguém sabe dizer de quantas pessoas eram os dados. Enviar o arquivo a um serviço que faça essa conta é expor os mesmos dados outra vez.
+**Use agora:** com o [Node](https://nodejs.org/pt/download) 26 ou mais novo e o Git, rode os comandos abaixo e abra [http://127.0.0.1:8000](http://127.0.0.1:8000) no navegador. Não é preciso instalar mais nada nem criar conta.
 
-Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
+```bash
+git clone https://github.com/ryanvmorais/rastrodado.git
+cd rastrodado
+node scripts/servir.mjs
+```
 
-> **Status:** em construção. A página já analisa uma ou várias planilhas e mostra de quantas pessoas são os dados e em quais colunas eles estão, com um resumo para copiar. Quem não tem uma à mão vê o resultado de uma planilha de exemplo, com dados fictícios. Ainda não há linha de comando. O que existe é essa página, a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento de CPF, de CNPJ, de e-mail e de telefone nas colunas, com a contagem de pessoas. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-em-planilha-parada.png">
+  <img alt="Quatro passos no Rastrodado: o botão da planilha de exemplo; o resultado, com 391 pessoas contadas pelos CPFs diferentes e a tabela das colunas com dados; os CPFs no meio das observações, a coluna e a aba ocultas; e o resumo copiado" src="docs/imagens/rastrodado-dados-pessoais-em-planilha-demo.gif">
+</picture>
+
+_Uma análise do começo ao fim na página real, com a planilha de exemplo que ela oferece. Os dados são fictícios._
+
+<details>
+<summary>Ver a página inteira do resultado</summary>
+
+![A página inteira do resultado da planilha de exemplo: 391 pessoas, contadas pelos CPFs diferentes, e outras 59 linhas com dado pessoal sem CPF; a aba Clientes, com CPF, e-mail e telefone em colunas inteiras, três CPFs no meio das observações e uma coluna oculta de CPF mascarado; e a aba oculta Fornecedores, com CNPJ, telefone e dois CPFs na razão social](docs/imagens/rastrodado-dados-pessoais-em-planilha-pagina-inteira.png)
+
+</details>
+
+Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando alguém pergunta o que havia nela, a resposta costuma sair de uma leitura a olho, coluna por coluna: o CPF escrito no meio das observações passa despercebido, a aba oculta vai junto, e ninguém sabe dizer de quantas pessoas eram os dados. Enviar o arquivo a um serviço que faça essa conta é expor os mesmos dados outra vez.
+
+Ele é feito para quem cuida dessas planilhas e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo, antes de enviá-lo ou depois de um envio errado. Abrir a página pede os três comandos acima; usá-la não pede nenhum conhecimento técnico.
+
+> **Status:** a página funciona, e tudo o que está em "O que ele faz" tem teste. Ela roda a partir de uma cópia deste repositório e não tem versão numerada: a `main` é a versão atual. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
-Este número pode ser um CPF ou um CNPJ? É a primeira pergunta que o motor responde. O módulo [digitos.js](public/js/motor/digitos.js) confere os dois dígitos verificadores, também no CNPJ com letras, e recusa a sequência de um caractere só, como `00000000000`. Dígito verificador certo não prova que o documento existe, só que ele não é uma sequência qualquer.
+De quantas pessoas são os dados desta planilha, e onde eles estão? O resultado responde nesta ordem:
 
-Antes disso, é preciso abrir a planilha. O [ler-planilha.js](public/js/motor/planilha/ler-planilha.js) lê CSV, TSV e TXT com colunas separadas, XLSX e XLSM, e reconhece o formato pelo conteúdo, não pela extensão. Ele descobre a codificação, o separador e a linha do cabeçalho, e diz quando o cabeçalho é incerto. No XLSX, lê todas as abas, com as linhas, as colunas e as abas ocultas.
+- **O total de pessoas.** São os CPFs diferentes do arquivo inteiro: quem se repete em outra linha, coluna ou aba conta uma vez. Sem nenhum CPF, valem os e-mails diferentes e, sem e-mails, os telefones. O resultado diz qual foi usado e quantas linhas com dado pessoal ficaram fora da conta.
+- **As colunas com dados.** Cada uma traz a letra, o nome, o tipo de dado, quantos valores foram achados e o que fazer. Quem decide é o conteúdo: uma coluna "Documento" cheia de CPFs é de CPF.
+- **O que passa despercebido.** O CPF no meio de um texto sai com o número da linha. Linhas, colunas e abas ocultas também são lidas, e a coluna e a aba ocultas saem marcadas.
+- **O que não foi lido.** Um arquivo recusado diz o motivo e como resolver. Se faltou ler uma parte, o total vira "pelo menos".
+- **Vários arquivos juntos.** Cada um tem o seu resultado, e o total do conjunto conta uma vez quem aparece em mais de um.
+- **Um resumo para levar.** "Copiar resumo" põe o resultado em texto na área de transferência, sem nenhum valor da planilha, para um e-mail, um relatório ou um chamado.
 
-O que ele não lê, ele diz:
+O que ele procura:
 
-- **Recusa, com o motivo:** XLS antigo, XLSB, ODS, arquivo protegido por senha e HTML salvo com extensão de planilha.
-- **Aviso, com a aba:** comentários, caixas de texto, imagens e gráficos. Só as células são lidas.
-- **Leitura incompleta:** se o arquivo está danificado ou passa de um limite do leitor, sai o que foi lido, com essa marca.
+| Dado     | O que reconhece                                                                                                                              | Conta como pessoa                       |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| CPF      | Com ou sem pontuação, sem os zeros do começo, que a planilha tira ao gravá-lo como número, e com parte escondida, como `***.258.369-**`      | Sim, menos o que tem parte escondida    |
+| CNPJ     | Com ou sem pontuação, sem os zeros do começo e o novo, com letras                                                                            | Não: identifica uma empresa             |
+| E-mail   | Numa coluna própria ou no meio de um texto                                                                                                   | Só se não houver CPF inteiro            |
+| Telefone | Fixo ou celular, com o DDD. Sem o DDD, só na coluna cujo nome também diz que é telefone; no meio de um texto, só com a pontuação de telefone | Só se não houver CPF inteiro nem e-mail |
 
-Com a planilha aberta, o [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js) diz quais colunas têm CPF, CNPJ, e-mail ou telefone e de quantas pessoas são os dados. Ele julga a coluna inteira, não o valor: ela é de um tipo quando mais da metade das células preenchidas é dele, seja qual for o nome dela. O dado avulso, no meio das observações ou num título acima da tabela, sai à parte, com os números das linhas. Já os poucos códigos sem pontuação que passam por acaso no cálculo são contados como coincidência. O documento que perdeu os zeros à esquerda, porque a planilha o gravou como número, é reconhecido na coluna que já é do tipo dele ou que tem o nome dele, como "CNPJ", se a maioria dos valores dela confere com os zeros de volta. O CPF mascarado, como `***.258.369-**`, sai como um tipo próprio e não conta como pessoa. O telefone é reconhecido com o DDD, com ou sem pontuação; sem o DDD, só na coluna cujo nome também anuncia telefone; e, no meio de um texto, só com a pontuação de telefone, como em `(11) 3333-4444` ou `11 3333-4444`. Já a coluna cujo nome anuncia um dado que não está nela, como uma "CPF" só com códigos, gera um aviso. As pessoas são os CPFs diferentes do arquivo inteiro: o que se repete em outra linha, coluna ou aba, com ou sem pontuação, conta uma vez. Sem nenhum CPF inteiro, valem os e-mails diferentes e, sem nenhum e-mail, os telefones; o resultado sempre diz qual dos três foi contado. Ao lado do total vem o número de linhas que têm dado de alguém e ficaram fora dele, como a que só traz um CPF mascarado. Sem nenhum dos três, ele diz que não há como contar pessoas, em vez de dizer zero. O resultado traz posições e contagens, nunca o valor de uma célula, e omite o nome da coluna que contém um desses dados.
-
-Ele procura só esses quatro dados, e todo resultado traz a lista do que foi procurado. Nome, endereço, data de nascimento, RG, PIS, CNH, título de eleitor, cartão e dados sensíveis, como os de saúde, não são procurados: uma planilha em que nada foi achado ainda pode ter dado pessoal.
-
-Vários arquivos podem ser analisados juntos. Cada um tem o seu resultado, e o total do conjunto conta uma vez quem aparece em mais de um. Se um arquivo foi recusado ou lido só em parte, o total de pessoas e o de valores diferentes a que pode faltar algo saem marcados como parciais: eles são o mínimo, não o total.
-
-O motor roda igual no navegador e no Node, sem biblioteca e sem build: o arquivo do repositório é o que se executa, e qualquer pessoa pode lê-lo.
+CPF e CNPJ passam pela conta dos dígitos verificadores. Ela não prova que o documento existe, só que ele não é uma sequência qualquer. Os poucos códigos que passam nela por acaso são contados à parte, como coincidência.
 
 ### O que ele garante
 
-O projeto começa pelas garantias, porque uma planilha com dados de gente não admite descuido. Cada uma é uma regra de lint sobre o código de `public/` ou um teste, conferida antes de cada commit e no CI.
+- **Nada sai do computador.** A política de segurança da página (CSP) manda o navegador recusar qualquer conexão, envio de formulário e arquivo de outro endereço, também na parte que lê a planilha. Para conferir, abra a página, desligue a internet e analise um arquivo: funciona do mesmo jeito.
+- **Nada fica guardado.** A página não usa cookies nem armazenamento do navegador. Fechou a aba, o resultado some.
+- **Nenhum valor aparece no resultado.** Ele traz posições e contagens. O nome de uma coluna ou aba que contém um dos dados é trocado pela posição.
+- **O arquivo do repositório é o que roda.** São módulos JavaScript sem biblioteca e sem build, que qualquer pessoa pode ler.
+- **Nenhuma planilha de verdade no repositório.** Um teste reprova planilha fora de `test/planilhas/` e qualquer CPF ou CNPJ válido que não seja um dos [fictícios do projeto](test/ajudas/ficticios.js).
 
-- **Nada sai do computador.** O lint recusa conexão de rede (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `navigator.sendBeacon`), o `import` de outro endereço e a ida a outra página pelo código (`location`, `open`).
-- **Nada fica guardado.** O lint recusa `localStorage`, `sessionStorage`, IndexedDB, Cache Storage e cookies, e recusa também o console, onde o conteúdo da planilha poderia aparecer.
-- **Texto vira texto, não marcação.** O lint recusa montar HTML a partir de texto (`innerHTML`, `insertAdjacentHTML`, `document.write` e os parecidos) e executar código montado de texto (`eval`, `new Function`).
-- **Nenhuma planilha de verdade no repositório.** O teste reprova planilha fora de `test/planilhas/` e qualquer CPF ou CNPJ válido que não seja um dos [números fictícios do projeto](test/ajudas/ficticios.js).
+Cada garantia tem um teste ou uma regra de lint, que rodam no CI a cada mudança. A CSP não impede uma página de levar o navegador a outro endereço, e um endereço pode carregar um dado. Por isso, o lint recusa também essa navegação no código, e os links para fora são fixos no HTML. O lint vê o uso direto, não o disfarçado; os testes no Chromium, no Firefox e no WebKit, o motor do Safari, conferem que, depois de aberta, a página não pede nada nem sai do lugar.
 
-O lint pega o uso direto dessas funções. Ele não vê o uso disfarçado, como um nome montado a partir de texto, nem o pedido feito por um elemento da página (`img.src`).
+## Início rápido
+
+1. **Abra a página.** Na pasta do repositório, rode o servidor local, que só atende o seu computador, e abra [http://127.0.0.1:8000](http://127.0.0.1:8000):
+
+   ```bash
+   node scripts/servir.mjs
+   ```
+
+   Se a porta 8000 estiver em uso, escolha outra, como em `node scripts/servir.mjs 8001`.
+
+2. **Solte a planilha** em qualquer ponto da página ou use "Escolher planilhas". Pode ser mais de uma: XLSX, XLSM, CSV, TSV ou TXT com colunas separadas. Sem uma à mão, use "Ver com uma planilha de exemplo".
+3. **Leia o resultado:** primeiro o total de pessoas, depois cada aba, com as colunas que têm dados. As linhas citadas são as que você deve revisar.
+4. **Copie o resumo** ou analise outros arquivos. Para encerrar o servidor, use Ctrl+C no terminal.
+
+A página funciona no Chrome 123, no Firefox 120 e no Safari 17.5 ou mais novos, e segue o tema claro ou escuro do sistema.
+
+## Rastrodado e outras ferramentas
+
+|                       | Rastrodado                                                          | [lgpd-lint](https://github.com/LuisHSalvadori/lgpd-lint)                     | [anonimizador-lgpd](https://github.com/pauloftcamargo/anonimizador-lgpd) |
+| --------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Como se usa           | Página no navegador                                                 | Terminal, pre-commit e GitHub Action                                         | Página no navegador                                                      |
+| Feito para            | Planilhas                                                           | Código, logs e arquivos de dados                                             | Documentos (PDF, DOCX, texto) e CSV                                      |
+| Planilhas             | XLSX, XLSM, CSV, TSV e TXT                                          | CSV, até 10 MB por arquivo                                                   | CSV leve a moderado, em UTF-8                                            |
+| O que responde        | Quais colunas têm dados e de quantas pessoas                        | Cada ocorrência, com o arquivo e a linha                                     | A contagem por categoria, num relatório                                  |
+| Dados procurados      | CPF, CNPJ, e-mail e telefone                                        | Esses e também CNH, PIS, cartão, Pix, tokens e chaves privadas, entre outros | CPF, e-mail, telefone, RG, CNH, título de eleitor e nomes, entre outros  |
+| Tira ou esconde dados | Não                                                                 | Sim, em CSV, JSON, SQL e log                                                 | Sim: tarja, mascara, suprime ou troca por um código                      |
+| Onde o arquivo é lido | No seu navegador, sem nenhum pedido à rede depois de a página abrir | No seu computador, sem rede                                                  | No seu navegador; a página carrega bibliotecas de outros sites           |
+
+_Comparação conferida na documentação e no código de cada ferramenta em dezembro de 2026._
+
+Use o Rastrodado para saber o que há numa planilha e de quantas pessoas, sem programar. Para barrar um dado pessoal no código ou no CI, use o lgpd-lint. Para tarjar um documento ou trocar os valores de um CSV, use o anonimizador-lgpd.
+
+## Escopo e limitações
+
+O Rastrodado aponta onde estão quatro tipos de dado. Para cada limite, o que usar no lugar.
+
+- **Ele procura só CPF, CNPJ, e-mail e telefone.** Nome, endereço, data de nascimento, RG, cartão, dado de saúde e outros não são procurados: uma planilha sem achados ainda pode ter dado pessoal. _Em vez disso:_ leia os nomes das colunas sem achados, que o resultado lista, e revise as que podem ter esses dados.
+- **Ele não muda a planilha.** Não apaga, não mascara e não gera uma cópia. _Em vez disso:_ apague as colunas no programa de planilhas e analise de novo, ou use uma ferramenta que troque os valores.
+- **Só as células são lidas.** Comentários, caixas de texto, imagens e gráficos geram um aviso, com a aba. _Em vez disso:_ abra a aba citada e olhe esses itens.
+- **Ele não abre XLS antigo, XLSB, ODS nem arquivo com senha.** _Em vez disso:_ abra o arquivo no programa de planilhas e salve uma cópia em XLSX, sem senha.
+- **Planilha enorme tem limite.** Uma de 1 milhão de linhas e 7 colunas leva cerca de 30 segundos num notebook com 8 GB de memória. O que passa dos limites do leitor é lido até ali e sai marcado como incompleto. _Em vez disso:_ divida a planilha e analise as partes juntas.
+- **O total é uma contagem, não um parecer.** Uma pessoa com dois e-mails conta duas vezes se a conta é por e-mail, e a página não diz o que a lei exige. _Em vez disso:_ leve o resumo ao encarregado de dados.
 
 ## Desenvolvimento
 
 Pré-requisitos: Node 26 ou mais novo e pnpm 12.
 
 ```bash
-# Clone o repositório
-git clone https://github.com/ryanvmorais/rastrodado.git
-cd rastrodado
-
 # Instale as ferramentas de desenvolvimento (liga também o hook de pre-commit do clone)
 pnpm install
 
@@ -77,7 +139,19 @@ pnpm typecheck
 pnpm test
 ```
 
+Os testes nos três navegadores rodam à parte, também no CI:
+
+```bash
+# Baixe os navegadores, na primeira vez
+pnpm exec playwright install chromium firefox webkit
+
+# Use a página de ponta a ponta em cada um
+pnpm test:navegadores
+```
+
 Para corrigir a formatação, rode `pnpm format`.
+
+O motor que lê e analisa, em [public/js/motor/](public/js/motor/), não depende da página: roda igual no navegador e no Node, a partir do [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js).
 
 Achou um erro? Abra uma issue. Se ele depende de uma planilha, monte uma pequena, inventada, que o reproduza, e **nunca anexe a planilha real**: a issue é pública.
 
@@ -85,4 +159,4 @@ O código, os commits e a documentação técnica são em português; este READM
 
 ## Licença
 
-[Apache-2.0](LICENSE). A página leva três peças de outros autores, cada uma com a licença ao lado: o CSS do [Oat](public/css/OAT-LICENSE.txt) (MIT) e as fontes [Literata](public/fontes/literata-OFL.txt) e [Source Sans 3](public/fontes/source-sans-3-OFL.txt) (SIL OFL 1.1).
+[Apache-2.0](LICENSE).

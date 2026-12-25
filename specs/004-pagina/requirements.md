@@ -1,6 +1,6 @@
 ---
 feature: Página que analisa planilhas no navegador e mostra onde há dado pessoal e de quantas pessoas
-status: em andamento
+status: concluído
 date: 2026-12-23
 related:
   - 001-fundacao/requirements.md

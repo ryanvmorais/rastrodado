@@ -2,11 +2,14 @@
 
 Cada tecnologia que sustenta o Rastrodado: o que faz, por que foi escolhida no lugar da alternativa e os poucos conceitos que valem estudar primeiro.
 
-Este mapa cobre o que existe hoje no repositório: a fundação, a conferência de dígitos verificadores, a leitura de CSV e de XLSX e o reconhecimento de dados pessoais nas colunas. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
+Este mapa cobre o que existe hoje no repositório: a página, o motor que ela usa (a leitura de CSV e de XLSX e o reconhecimento de dados pessoais nas colunas) e as ferramentas de desenvolvimento. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
 
 O projeto é JavaScript sem build, mais ferramentas que rodam só na máquina de quem desenvolve e no CI:
 
 ```text
+public/index.html + public/js/pagina/  ──►  a tela, no navegador
+        │ manda os arquivos a um worker (criado de um `blob:`, para seguir a CSP)
+        ▼
 public/js/motor/ (módulos ES)  ──►  o navegador e o Node carregam como está
         ▲
         │ os mesmos módulos
@@ -70,6 +73,50 @@ Os tipos vivem em comentários JSDoc (`@param {string}`, `@returns`, `@typedef`)
 
 ---
 
+## A página
+
+### HTML e CSS sem framework
+
+O começo da página é HTML, que aparece antes dos scripts. A espera, o resultado e as mensagens são montados por funções que criam elementos com `createElement` e `textContent`. O CSS usa variáveis, camadas (`@layer`) e o `light-dark()`, que guarda na mesma linha a cor do tema claro e a do escuro.
+
+**Por que este:** são poucas telas, e cada uma é montada de uma vez, a partir do resultado pronto. Alternativa descartada: um framework, que pediria build ou uma dependência em `public/`. Trade-off: o `light-dark()` leva os navegadores mínimos da página ao Chrome 123, ao Firefox 120 e ao Safari 17.5.
+
+**Estudar:** `light-dark()` e `color-scheme`, `@layer`, `<bdi>`, regiões `role="status"`, `forced-colors`.
+
+**Docs:** [MDN: light-dark() (em inglês)](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/light-dark), [MDN: regiões ARIA live (em inglês)](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Guides/Live_regions).
+
+### Oat 1.1.0
+
+Uma folha de estilo pequena, que dá aparência a botões, tabelas, listas que abrem e foco a partir das próprias tags do HTML. O `public/css/oat.css` é um recorte dela, sem alteração, com a licença MIT ao lado; o que a página muda fica no `site.css`.
+
+**Por que este:** resolve o básico, com o foco visível e o alto contraste, em cerca de 4 KB compactados e sem JavaScript. Alternativas descartadas: todo o CSS à mão e uma biblioteca com build. Trade-off: é uma cópia, e uma versão nova é trazida à mão.
+
+**Estudar:** estilo por tag em vez de classe, a ordem das camadas do CSS.
+
+**Docs:** [Oat (em inglês)](https://oat.ink/).
+
+### Literata e Source Sans 3
+
+As fontes dos títulos e do texto, em WOFF2, servidas pela própria página, cada uma com a licença SIL OFL 1.1 ao lado.
+
+**Por que estas:** a página não pode pedir nada a outro endereço, e um serviço de fontes saberia quem a abriu. Alternativa descartada: as fontes do sistema, que mudam as medidas de um aparelho para o outro. Trade-off: elas pesam no primeiro carregamento, e por isso são pedidas junto com a página (`preload`).
+
+**Estudar:** fonte variável, `font-display`, `<link rel="preload">` com `crossorigin`.
+
+**Docs:** [MDN: @font-face (em inglês)](https://developer.mozilla.org/en-US/docs/Web/CSS/@font-face).
+
+### Web Worker e Content Security Policy
+
+A planilha é lida num worker, fora da tela, que continua respondendo. A página cria dois ao abrir: um trabalha, e o outro assume se o primeiro falhar ou não parar depois de um cancelamento. A CSP, num `<meta>` da própria página, proíbe conexão, envio de formulário e recurso de outra origem.
+
+**Por que assim:** um worker carregado pelo endereço segue a CSP da resposta dele, e não a da página, e um envio feito lá dentro sairia. Criado de um `blob:`, ele segue a da página. A medição, nos três navegadores, está no ADR-1 da [spec 004](../specs/004-pagina/design.md). Alternativa descartada: a CSP só num cabeçalho HTTP, que uma cópia da página noutro servidor perderia. Trade-off: os módulos do motor são carregados duas vezes ao abrir.
+
+**Estudar:** `postMessage`, `URL.createObjectURL`, `default-src` e `connect-src`, o que a CSP não barra (a ida a outro endereço).
+
+**Docs:** [MDN: Web Workers (em inglês)](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers), [MDN: CSP](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Guides/CSP).
+
+---
+
 ## Ferramentas de desenvolvimento
 
 ### Node 26 e `node:test`
@@ -94,7 +141,7 @@ O gerenciador de pacotes. A versão fica no campo `packageManager` do `package.j
 
 ### ESLint 10 e as guardas de privacidade
 
-Encontra erro de lógica e guarda as promessas do projeto. Em `public/**`, regras do próprio ESLint recusam rede, armazenamento, console, HTML montado a partir de texto e código montado de texto. Em `public/js/motor/**`, recusam também o que só existe na tela ou no Node. A única regra própria, `eslint/importar-so-de.mjs`, resolve o caminho de cada `import` e recusa o que sai da pasta. O `test/guardas-lint.test.js` confere cada uma pela API do ESLint.
+Encontra erro de lógica e guarda as promessas do projeto. Em `public/**`, regras do próprio ESLint recusam rede, armazenamento, console, HTML montado a partir de texto, código montado de texto e a ida a outro endereço. O `Worker` só é aceito no arquivo que o cria do jeito que segue a CSP. Em `public/js/motor/**`, recusam também o que só existe na tela ou no Node. A única regra própria, `eslint/importar-so-de.mjs`, resolve o caminho de cada `import` e recusa o que sai da pasta. O `test/guardas-lint.test.js` confere cada uma pela API do ESLint.
 
 **Por que este:** as regras do núcleo falham no pre-commit, antes da revisão, sem acrescentar dependência. Alternativas descartadas: plugins de segurança e de imports de terceiros. Trade-off: o lint pega o uso direto, não o disfarçado (um nome montado a partir de texto).
 
@@ -116,11 +163,21 @@ Formata JavaScript, JSON, YAML e Markdown. O `pnpm format:check` falha se algum 
 
 Abre o Chromium, o Firefox e o WebKit (o motor do Safari) e roda o motor e a página dentro de cada um. O `test/navegadores/leitor.navegador.js` compara os eventos do leitor com os do Node, com um CSV de cada codificação e um XLSX. O `test/navegadores/analise.navegador.js` compara o resultado da análise, com um CSV e um XLSX dos cinco tipos de dado e com células enormes. Nesses dois, os módulos chegam por interceptação, sem servidor, e qualquer outra requisição é recusada. O `test/navegadores/pagina.navegador.js` confere o começo da página e a página de erro, e o `test/navegadores/pagina-analise.navegador.js`, o caminho da escolha do arquivo ao resultado, com os arquivos vindos do servidor local do projeto. Os arquivos de teste rodam um por vez. É só a biblioteca `playwright`: quem executa os testes continua sendo o `node:test`.
 
-**Por que este:** a descompactação, os decodificadores de texto, as expressões regulares e o `Blob` são de cada navegador, e o Node não mostra a diferença entre eles. Alternativas descartadas: testar só no Node, e o `@playwright/test`, um segundo executor. Trade-off: os navegadores são baixados à parte e são os atuais, não os mais antigos que o motor atende. Por isso o teste fica fora do pre-commit, e o job dele não é exigido na `main`.
+**Por que este:** a descompactação, os decodificadores de texto, as expressões regulares e o `Blob` são de cada navegador, e o Node não mostra a diferença entre eles. Alternativas descartadas: testar só no Node, e o `@playwright/test`, um segundo executor. Trade-off: os navegadores são baixados à parte, e por isso o teste fica fora do pre-commit e roda no CI, onde é exigido na `main`: é o único que prova que nada sai da página. Eles são os atuais, não os mais antigos que a página atende.
 
 **Estudar:** `page.route` com `fulfill` e `abort`, `locator.evaluate` (a função roda na página e não enxerga o arquivo do teste), `setInputFiles`, `playwright install`.
 
 **Docs:** [Playwright: biblioteca (em inglês)](https://playwright.dev/docs/library).
+
+### `axe-core`
+
+Confere a acessibilidade de cada tela da página, nos dois temas e em duas larguras, dentro dos testes do Playwright: contraste, rótulos, papéis e a ordem dos títulos.
+
+**Por que este:** um erro desses aparece no PR que o traz, sem depender de alguém lembrar de olhar. Alternativa descartada: conferir só à mão. Trade-off: ele acha só uma parte dos problemas; o teclado e o leitor de tela continuam a ser conferidos por uma pessoa.
+
+**Estudar:** WCAG 2.2 nível AA, a diferença entre `violations` e `incomplete` no resultado dele.
+
+**Docs:** [axe-core (em inglês)](https://github.com/dequelabs/axe-core).
 
 ### `@xlsxflow/core`
 
@@ -180,13 +237,14 @@ Uma vez por semana, propõe as versões novas das dependências e das Actions, c
 
 ## Peças menores
 
-| Peça             | Para quê                                                                                                         |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `@eslint/js`     | O conjunto `recommended` de regras do ESLint.                                                                    |
-| `globals`        | As listas de nomes que existem no navegador, no Node e nos dois, para o `no-undef`.                              |
-| `@types/node`    | Os tipos do Node, para o `tsc` entender `node:test` e `node:assert`.                                             |
-| `.gitattributes` | Fim de linha `LF` em todo texto, menos nas planilhas de teste, em que ele faz parte do caso.                     |
-| `.claude/`       | Os hooks do Claude Code: formatam o arquivo editado, protegem o lockfile e rodam ESLint e `tsc` no fim do turno. |
+| Peça                 | Para quê                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `@eslint/js`         | O conjunto `recommended` de regras do ESLint.                                                                                  |
+| `globals`            | As listas de nomes que existem no navegador, no Node e nos dois, para o `no-undef`.                                            |
+| `@types/node`        | Os tipos do Node, para o `tsc` entender `node:test` e `node:assert`.                                                           |
+| `scripts/servir.mjs` | O servidor local do `pnpm servir`, só com o que o Node traz: atende só este computador e é o mesmo dos testes nos navegadores. |
+| `.gitattributes`     | Fim de linha `LF` em todo texto, menos nas planilhas de teste, em que ele faz parte do caso.                                   |
+| `.claude/`           | Os hooks do Claude Code: formatam o arquivo editado, protegem o lockfile e rodam ESLint e `tsc` no fim do turno.               |
 
 ---
 
@@ -194,6 +252,8 @@ Uma vez por semana, propõe as versões novas das dependências e das Actions, c
 
 - **Empacotador (Vite, esbuild, webpack):** o código que roda é o do repositório, e qualquer pessoa pode conferi-lo.
 - **Dependência em `public/`:** nada que chega ao navegador vem de fora do repositório.
+- **Framework de interface (React, Vue):** as telas são poucas e cabem em funções que criam elementos.
+- **Service worker:** abrir a página sem internet pediria guardar os arquivos dela no navegador, e o projeto não guarda nada ali.
 - **Plugin de segurança para o ESLint:** as guardas cabem nas regras do núcleo e numa regra local.
 - **Biblioteca de validação de CPF e CNPJ:** o cálculo dos dígitos verificadores cabe em `public/js/motor/digitos.js`, com teste.
 - **Vitest e Jest:** o `node:test` cobre os testes sem dependência.
