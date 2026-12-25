@@ -263,6 +263,10 @@ O `robots.txt` permite tudo e aponta o `sitemap.xml`, que lista só a página in
 - **Antes:** o `wrangler deploy --dry-run` confere o `wrangler.json`, e a conferência roda contra o `wrangler dev`, na versão que o workflow fixa.
 - **Depois, à mão:** a página no navegador, com a aba de rede aberta; a análise com a internet desligada; o endereço alternativo da plataforma, que não pode mostrar a página; a prévia do link; e os dois caminhos de volta.
 
+## Desvios
+
+1. **A `Permissions-Policy` não cita `bluetooth` (RF-03, RF-05).** O Chromium do Linux não conhece esse nome e escreve um erro no console a cada abertura; no Windows, ele o aceita. A página não usa Bluetooth, e os outros nove itens ficam como no design.
+
 ## Notas de implementação
 
 - **Etapa 1, o que o `lerCabecalhos` recusa:** além do previsto no ADR-3, um arquivo sem nenhum cabeçalho e um cabeçalho sem recuo. Com uma linha recusada, o `pnpm servir` para no primeiro pedido e diz qual é.

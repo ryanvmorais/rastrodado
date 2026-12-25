@@ -129,6 +129,7 @@ describe("public/_headers", () => {
   });
 
   it("desliga o que a página não usa, menos a cópia, de que o resumo precisa", () => {
+    // Sem o bluetooth: o Chromium do Linux não o conhece e escreve um erro no console.
     const desligados = cabecalhos.get("Permissions-Policy")?.split(", ");
     assert.deepEqual(desligados, [
       "camera=()",
@@ -136,7 +137,6 @@ describe("public/_headers", () => {
       "geolocation=()",
       "payment=()",
       "usb=()",
-      "bluetooth=()",
       "serial=()",
       "accelerometer=()",
       "gyroscope=()",
