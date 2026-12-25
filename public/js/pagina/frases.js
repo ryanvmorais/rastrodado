@@ -1,0 +1,428 @@
+/**
+ * @file O que o motor diz em códigos e contagens, em português.
+ *
+ * Recebe dados e devolve texto, sem tocar na tela: as mesmas frases servem à página e ao resumo.
+ * Cada tabela é tipada pelos códigos do motor, e o `tsc` reprova um código sem frase.
+ */
+
+// @ts-check
+
+import { prepararNome } from "./nomes-de-fora.js";
+
+/** @import { AvisoDaTabela, AvisoDeLimite } from "../motor/analise/analisar-planilhas.js" */
+/** @import { TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
+/** @import { Achado } from "../motor/analise/coluna.js" */
+/** @import { Contagem } from "../motor/analise/distintos.js" */
+/** @import { Tipo } from "../motor/analise/formas.js" */
+/** @import { TipoAnunciado } from "../motor/analise/nomes.js" */
+/** @import { Base, Pessoas } from "../motor/analise/pessoas.js" */
+/** @import { CodigoDeFalha, Conteudo, MotivoDeRecusa } from "../motor/planilha/avisos.js" */
+/** @import { OrigemDaCopia, OutroTipoDeAba } from "../motor/planilha/avisos.js" */
+
+// ---------------------------------------------------------------------------
+// PEÇAS DAS FRASES
+// ---------------------------------------------------------------------------
+
+const NUMERO = new Intl.NumberFormat("pt-BR");
+
+/**
+ * Escreve uma quantidade com o que vem depois dela, no singular ou no plural.
+ *
+ * @param {number} quantidade Quantos são.
+ * @param {string} um O resto para um só.
+ * @param {string} varios O resto para os outros casos.
+ * @returns {string} O número e o resto, como em "1.234 linhas têm".
+ */
+const contar = (quantidade, um, varios) =>
+  `${NUMERO.format(quantidade)} ${quantidade === 1 ? um : varios}`;
+
+/**
+ * Junta itens numa enumeração.
+ *
+ * @param {readonly (string | number)[]} itens Pelo menos um. O número de uma linha entra sem o
+ *   ponto do milhar, como o programa de planilhas o mostra.
+ * @returns {string} Os itens, com "e" antes do último.
+ */
+const enumerar = (itens) =>
+  itens.length === 1 ? String(itens[0]) : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`;
+
+/**
+ * Escreve a posição de uma coluna como o programa de planilhas a mostra.
+ *
+ * @param {number} posicao A posição, a partir de 1.
+ * @returns {string} A letra ou as letras, como "B" ou "AA".
+ */
+const letraDaColuna = (posicao) => {
+  let letras = "";
+  // Não é uma base 26 comum: falta o zero, e depois do Z vem o AA.
+  for (let resto = posicao; resto > 0; resto = Math.floor((resto - 1) / 26)) {
+    letras = String.fromCharCode(65 + ((resto - 1) % 26)) + letras;
+  }
+  return letras;
+};
+
+/**
+ * Os tipos no meio de uma frase.
+ *
+ * @type {Readonly<Record<TipoAnunciado, string>>}
+ */
+const TIPOS = { cpf: "CPF", cnpj: "CNPJ", email: "e-mail", telefone: "telefone" };
+
+// ---------------------------------------------------------------------------
+// AS PESSOAS
+// ---------------------------------------------------------------------------
+
+/**
+ * Diz de quantas pessoas são os dados.
+ *
+ * @param {Contagem} total O total.
+ * @returns {string} A quantidade, com "Pelo menos" se pode haver mais.
+ */
+export const fraseDoTotal = ({ total, parcial }) =>
+  `${parcial ? "Pelo menos " : ""}${contar(total, "pessoa", "pessoas")}`;
+
+/** @type {Readonly<Record<Base, string>>} */
+const BASES = {
+  cpf: "pelos CPFs diferentes",
+  email: "pelos e-mails diferentes",
+  telefone: "pelos telefones diferentes",
+};
+
+/**
+ * Diz por qual dado as pessoas foram contadas.
+ *
+ * @param {Base} base O dado.
+ * @param {Contagem} total O total.
+ * @returns {string} A continuação da frase do total, sem a maiúscula nem o ponto.
+ */
+export const fraseDaBase = (base, { total }) =>
+  `${total === 1 ? "contada" : "contadas"} ${BASES[base]}`;
+
+/**
+ * Diz quantas linhas ficaram fora da conta.
+ *
+ * @param {Pessoas} pessoas O que o motor contou.
+ * @returns {string | null} A frase; `null` se nenhuma ficou de fora ou se não houve conta.
+ */
+export const fraseDasLinhasFora = ({ base, linhasForaDaBase }) => {
+  if (base === null || linhasForaDaBase === 0) return null;
+  return linhasForaDaBase === 1
+    ? `Outra linha tem dado pessoal, mas nenhum ${TIPOS[base]}. Pode haver mais gente nela.`
+    : `Outras ${NUMERO.format(linhasForaDaBase)} linhas têm dado pessoal, mas nenhum ${TIPOS[base]}. Pode haver mais gente nelas.`;
+};
+
+/**
+ * Explica por que não há como contar as pessoas.
+ *
+ * @param {readonly Tipo[]} tipos Os tipos achados.
+ * @returns {string} Uma frase para cada tipo que não serve de base.
+ */
+export const fraseSemBase = (tipos) => {
+  const frases = [];
+  if (tipos.includes("cnpj")) {
+    frases.push(
+      tipos.every((tipo) => tipo === "cnpj")
+        ? "Só foram encontrados CNPJs, que identificam empresas."
+        : "Os CNPJs identificam empresas.",
+    );
+  }
+  if (tipos.includes("cpf-mascarado")) {
+    frases.push(
+      "Os CPFs estão com uma parte escondida, e a parte visível não basta para saber se dois são da mesma pessoa.",
+    );
+  }
+  return frases.join(" ");
+};
+
+// ---------------------------------------------------------------------------
+// O QUE FAZER COM UM ACHADO
+// Nenhuma orientação fala em obrigação legal nem diz que o arquivo pode ser enviado.
+// ---------------------------------------------------------------------------
+
+const VER_SE_PRECISA = "Veja se precisa ir junto";
+
+/** @type {Readonly<Record<Tipo, string>>} */
+const O_QUE_FAZER_COM_A_COLUNA = {
+  cpf: VER_SE_PRECISA,
+  "cpf-mascarado": "Não conta como pessoa, mas pode ajudar a identificar alguém",
+  cnpj: `É de empresa e não conta como pessoa. ${VER_SE_PRECISA}`,
+  email: VER_SE_PRECISA,
+  telefone: VER_SE_PRECISA,
+};
+
+/**
+ * Diz o próximo passo para um achado de uma coluna.
+ *
+ * @param {Pick<Achado, "tipo" | "veredito" | "linhas">} achado O achado.
+ * @returns {string} A orientação, sem o ponto final.
+ */
+export const fraseDoQueFazer = ({ tipo, veredito, linhas }) => {
+  if (veredito === "coluna") return O_QUE_FAZER_COM_A_COLUNA[tipo];
+  // Sem nenhuma linha, a segunda leitura do arquivo parou antes de chegar ao achado.
+  if (linhas.length === 0) return "Revise essa coluna";
+  return linhas.length === 1 ? "Revise essa linha" : "Revise essas linhas";
+};
+
+// ---------------------------------------------------------------------------
+// AS RECUSAS
+// ---------------------------------------------------------------------------
+
+/**
+ * @typedef {object} FraseDaRecusa
+ * @property {string} motivo O que houve.
+ * @property {string} oQueFazer O que a pessoa pode fazer.
+ */
+
+const SALVAR_COMO_XLSX =
+  "Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.";
+
+/** @type {Readonly<Record<MotivoDeRecusa, FraseDaRecusa>>} */
+const RECUSAS = {
+  vazio: { motivo: "O arquivo está vazio.", oQueFazer: "Confira se é o arquivo certo." },
+  "tipo-desconhecido": {
+    motivo: "Este arquivo não é uma planilha que a página leia.",
+    oQueFazer:
+      "Ela lê XLSX, XLSM, CSV, TSV e TXT. Se ele abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.",
+  },
+  "xls-antigo": {
+    motivo: "Este é o formato antigo do Excel, que a página não lê.",
+    oQueFazer: SALVAR_COMO_XLSX,
+  },
+  xlsb: {
+    motivo: "Este é o formato XLSB do Excel, que a página não lê.",
+    oQueFazer: SALVAR_COMO_XLSX,
+  },
+  ods: {
+    motivo: "Este é o formato ODS, do LibreOffice, que a página não lê.",
+    oQueFazer: SALVAR_COMO_XLSX,
+  },
+  "com-senha": {
+    motivo: "O arquivo está protegido por senha.",
+    oQueFazer:
+      "Abra-o com a senha, salve uma cópia sem ela e analise a cópia. Depois, apague a cópia.",
+  },
+  html: {
+    motivo: "Este arquivo é uma página da internet com nome de planilha.",
+    oQueFazer: SALVAR_COMO_XLSX,
+  },
+  corrompido: {
+    motivo: "O arquivo está danificado ou incompleto.",
+    oQueFazer:
+      "Baixe ou copie o arquivo de novo. Se ele abre no Excel, salve uma cópia e analise a cópia.",
+  },
+  limite: {
+    motivo: "O arquivo passa do tamanho que a página consegue ler.",
+    oQueFazer: "Divida a planilha em arquivos menores e analise todos juntos.",
+  },
+  "leitura-interrompida": {
+    motivo: "O navegador não conseguiu ler o arquivo até o fim.",
+    oQueFazer: "Veja se ele foi movido, apagado ou alterado e tente de novo.",
+  },
+  "falha-interna": {
+    motivo: "A página teve um erro ao ler este arquivo.",
+    oQueFazer:
+      "Tente de novo. Se o erro continuar, avise pelo código-fonte, sem anexar a planilha.",
+  },
+};
+
+/**
+ * Explica por que um arquivo não foi lido.
+ *
+ * @param {MotivoDeRecusa} motivo O motivo.
+ * @returns {FraseDaRecusa} O que houve e o que fazer.
+ */
+export const fraseDaRecusa = (motivo) => RECUSAS[motivo];
+
+// ---------------------------------------------------------------------------
+// OS AVISOS
+// ---------------------------------------------------------------------------
+
+/** @typedef {AvisoDaTabela | AvisoDeLimite} AvisoDoMotor */
+
+/**
+ * Um pedaço de frase. O nome vem de fora e fica separado, para a tela isolar a direção dele.
+ *
+ * @typedef {string | { nome: string }} Trecho
+ */
+
+/**
+ * @typedef {object} FraseDoAviso
+ * @property {boolean} falta `true` se uma parte da planilha não foi lida ou não foi contada.
+ * @property {Trecho[]} trechos A frase, em pedaços.
+ */
+
+/**
+ * O aviso com um código. O `Extract` não serve: ele só acha o tipo que tem um código e mais nenhum,
+ * e um dos tipos do motor reúne vários.
+ *
+ * @template {AvisoDoMotor["codigo"]} Codigo
+ * @template [Aviso=AvisoDoMotor]
+ * @typedef {Aviso extends { codigo: infer Outro }
+ *   ? Codigo extends Outro ? Aviso & { codigo: Codigo } : never
+ *   : never} AvisoCom
+ */
+
+/**
+ * Monta a frase de um aviso em que falta uma parte.
+ *
+ * @param {Trecho[]} trechos A frase.
+ * @returns {FraseDoAviso} A frase, marcada.
+ */
+const faltou = (...trechos) => ({ falta: true, trechos });
+
+/**
+ * Monta a frase de um aviso em que nada se perdeu.
+ *
+ * @param {string} texto A frase.
+ * @returns {FraseDoAviso} A frase, marcada.
+ */
+const nadaSePerdeu = (texto) => ({ falta: false, trechos: [texto] });
+
+// Bastam para achar o problema. O motor cita até 100, e a quantidade é a de todas.
+const LINHAS_A_VISTA = 10;
+
+const GRANDE_DEMAIS = "porque passa do tamanho que a página consegue ler";
+
+/**
+ * O fim da frase de cada aba que não foi lida, e se com ela faltou algo: a que não é uma planilha
+ * não tinha dados para perder.
+ *
+ * @type {Readonly<Record<CodigoDeFalha | OutroTipoDeAba, { falta: boolean, fim: string }>>}
+ */
+const ABAS_NAO_LIDAS = {
+  limite: { falta: true, fim: `não foi lida, ${GRANDE_DEMAIS}.` },
+  "parte-corrompida": { falta: true, fim: "não foi lida, porque está danificada." },
+  "leitura-interrompida": {
+    falta: true,
+    fim: "não foi lida, porque o navegador parou de ler o arquivo antes do fim.",
+  },
+  "falha-interna": { falta: true, fim: "não foi lida, porque a página teve um erro." },
+  grafico: { falta: false, fim: "é só um gráfico e não tem células para ler." },
+  macro: { falta: false, fim: "guarda comandos do Excel, e não dados. Ela não foi lida." },
+  dialogo: { falta: false, fim: "guarda comandos do Excel, e não dados. Ela não foi lida." },
+};
+
+/** @type {Readonly<Record<Conteudo, { nome: string, feminino: boolean }>>} */
+const CONTEUDOS = {
+  comentarios: { nome: "comentários", feminino: false },
+  "caixas-de-texto": { nome: "caixas de texto", feminino: true },
+  imagens: { nome: "imagens", feminino: true },
+  graficos: { nome: "gráficos", feminino: false },
+};
+
+/** @type {Readonly<Record<OrigemDaCopia, string>>} */
+const ORIGENS = {
+  "tabela-dinamica": "de uma tabela dinâmica",
+  "outra-planilha": "de outra planilha",
+};
+
+/**
+ * Uma frase por código. O segundo parâmetro é a aba ou a planilha, sem o artigo: as duas palavras
+ * são femininas, e a mesma frase serve às duas.
+ *
+ * @type {{ readonly [Codigo in AvisoDoMotor["codigo"]]:
+ *   (aviso: AvisoCom<Codigo>, lugar: Trecho[]) => FraseDoAviso }}
+ */
+const AVISOS = {
+  // --- Falta uma parte ---
+  // A tela mostra estas junto do total, longe da aba: cada uma diz de qual aba fala.
+  limite: (_, lugar) => faltou("A ", ...lugar, ` não foi lida até o fim, ${GRANDE_DEMAIS}.`),
+  "parte-corrompida": (_, lugar) =>
+    faltou("Uma parte da ", ...lugar, " está danificada e não foi lida."),
+  "leitura-interrompida": (_, lugar) =>
+    faltou(
+      "O navegador parou de ler a ",
+      ...lugar,
+      " antes do fim. Veja se o arquivo foi movido, apagado ou alterado e tente de novo.",
+    ),
+  "falha-interna": (_, lugar) =>
+    faltou("A página teve um erro e não leu a ", ...lugar, " até o fim. Tente de novo."),
+  "texto-ausente": ({ quantidade }, lugar) =>
+    faltou(
+      `${contar(quantidade, "célula", "células")} da `,
+      ...lugar,
+      ` não ${quantidade === 1 ? "foi lida" : "foram lidas"}, porque o texto falta no arquivo.`,
+    ),
+  "celula-cortada": ({ quantidade }, lugar) =>
+    faltou(
+      `${contar(quantidade, "célula", "células")} da `,
+      ...lugar,
+      ` ${quantidade === 1 ? "tem" : "têm"} texto longo demais, e só o começo foi lido.`,
+    ),
+  "limite-de-distintos": () =>
+    faltou("Há mais valores diferentes do que a página consegue guardar."),
+
+  // --- Depende do motivo ---
+  "aba-nao-lida": ({ aba, motivo }) => {
+    const { falta, fim } = ABAS_NAO_LIDAS[motivo];
+    return { falta, trechos: [`A aba ${aba} ${fim}`] };
+  },
+
+  // --- Nada se perdeu ---
+  "conteudo-nao-lido": ({ conteudos }) => {
+    const nomes = enumerar(conteudos.map((conteudo) => CONTEUDOS[conteudo].nome));
+    const lidos = conteudos.every((conteudo) => CONTEUDOS[conteudo].feminino) ? "lidas" : "lidos";
+    return nadaSePerdeu(`Esta aba tem ${nomes}, que não são ${lidos}. Só as células são.`);
+  },
+  "copia-de-dados": ({ origens }) =>
+    nadaSePerdeu(
+      `O arquivo guarda, fora das abas, uma cópia dos dados ${enumerar(origens.map((origem) => ORIGENS[origem]))}. Essa cópia não foi lida e pode ter dados que não aparecem nas abas.`,
+    ),
+  "nome-contradito": ({ coluna, tipo }) =>
+    nadaSePerdeu(
+      `O nome da coluna ${letraDaColuna(coluna)} indica ${TIPOS[tipo]}, mas nenhum valor dela foi reconhecido assim. Confira essa coluna.`,
+    ),
+  "linhas-tortas": ({ quantidade }) =>
+    nadaSePerdeu(
+      `${contar(quantidade, "linha tem", "linhas têm")} mais ou menos colunas do que o cabeçalho. ${quantidade === 1 ? "Nela" : "Nelas"}, um dado pode aparecer na coluna ao lado.`,
+    ),
+  "aspa-sem-par": ({ quantidade, linhas }) => {
+    const outras = quantidade > LINHAS_A_VISTA ? ", entre outras" : "";
+    return nadaSePerdeu(
+      `${contar(quantidade, "linha tem", "linhas têm")} uma aspa sem par: ${enumerar(linhas.slice(0, LINHAS_A_VISTA))}${outras}. Confira se o texto de uma célula se juntou ao da vizinha.`,
+    );
+  },
+  "aspas-ignoradas": ({ linha }) =>
+    nadaSePerdeu(
+      `Da linha ${linha} em diante, as aspas foram lidas como texto. Confira se as colunas dessas linhas estão certas.`,
+    ),
+  "caracteres-ilegiveis": ({ quantidade }) =>
+    nadaSePerdeu(
+      `${contar(quantidade, "caractere não pôde ser lido", "caracteres não puderam ser lidos")}.`,
+    ),
+  "formula-sem-resultado": ({ quantidade }) =>
+    nadaSePerdeu(
+      `${contar(quantidade, "fórmula está", "fórmulas estão")} sem o resultado salvo. Abra a planilha no programa em que ela foi feita, salve e analise de novo.`,
+    ),
+};
+
+/** @typedef {Pick<TabelaAnalisada, "aba" | "nome" | "nomeOmitido">} Identificacao */
+
+/**
+ * Diz de que aba uma frase fala.
+ *
+ * @param {Identificacao | null} tabela A tabela; `null` num aviso do arquivo.
+ * @returns {Trecho[]} "planilha" no CSV, que não tem abas; nos outros, a aba, pelo nome ou, sem
+ *   ele, pela posição.
+ */
+const lugarDaTabela = (tabela) => {
+  if (tabela === null || (tabela.nome === null && tabela.nomeOmitido === null)) return ["planilha"];
+  const nome = prepararNome(tabela.nome ?? "");
+  return nome === "" ? [`aba ${tabela.aba}`] : ["aba ", { nome }];
+};
+
+/**
+ * Explica um aviso do motor.
+ *
+ * @param {AvisoDoMotor} aviso O aviso.
+ * @param {Identificacao | null} tabela A tabela a que ele pertence; `null` se é do arquivo ou do
+ *   conjunto.
+ * @returns {FraseDoAviso} A frase, e se falta uma parte da planilha.
+ */
+export const fraseDoAviso = (aviso, tabela) => {
+  // O TypeScript não liga o código do aviso à função dele; a tipagem da tabela já garantiu o par.
+  const escrever = /** @type {(aviso: AvisoDoMotor, lugar: Trecho[]) => FraseDoAviso} */ (
+    AVISOS[aviso.codigo]
+  );
+  return escrever(aviso, lugarDaTabela(tabela));
+};

@@ -95,7 +95,7 @@ Com um resultado na tela, soltar ou escolher outros arquivos começa uma anális
 
 ### Frases (`frases.js`)
 
-Cada motivo de recusa e cada aviso tem uma frase, e o `tsc` reprova um código sem ela: a tabela é tipada pelos códigos do motor. Nenhum código chega à tela nem ao resumo (RNF-10). As frases sabem o singular e o plural, e dizem "esta planilha" no CSV e "esta aba" no XLSX. Os textos estão em "Textos".
+Cada motivo de recusa e cada aviso tem uma frase, e o `tsc` reprova um código sem ela: a tabela é tipada pelos códigos do motor. Nenhum código chega à tela nem ao resumo (RNF-10). As frases sabem o singular e o plural. A do aviso em que falta uma parte diz de qual aba fala ou, no CSV, que é da planilha. O nome da aba, que vem de fora, sai separado do resto da frase, para a tela o pôr num `<bdi>`. Os textos estão em "Textos".
 
 ### Telas (`telas.js`, `elementos.js`)
 
@@ -111,7 +111,7 @@ Escreve o texto do RF-17 a partir dos mesmos itens e das mesmas frases da tela. 
 
 ### Nomes (`nomes-de-fora.js`)
 
-Um nome de arquivo, de aba ou de coluna vem de fora (RF-18). Na tela, vai num `<bdi>`, que isola a direção do texto, e quebra em qualquer ponto. Na tela e no resumo, perde os caracteres de controle e os que invertem a ordem, troca quebras de linha por espaço e é cortado em 120 caracteres, com reticências.
+Um nome de arquivo, de aba ou de coluna vem de fora (RF-18). Na tela, vai num `<bdi>`, que isola a direção do texto, e quebra em qualquer ponto. Na tela e no resumo, perde os caracteres de controle e os que invertem a ordem, troca quebras de linha e tabulações por espaço e é cortado em 120 caracteres, com reticências.
 
 No resumo, o nome do arquivo passa antes pela mesma função do motor que decide se o nome de uma aba pode sair (`nomeDaAba`, no `nomes.js`). Se ele contém um dos dados procurados, vira "arquivo 1 (nome omitido, porque contém um dos dados procurados)".
 
@@ -278,6 +278,8 @@ Ficam numa caixa junto do total, que passa a ser "Pelo menos 391 pessoas". O tí
 
 Com zeros recuperados: "23 tinham perdido os zeros do começo". Com coincidências: "4 números passam no cálculo do CPF por acaso e não foram contados". A lista recolhida se chama "6 colunas sem os dados procurados".
 
+Com uma linha só, "Revise essa linha". Se a segunda leitura do arquivo parou antes de chegar ao achado, não há linha para citar: "Revise essa coluna".
+
 ### O que cada tela diz
 
 | Tela                  | Textos                                                                                                                                                                                                                                                                                           |
@@ -326,7 +328,7 @@ O `blob:` só vale para criar o worker. O `'self'` ao lado é preciso: sem ele, 
 | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `criarLeitura()`                        | `analisar(arquivos, ouvinte)` e `cancelar()`; o ouvinte recebe `item`, `fim` ou `falha`        |
 | `fraseDaRecusa(motivo)`                 | o que houve e o que fazer                                                                      |
-| `fraseDoAviso(aviso, ehCsv)`            | a frase e se falta uma parte da planilha                                                       |
+| `fraseDoAviso(aviso, tabela)`           | a frase, em pedaços, e se falta uma parte da planilha                                          |
 | `escreverResumo(itens, nomes, exemplo)` | o texto inteiro do resumo, sem tocar na tela                                                   |
 | `montarExemplo()`                       | um `File` com a planilha de exemplo                                                            |
 | `pnpm servir`                           | serve `public/` em `http://127.0.0.1:8000`, com a página de erro nos endereços que não existem |
@@ -470,6 +472,8 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 1. **Sem o `<noscript>`, uma regra só decide entre o começo e a mensagem (RF-16).** O texto aprovado previa duas trocas: um `<noscript>` com o JavaScript desligado e o `conferir-navegador.js` num navegador antigo. O HTML traz os dois blocos, e o `site.css` mostra a mensagem enquanto o `<html>` não tem a classe `serve`, que o script põe quando o navegador tem tudo. A mesma regra atende os dois casos, e também o script que não carregou. O que a pessoa vê é o que foi aprovado.
 2. **O worker de módulo não é conferido à parte (RF-16).** Não há como saber se o navegador o aceita sem criar um worker, e a página não cria um só para isso. O `light-dark()` é mais novo do que ele nos três navegadores: quem tem um tem o outro.
 3. **O botão da página de erro mantém a cor do texto com o mouse em cima (RNF-06).** No desenho de referência, a regra que faz o link herdar a cor alcançava também o botão, que ficava com texto branco sobre lavanda, com contraste de 1,4:1. O `site.css` deixa o botão fora dela, e o contraste é de 8,9:1 no tema claro e de 8,6:1 no escuro.
+4. **O `fraseDoAviso` recebe a tabela, e não só se ela é de um CSV (RF-15).** A frase do que faltou ler cita a aba pelo nome ou, se ele foi omitido, pela posição. Num aviso do arquivo, que não é de uma tabela, recebe `null`.
+5. **As frases concordam com o que citam (RNF-10).** O desenho de referência só tinha o plural e o masculino em casos que nenhuma tela dele mostra: "1 pessoa, contada pelos CPFs diferentes", "Outra linha tem dado pessoal" e "imagens, que não são lidas". O número de uma linha não leva o ponto do milhar, como no Excel.
 
 ## Notas de implementação
 
@@ -478,3 +482,4 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 - **PR 1a, a comparação com o desenho:** o começo e a mensagem de navegador sem suporte não têm nenhuma diferença em 20 comparações, com 390, 720, 900, 1024 e 1280 px, nos dois temas.
 - **PR 1b, a comparação com o desenho:** a página de erro não tem nenhuma diferença em 10 comparações, nas mesmas larguras e temas. Os ícones e a imagem social foram comparados ponto a ponto com o desenho e são iguais.
 - **PR 1b, a página de erro nos testes:** o Chromium escreve no console, como erro, todo endereço que responde 404. O teste que não aceita nenhum erro abre a página pelo arquivo, `/404.html`, que responde 200; os outros a abrem num endereço que não existe.
+- **PR 2a, as frases:** comparadas com as do desenho de referência em 565 comparações, só diferem nos casos do desvio 5.

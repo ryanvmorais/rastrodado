@@ -1,0 +1,520 @@
+/**
+ * @file Testes das frases: cada código do motor, o singular e o plural, o CSV e a aba.
+ *
+ * As frases estão escritas aqui por inteiro, e não importadas: uma palavra trocada no módulo
+ * derruba o caso dela. As listas de códigos são tipadas pelos do motor, e um código novo sem caso
+ * reprova no `tsc`.
+ */
+
+// @ts-check
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  fraseDaBase,
+  fraseDaRecusa,
+  fraseDasLinhasFora,
+  fraseDoAviso,
+  fraseDoQueFazer,
+  fraseDoTotal,
+  fraseSemBase,
+} from "../../public/js/pagina/frases.js";
+
+/** @import { Tipo } from "../../public/js/motor/analise/formas.js" */
+/** @import { Base } from "../../public/js/motor/analise/pessoas.js" */
+/** @import { MotivoDeRecusa } from "../../public/js/motor/planilha/avisos.js" */
+/** @import { AvisoDoMotor, FraseDoAviso } from "../../public/js/pagina/frases.js" */
+/** @import { Identificacao } from "../../public/js/pagina/frases.js" */
+
+// ---------------------------------------------------------------------------
+// AS PESSOAS
+// ---------------------------------------------------------------------------
+
+describe("fraseDoTotal", () => {
+  for (const [total, parcial, frase] of /** @type {const} */ ([
+    [1, false, "1 pessoa"],
+    [2, false, "2 pessoas"],
+    [1_234_567, false, "1.234.567 pessoas"],
+    [1, true, "Pelo menos 1 pessoa"],
+    [391, true, "Pelo menos 391 pessoas"],
+  ])) {
+    it(`diz "${frase}"`, () => {
+      assert.equal(fraseDoTotal({ total, parcial }), frase);
+    });
+  }
+});
+
+describe("fraseDaBase", () => {
+  for (const [base, total, frase] of /** @type {const} */ ([
+    ["cpf", 2, "contadas pelos CPFs diferentes"],
+    ["cpf", 1, "contada pelos CPFs diferentes"],
+    ["email", 2, "contadas pelos e-mails diferentes"],
+    ["telefone", 2, "contadas pelos telefones diferentes"],
+  ])) {
+    it(`com a base ${base} e o total ${total}, diz "${frase}"`, () => {
+      assert.equal(fraseDaBase(base, { total, parcial: false }), frase);
+    });
+  }
+});
+
+describe("fraseDasLinhasFora", () => {
+  /**
+   * @param {Base | null} base A base da conta.
+   * @param {number} linhasForaDaBase As linhas fora dela.
+   * @returns {string | null} A frase.
+   */
+  const escrever = (base, linhasForaDaBase) =>
+    fraseDasLinhasFora({
+      base,
+      total: base === null ? null : { total: 2, parcial: false },
+      linhasForaDaBase,
+    });
+
+  for (const [base, linhas, frase] of /** @type {const} */ ([
+    ["cpf", 59, "Outras 59 linhas têm dado pessoal, mas nenhum CPF. Pode haver mais gente nelas."],
+    [
+      "email",
+      1_059,
+      "Outras 1.059 linhas têm dado pessoal, mas nenhum e-mail. Pode haver mais gente nelas.",
+    ],
+    [
+      "telefone",
+      1,
+      "Outra linha tem dado pessoal, mas nenhum telefone. Pode haver mais gente nela.",
+    ],
+  ])) {
+    it(`diz "${frase}"`, () => {
+      assert.equal(escrever(base, linhas), frase);
+    });
+  }
+
+  it("não diz nada se nenhuma linha ficou de fora", () => {
+    assert.equal(escrever("cpf", 0), null);
+  });
+
+  it("não diz nada sem uma base, porque não houve conta", () => {
+    assert.equal(escrever(null, 120), null);
+  });
+});
+
+describe("fraseSemBase", () => {
+  const MASCARADOS =
+    "Os CPFs estão com uma parte escondida, e a parte visível não basta para saber se dois são da mesma pessoa.";
+
+  for (const [tipos, frase] of /** @type {[Tipo[], string][]} */ ([
+    [["cnpj"], "Só foram encontrados CNPJs, que identificam empresas."],
+    // O mesmo tipo em duas colunas.
+    [["cnpj", "cnpj"], "Só foram encontrados CNPJs, que identificam empresas."],
+    [["cpf-mascarado"], MASCARADOS],
+    [["cpf-mascarado", "cnpj"], `Os CNPJs identificam empresas. ${MASCARADOS}`],
+  ])) {
+    it(`explica: ${tipos.join(" e ")}`, () => {
+      assert.equal(fraseSemBase(tipos), frase);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// O QUE FAZER
+// ---------------------------------------------------------------------------
+
+describe("fraseDoQueFazer", () => {
+  /** @type {Record<Tipo, string>} */
+  const COLUNAS = {
+    cpf: "Veja se precisa ir junto",
+    "cpf-mascarado": "Não conta como pessoa, mas pode ajudar a identificar alguém",
+    cnpj: "É de empresa e não conta como pessoa. Veja se precisa ir junto",
+    email: "Veja se precisa ir junto",
+    telefone: "Veja se precisa ir junto",
+  };
+
+  for (const [chave, frase] of Object.entries(COLUNAS)) {
+    const tipo = /** @type {Tipo} */ (chave);
+
+    it(`na coluna de ${tipo}, diz "${frase}"`, () => {
+      assert.equal(fraseDoQueFazer({ tipo, veredito: "coluna", linhas: [] }), frase);
+    });
+
+    it(`com ${tipo} no meio de outros valores, manda revisar as linhas`, () => {
+      assert.equal(
+        fraseDoQueFazer({ tipo, veredito: "no-meio", linhas: [4, 9] }),
+        "Revise essas linhas",
+      );
+    });
+  }
+
+  it("concorda com uma linha só", () => {
+    assert.equal(
+      fraseDoQueFazer({ tipo: "cpf", veredito: "no-meio", linhas: [4] }),
+      "Revise essa linha",
+    );
+  });
+
+  it("manda revisar a coluna se nenhuma linha foi citada", () => {
+    assert.equal(
+      fraseDoQueFazer({ tipo: "cpf", veredito: "no-meio", linhas: [] }),
+      "Revise essa coluna",
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AS RECUSAS
+// ---------------------------------------------------------------------------
+
+const XLSX = "Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.";
+
+/** @type {Record<MotivoDeRecusa, [motivo: string, oQueFazer: string]>} */
+const RECUSAS = {
+  vazio: ["O arquivo está vazio.", "Confira se é o arquivo certo."],
+  "tipo-desconhecido": [
+    "Este arquivo não é uma planilha que a página leia.",
+    "Ela lê XLSX, XLSM, CSV, TSV e TXT. Se ele abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.",
+  ],
+  "xls-antigo": ["Este é o formato antigo do Excel, que a página não lê.", XLSX],
+  xlsb: ["Este é o formato XLSB do Excel, que a página não lê.", XLSX],
+  ods: ["Este é o formato ODS, do LibreOffice, que a página não lê.", XLSX],
+  "com-senha": [
+    "O arquivo está protegido por senha.",
+    "Abra-o com a senha, salve uma cópia sem ela e analise a cópia. Depois, apague a cópia.",
+  ],
+  html: ["Este arquivo é uma página da internet com nome de planilha.", XLSX],
+  corrompido: [
+    "O arquivo está danificado ou incompleto.",
+    "Baixe ou copie o arquivo de novo. Se ele abre no Excel, salve uma cópia e analise a cópia.",
+  ],
+  limite: [
+    "O arquivo passa do tamanho que a página consegue ler.",
+    "Divida a planilha em arquivos menores e analise todos juntos.",
+  ],
+  "leitura-interrompida": [
+    "O navegador não conseguiu ler o arquivo até o fim.",
+    "Veja se ele foi movido, apagado ou alterado e tente de novo.",
+  ],
+  "falha-interna": [
+    "A página teve um erro ao ler este arquivo.",
+    "Tente de novo. Se o erro continuar, avise pelo código-fonte, sem anexar a planilha.",
+  ],
+};
+
+describe("fraseDaRecusa", () => {
+  for (const [chave, [motivo, oQueFazer]] of Object.entries(RECUSAS)) {
+    it(`explica: ${chave}`, () => {
+      assert.deepEqual(fraseDaRecusa(/** @type {MotivoDeRecusa} */ (chave)), { motivo, oQueFazer });
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// OS AVISOS
+// ---------------------------------------------------------------------------
+
+/** @type {Identificacao} */
+const CSV = { aba: 1, nome: null, nomeOmitido: null };
+
+/** @type {Identificacao} */
+const VENDAS = { aba: 2, nome: "Vendas", nomeOmitido: null };
+
+/**
+ * Junta os pedaços de uma frase, como a tela a mostra.
+ *
+ * @param {FraseDoAviso} frase A frase.
+ * @returns {{ texto: string, falta: boolean }} O texto e a marca.
+ */
+const juntar = ({ trechos, falta }) => ({
+  texto: trechos.map((trecho) => (typeof trecho === "string" ? trecho : trecho.nome)).join(""),
+  falta,
+});
+
+/**
+ * Os avisos em que falta uma parte de uma tabela. A frase tem um "@" no lugar de "aba Vendas" e de
+ * "planilha".
+ *
+ * @type {[aviso: AvisoDoMotor, frase: string][]}
+ */
+const FALTAS_DA_TABELA = [
+  [
+    { codigo: "limite", aba: 2, limite: "colunas" },
+    "A @ não foi lida até o fim, porque passa do tamanho que a página consegue ler.",
+  ],
+  [{ codigo: "parte-corrompida", aba: 2 }, "Uma parte da @ está danificada e não foi lida."],
+  [
+    { codigo: "leitura-interrompida", aba: 2 },
+    "O navegador parou de ler a @ antes do fim. Veja se o arquivo foi movido, apagado ou alterado e tente de novo.",
+  ],
+  [
+    { codigo: "falha-interna", aba: 2 },
+    "A página teve um erro e não leu a @ até o fim. Tente de novo.",
+  ],
+  [
+    { codigo: "texto-ausente", aba: 2, quantidade: 12 },
+    "12 células da @ não foram lidas, porque o texto falta no arquivo.",
+  ],
+  [
+    { codigo: "texto-ausente", aba: 2, quantidade: 1 },
+    "1 célula da @ não foi lida, porque o texto falta no arquivo.",
+  ],
+  [
+    { codigo: "celula-cortada", aba: 2, quantidade: 1_200 },
+    "1.200 células da @ têm texto longo demais, e só o começo foi lido.",
+  ],
+  [
+    { codigo: "celula-cortada", aba: 2, quantidade: 1 },
+    "1 célula da @ tem texto longo demais, e só o começo foi lido.",
+  ],
+];
+
+/** @type {[aviso: AvisoDoMotor, frase: string][]} */
+const FALTAS_DO_ARQUIVO = [
+  [
+    { codigo: "aba-nao-lida", aba: 3, motivo: "parte-corrompida" },
+    "A aba 3 não foi lida, porque está danificada.",
+  ],
+  [
+    { codigo: "aba-nao-lida", aba: 3, motivo: "limite" },
+    "A aba 3 não foi lida, porque passa do tamanho que a página consegue ler.",
+  ],
+  [
+    { codigo: "aba-nao-lida", aba: 3, motivo: "leitura-interrompida" },
+    "A aba 3 não foi lida, porque o navegador parou de ler o arquivo antes do fim.",
+  ],
+  [
+    { codigo: "aba-nao-lida", aba: 3, motivo: "falha-interna" },
+    "A aba 3 não foi lida, porque a página teve um erro.",
+  ],
+  [
+    { codigo: "limite-de-distintos" },
+    "Há mais valores diferentes do que a página consegue guardar.",
+  ],
+];
+
+/** @type {[aviso: AvisoDoMotor, frase: string][]} */
+const SEM_PERDA_NO_ARQUIVO = [
+  [
+    { codigo: "aba-nao-lida", aba: 3, motivo: "grafico" },
+    "A aba 3 é só um gráfico e não tem células para ler.",
+  ],
+  [
+    { codigo: "aba-nao-lida", aba: 3, motivo: "macro" },
+    "A aba 3 guarda comandos do Excel, e não dados. Ela não foi lida.",
+  ],
+  [
+    { codigo: "aba-nao-lida", aba: 3, motivo: "dialogo" },
+    "A aba 3 guarda comandos do Excel, e não dados. Ela não foi lida.",
+  ],
+  [
+    { codigo: "copia-de-dados", origens: ["tabela-dinamica"] },
+    "O arquivo guarda, fora das abas, uma cópia dos dados de uma tabela dinâmica. Essa cópia não foi lida e pode ter dados que não aparecem nas abas.",
+  ],
+  [
+    { codigo: "copia-de-dados", origens: ["tabela-dinamica", "outra-planilha"] },
+    "O arquivo guarda, fora das abas, uma cópia dos dados de uma tabela dinâmica e de outra planilha. Essa cópia não foi lida e pode ter dados que não aparecem nas abas.",
+  ],
+];
+
+/** @type {[aviso: AvisoDoMotor, frase: string][]} */
+const SEM_PERDA_NA_TABELA = [
+  [
+    { codigo: "conteudo-nao-lido", aba: 2, conteudos: ["comentarios"] },
+    "Esta aba tem comentários, que não são lidos. Só as células são.",
+  ],
+  [
+    { codigo: "conteudo-nao-lido", aba: 2, conteudos: ["comentarios", "imagens"] },
+    "Esta aba tem comentários e imagens, que não são lidos. Só as células são.",
+  ],
+  [
+    { codigo: "conteudo-nao-lido", aba: 2, conteudos: ["caixas-de-texto", "imagens"] },
+    "Esta aba tem caixas de texto e imagens, que não são lidas. Só as células são.",
+  ],
+  [
+    {
+      codigo: "conteudo-nao-lido",
+      aba: 2,
+      conteudos: ["caixas-de-texto", "imagens", "graficos"],
+    },
+    "Esta aba tem caixas de texto, imagens e gráficos, que não são lidos. Só as células são.",
+  ],
+  [
+    { codigo: "nome-contradito", aba: 2, coluna: 2, tipo: "cpf" },
+    "O nome da coluna B indica CPF, mas nenhum valor dela foi reconhecido assim. Confira essa coluna.",
+  ],
+  [
+    { codigo: "nome-contradito", aba: 2, coluna: 26, tipo: "cnpj" },
+    "O nome da coluna Z indica CNPJ, mas nenhum valor dela foi reconhecido assim. Confira essa coluna.",
+  ],
+  [
+    { codigo: "nome-contradito", aba: 2, coluna: 27, tipo: "email" },
+    "O nome da coluna AA indica e-mail, mas nenhum valor dela foi reconhecido assim. Confira essa coluna.",
+  ],
+  // A última coluna do Excel.
+  [
+    { codigo: "nome-contradito", aba: 2, coluna: 16_384, tipo: "telefone" },
+    "O nome da coluna XFD indica telefone, mas nenhum valor dela foi reconhecido assim. Confira essa coluna.",
+  ],
+  [
+    { codigo: "linhas-tortas", aba: 2, quantidade: 8 },
+    "8 linhas têm mais ou menos colunas do que o cabeçalho. Nelas, um dado pode aparecer na coluna ao lado.",
+  ],
+  [
+    { codigo: "linhas-tortas", aba: 2, quantidade: 1 },
+    "1 linha tem mais ou menos colunas do que o cabeçalho. Nela, um dado pode aparecer na coluna ao lado.",
+  ],
+  [
+    { codigo: "aspa-sem-par", aba: 2, quantidade: 2, linhas: [17, 233] },
+    "2 linhas têm uma aspa sem par: 17 e 233. Confira se o texto de uma célula se juntou ao da vizinha.",
+  ],
+  // O número de uma linha não leva o ponto do milhar: o programa de planilhas não o põe.
+  [
+    { codigo: "aspa-sem-par", aba: 2, quantidade: 1, linhas: [1_700] },
+    "1 linha tem uma aspa sem par: 1700. Confira se o texto de uma célula se juntou ao da vizinha.",
+  ],
+  [
+    { codigo: "aspa-sem-par", aba: 2, quantidade: 10, linhas: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+    "10 linhas têm uma aspa sem par: 1, 2, 3, 4, 5, 6, 7, 8, 9 e 10. Confira se o texto de uma célula se juntou ao da vizinha.",
+  ],
+  [
+    { codigo: "aspa-sem-par", aba: 2, quantidade: 11, linhas: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+    "11 linhas têm uma aspa sem par: 1, 2, 3, 4, 5, 6, 7, 8, 9 e 10, entre outras. Confira se o texto de uma célula se juntou ao da vizinha.",
+  ],
+  [
+    { codigo: "aspas-ignoradas", aba: 2, linha: 1_700 },
+    "Da linha 1700 em diante, as aspas foram lidas como texto. Confira se as colunas dessas linhas estão certas.",
+  ],
+  [
+    { codigo: "caracteres-ilegiveis", aba: 2, quantidade: 5 },
+    "5 caracteres não puderam ser lidos.",
+  ],
+  [{ codigo: "caracteres-ilegiveis", aba: 2, quantidade: 1 }, "1 caractere não pôde ser lido."],
+  [
+    { codigo: "formula-sem-resultado", aba: 2, quantidade: 40 },
+    "40 fórmulas estão sem o resultado salvo. Abra a planilha no programa em que ela foi feita, salve e analise de novo.",
+  ],
+  [
+    { codigo: "formula-sem-resultado", aba: 2, quantidade: 1 },
+    "1 fórmula está sem o resultado salvo. Abra a planilha no programa em que ela foi feita, salve e analise de novo.",
+  ],
+];
+
+describe("fraseDoAviso: falta uma parte", () => {
+  for (const [aviso, frase] of FALTAS_DA_TABELA) {
+    for (const [tabela, lugar] of /** @type {const} */ ([
+      [VENDAS, "aba Vendas"],
+      [CSV, "planilha"],
+    ])) {
+      const texto = frase.replace("@", lugar);
+      it(texto, () => {
+        assert.deepEqual(juntar(fraseDoAviso(aviso, tabela)), { texto, falta: true });
+      });
+    }
+  }
+
+  for (const [aviso, texto] of FALTAS_DO_ARQUIVO) {
+    it(texto, () => {
+      assert.deepEqual(juntar(fraseDoAviso(aviso, null)), { texto, falta: true });
+    });
+  }
+});
+
+describe("fraseDoAviso: nada se perdeu", () => {
+  for (const [avisos, tabela] of /** @type {const} */ ([
+    [SEM_PERDA_NO_ARQUIVO, null],
+    [SEM_PERDA_NA_TABELA, VENDAS],
+  ])) {
+    for (const [aviso, texto] of avisos) {
+      it(`${aviso.codigo}: ${texto}`, () => {
+        assert.deepEqual(juntar(fraseDoAviso(aviso, tabela)), { texto, falta: false });
+      });
+    }
+  }
+});
+
+describe("fraseDoAviso: o nome da aba", () => {
+  /** @type {AvisoDoMotor} */
+  const aviso = { codigo: "parte-corrompida", aba: 2 };
+
+  it("fica separado do resto da frase, e já preparado", () => {
+    assert.deepEqual(fraseDoAviso(aviso, { ...VENDAS, nome: "Ven\u{202E}das\n2025" }).trechos, [
+      "Uma parte da ",
+      "aba ",
+      { nome: "Vendas 2025" },
+      " está danificada e não foi lida.",
+    ]);
+  });
+
+  for (const [motivo, tabela] of /** @type {[string, Identificacao][]} */ ([
+    ["foi omitido", { aba: 2, nome: null, nomeOmitido: "contem-dado" }],
+    ["está vazio", { ...VENDAS, nome: "" }],
+    ["só tem caracteres que saem dele", { ...VENDAS, nome: "\u{202E}\n" }],
+  ])) {
+    it(`dá lugar à posição se ${motivo}`, () => {
+      assert.equal(
+        juntar(fraseDoAviso(aviso, tabela)).texto,
+        "Uma parte da aba 2 está danificada e não foi lida.",
+      );
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// OS CÓDIGOS DO MOTOR
+// ---------------------------------------------------------------------------
+
+/** @type {Record<AvisoDoMotor["codigo"], true>} */
+const CODIGOS_DE_AVISO = {
+  limite: true,
+  "parte-corrompida": true,
+  "leitura-interrompida": true,
+  "falha-interna": true,
+  "texto-ausente": true,
+  "celula-cortada": true,
+  "limite-de-distintos": true,
+  "aba-nao-lida": true,
+  "conteudo-nao-lido": true,
+  "copia-de-dados": true,
+  "nome-contradito": true,
+  "linhas-tortas": true,
+  "aspa-sem-par": true,
+  "aspas-ignoradas": true,
+  "caracteres-ilegiveis": true,
+  "formula-sem-resultado": true,
+};
+
+describe("os códigos do motor", () => {
+  const avisos = [
+    FALTAS_DA_TABELA,
+    FALTAS_DO_ARQUIVO,
+    SEM_PERDA_NO_ARQUIVO,
+    SEM_PERDA_NA_TABELA,
+  ].flatMap((casos) => casos.map(([aviso]) => aviso));
+
+  it("todos os de aviso têm um caso neste arquivo", () => {
+    assert.deepEqual(
+      new Set(avisos.map(({ codigo }) => codigo)),
+      new Set(Object.keys(CODIGOS_DE_AVISO)),
+    );
+  });
+
+  it("nenhum sai numa frase", () => {
+    // Só os com hífen: "vazio" e "limite" também são palavras, e uma frase pode usá-las.
+    const codigos = [
+      ...Object.keys(CODIGOS_DE_AVISO),
+      ...Object.keys(RECUSAS),
+      "cpf-mascarado",
+      "caixas-de-texto",
+      "tabela-dinamica",
+      "outra-planilha",
+    ].filter((codigo) => codigo.includes("-"));
+    const temCodigo = (/** @type {string} */ frase) =>
+      codigos.some((codigo) => frase.includes(codigo));
+
+    const frases = [
+      ...avisos.map((aviso) => juntar(fraseDoAviso(aviso, VENDAS)).texto),
+      ...Object.keys(RECUSAS).flatMap((motivo) =>
+        Object.values(fraseDaRecusa(/** @type {MotivoDeRecusa} */ (motivo))),
+      ),
+    ];
+    assert.ok(temCodigo("A leitura parou: falha-interna."), "a busca não acha um código");
+    assert.deepEqual(frases.filter(temCodigo), []);
+  });
+});
