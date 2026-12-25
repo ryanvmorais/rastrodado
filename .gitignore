@@ -27,7 +27,11 @@ coverage/
 .env
 .env.*
 
-# --- 5. EDITOR E SISTEMA OPERACIONAL ---
+# --- 5. DEPLOY ---
+# Estado local do Wrangler, a ferramenta que publica a página: cache e servidor de desenvolvimento.
+.wrangler/
+
+# --- 6. EDITOR E SISTEMA OPERACIONAL ---
 # Configuração pessoal de editor e arquivos que o sistema cria sozinho: não são do projeto.
 .vscode/
 .idea/

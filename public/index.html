@@ -26,17 +26,20 @@
       name="description"
       content="Veja em quais colunas estão e de quantas pessoas são. Grátis, sem cadastro e sem enviar o arquivo."
     />
-    <!-- O que aparece quando alguém cola o link numa conversa. Vários serviços só mostram a imagem com
-         o endereço completo, que a página ainda não tem (ADR-10 da spec 004). -->
+    <!-- O endereço completo desta página, para o buscador e para o link compartilhado: vários
+         serviços só mostram a imagem com ele. É o da rota do wrangler.json, e os testes comparam os
+         dois (ADR-4 da spec 005). O navegador não carrega o canonical. -->
+    <link rel="canonical" href="https://rastrodado.ryanmorais.com.br/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:site_name" content="Rastrodado" />
+    <meta property="og:url" content="https://rastrodado.ryanmorais.com.br/" />
     <meta property="og:title" content="Rastrodado: encontre CPF, e-mail e telefone em planilhas" />
     <meta
       property="og:description"
       content="Veja em quais colunas estão e de quantas pessoas são. Grátis, sem cadastro e sem enviar o arquivo."
     />
-    <meta property="og:image" content="/img/social.png" />
+    <meta property="og:image" content="https://rastrodado.ryanmorais.com.br/img/social.png" />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta

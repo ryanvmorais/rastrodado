@@ -1,6 +1,6 @@
 /**
- * @file Testes do que vai ao ar: as regras do `scripts/hospedagem.mjs` e os cabeçalhos do
- * `public/_headers`.
+ * @file Testes do que vai ao ar: as regras do `scripts/hospedagem.mjs`, a configuração do
+ * `wrangler.json` e os cabeçalhos do `public/_headers`.
  *
  * A plataforma ignora a linha que não entende, e um cabeçalho que falta não muda nada na tela: só
  * aqui um erro no arquivo aparece antes do deploy. O que o navegador faz com os cabeçalhos é
@@ -14,7 +14,12 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { arquivosServidos, enderecoDe, lerCabecalhos } from "../scripts/hospedagem.mjs";
+import {
+  arquivosServidos,
+  enderecoDe,
+  lerCabecalhos,
+  origemPublica,
+} from "../scripts/hospedagem.mjs";
 import { criarPastaTemporaria } from "./ajudas/repositorio-temporario.js";
 
 const PUBLIC = new URL("../public/", import.meta.url);
@@ -55,6 +60,12 @@ describe("enderecoDe", () => {
   }
 });
 
+describe("origemPublica", () => {
+  it("é a rota em https, sem a barra do fim", () => {
+    assert.equal(origemPublica({ routes: [{ pattern: "a.invalid" }] }), "https://a.invalid");
+  });
+});
+
 describe("lerCabecalhos", () => {
   it("lê os cabeçalhos da regra, e pula comentário e linha vazia", () => {
     const texto = "# Um: comentário\n\n/*\n  X-Um: a: b; c \n\n  # X-Dois: não vale\n  X-Tres: d\n";
@@ -84,6 +95,31 @@ describe("lerCabecalhos", () => {
       assert.throws(() => lerCabecalhos(texto), { message: erro });
     });
   }
+});
+
+describe("wrangler.json", () => {
+  const { compatibility_date: data, ...configuracao } = JSON.parse(ler("../wrangler.json"));
+
+  it("publica só os arquivos de public/, num endereço só", () => {
+    // Inteira: um `main` a mais seria código no servidor, e o `workers_dev` ligado, outro endereço.
+    assert.deepEqual(configuracao, {
+      name: "rastrodado",
+      workers_dev: false,
+      preview_urls: false,
+      routes: [{ pattern: "rastrodado.ryanmorais.com.br", custom_domain: true }],
+      assets: {
+        directory: "./public",
+        not_found_handling: "404-page",
+        html_handling: "auto-trailing-slash",
+      },
+      observability: { enabled: false },
+    });
+  });
+
+  it("tem uma data de compatibilidade que já passou, senão a plataforma recusa o deploy", () => {
+    assert.match(data, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(Date.parse(data) <= Date.now(), data);
+  });
 });
 
 describe("public/_headers", () => {

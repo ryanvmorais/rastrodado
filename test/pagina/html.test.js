@@ -12,10 +12,14 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { origemPublica } from "../../scripts/hospedagem.mjs";
+
 const PUBLIC = new URL("../../public/", import.meta.url);
 const REPOSITORIO = "https://github.com/ryanvmorais/rastrodado";
 // Não existe: serve para resolver os endereços como o navegador faz.
 const SITE = "http://pagina.test";
+
+const ORIGEM = origemPublica(JSON.parse(readFileSync(new URL("../wrangler.json", PUBLIC), "utf8")));
 
 const css = readFileSync(new URL("css/site.css", PUBLIC), "utf8");
 
@@ -171,7 +175,8 @@ for (const { arquivo, aberta, inicio, html, marcas } of [COMECO, ERRO]) {
   describe(`recursos do ${arquivo}`, () => {
     it("todo arquivo citado é da própria página", () => {
       const enderecos = marcas
-        .filter(({ nome }) => nome !== "a")
+        // O canonical é a única exceção: o navegador não o carrega. O valor é conferido abaixo.
+        .filter(({ nome, atributos }) => nome !== "a" && atributos["rel"] !== "canonical")
         .flatMap(({ atributos }) => [atributos["src"], atributos["href"]])
         .filter((endereco) => endereco !== undefined);
       // Controle: a leitura enxerga a folha, a fonte e o ícone.
@@ -261,6 +266,21 @@ describe("404.html", () => {
   });
 });
 
+describe("canonical", () => {
+  for (const [pagina, esperados] of /** @type {const} */ ([
+    [COMECO, [["link", `${ORIGEM}/`]]],
+    // Ela aparece em qualquer endereço, e nenhum deles é o dela.
+    [ERRO, []],
+  ])) {
+    it(`o ${pagina.arquivo} tem ${esperados.length}`, () => {
+      const lidos = pagina.marcas
+        .filter(({ atributos }) => atributos["rel"] === "canonical")
+        .map(({ nome, atributos }) => [nome, atributos["href"]]);
+      assert.deepEqual(lidos, esperados);
+    });
+  }
+});
+
 describe("ícones", () => {
   it("o favicon.ico tem os três tamanhos anunciados", () => {
     assert.deepEqual(lerIco(lerCitado("/favicon.ico", COMECO.aberta)), ["16x16", "32x32", "48x48"]);
@@ -318,9 +338,12 @@ describe("link compartilhado", () => {
     assert.equal(dados["og:description"], dados["description"]);
   });
 
+  it("leva ao endereço público", () => {
+    assert.equal(dados["og:url"], `${ORIGEM}/`);
+  });
+
   it("mostra a imagem social, com o tamanho anunciado e uma descrição", () => {
-    // Pela raiz e sem domínio, como decide o ADR-10 da spec 004.
-    assert.equal(dados["og:image"], "/img/social.png");
+    assert.equal(dados["og:image"], `${ORIGEM}/img/social.png`);
     const { tamanho } = lerPng(lerCitado("/img/social.png", COMECO.aberta));
     assert.equal(tamanho, "1280x640");
     assert.equal(`${dados["og:image:width"]}x${dados["og:image:height"]}`, tamanho);

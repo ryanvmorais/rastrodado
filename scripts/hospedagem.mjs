@@ -42,6 +42,14 @@ export const enderecoDe = (arquivo) =>
   arquivo === "index.html" ? "/" : `/${arquivo.replace(/\.html$/, "")}`;
 
 /**
+ * Diz a origem pública da página. Ela tem uma fonte só, a rota que a põe no ar (ADR-4 da spec 005).
+ *
+ * @param {{ routes: [{ pattern: string }] }} configuracao O `wrangler.json`, já lido.
+ * @returns {string} A origem, sem a barra do fim. Com o `enderecoDe`, é o endereço completo.
+ */
+export const origemPublica = ({ routes: [{ pattern }] }) => `https://${pattern}`;
+
+/**
  * Lê os cabeçalhos do `_headers`: comentários, uma regra para tudo e os cabeçalhos dela.
  *
  * O formato da plataforma aceita mais do que isso, e a linha que ela não entende é ignorada, com um

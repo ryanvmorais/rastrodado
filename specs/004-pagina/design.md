@@ -408,6 +408,8 @@ Sem a CSP, os dois enviam nos três: o teste enxerga a saída. A alternativa (c)
 
 ### ADR-10 — O link compartilhado usa caminhos da própria página
 
+**Substituído** pelo ADR-4 da [spec 005](../005-hospedagem/design.md): a página passou a ter um endereço público.
+
 **Decisão.** O `og:image` aponta para `/img/social.png`, sem domínio, e não há `og:url`.
 **Alternativas.** Escrever um endereço completo.
 **Porquê.** A página não tem endereço público, e um endereço que não responde seria pior do que nenhum.
