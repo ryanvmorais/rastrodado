@@ -482,6 +482,7 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 11. **O prazo de 1 segundo só começa com o worker já carregado (ADR-2).** Numa conexão lenta, quem cancela antes disso faria a página encerrar um worker que ainda nem ouviu o pedido e, na segunda vez, ficar sem nenhum.
 12. **O título que recebe o foco não ganha contorno (RNF-06).** Ele o recebe só para o leitor de tela o ler, não há o que acionar nele, e o Tab passa direto por ele. Os botões e os links mantêm o contorno.
 13. **A região `role="status"` é uma só, invisível, e já está no HTML (RNF-06).** No desenho de referência, ela era o texto da espera e nascia junto com ele, e uma região assim nem sempre é lida. As frases dela são "Lendo clientes-2025.xlsx", "Análise terminada", "Análise interrompida", na falha, e "Análise cancelada".
+14. **Nada encontrado em mais de uma aba mantém o quadro de cada uma (RF-09, RF-11).** O desenho de referência só mostra um arquivo com uma aba, e ali a lista das colunas fica solta, sem quadro nem título. Com várias, ou com uma oculta, o título do quadro diz de qual aba é cada lista.
 
 ## Notas de implementação
 
@@ -505,3 +506,4 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 - **Etapa 3, a comparação com o desenho:** a falha, o pedido para recarregar e a espera, que mudou por dentro, não têm nenhuma diferença em 32 comparações. As duas primeiras, com 360, 390, 720, 900, 1024, 1280 e 1440 px, nos dois temas; a espera, com 390 e 1280 px.
 - **Etapa 3, a leitura presa nos testes:** quem não acaba é o fluxo do arquivo, trocado dentro do worker. Um entrega uma linha atrás da outra sem nenhuma pausa, e o cancelamento só chega se a leitura ceder a vez; o outro nunca entrega nada, e só o encerramento resolve. O prazo de 1 segundo passa no relógio do teste, sem espera.
 - **Etapa 3, os workers no Firefox:** o Playwright não os lista na ordem em que a página os criou. O teste descobre qual trabalha com uma análise antes.
+- **PR 4a, a comparação com o desenho:** o arquivo recusado, nada encontrado, só CNPJ e só CPF mascarado, também com as listas abertas, não têm nenhuma diferença em 68 comparações, com 360, 390, 720, 900, 1024, 1280 e 1440 px, nos dois temas. As listas abertas, com 390 e 1280 px.
