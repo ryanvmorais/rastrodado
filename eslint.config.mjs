@@ -132,6 +132,13 @@ export default [
     },
   },
   {
+    // Aqui, parte do código roda dentro da página aberta pelo teste.
+    files: ["test/navegadores/**"],
+    languageOptions: {
+      globals: globals.browser,
+    },
+  },
+  {
     // Os globais da página não chegam ao motor: entre blocos eles se somam, e um `document` dado
     // aqui não teria como ser retirado depois.
     files: [SITE],
@@ -156,6 +163,12 @@ export default [
       "no-new-func": "error",
       "no-implied-eval": "error",
     },
+  },
+  {
+    // Quem roda este arquivo pode ser um navegador antigo: uma sintaxe nova, ou um módulo, o
+    // impediria de responder.
+    files: ["public/js/conferir-navegador.js"],
+    languageOptions: { ecmaVersion: 5, sourceType: "script" },
   },
   {
     // O motor: só o que existe no navegador e no Node, e só módulos dele mesmo.

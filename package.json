@@ -11,6 +11,7 @@
   },
   "scripts": {
     "prepare": "node scripts/ligar-hook.mjs",
+    "servir": "node scripts/servir.mjs",
     "lint": "eslint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -22,6 +23,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "@xlsxflow/core": "^1.2.1",
+    "axe-core": "^4.14.1",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "playwright": "^1.66.0",
