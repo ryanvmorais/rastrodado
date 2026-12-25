@@ -39,7 +39,7 @@ pnpm exec playwright install chromium firefox webkit
 pnpm test:navegadores
 
 # Compara o endereço público com a `public/` deste clone (usa a rede), para rodar na `main` depois de
-# um deploy; enquanto a página não for publicada, falha
+# um deploy; numa branch que muda `public/`, falha
 pnpm hospedagem:conferir
 
 # Procura vulnerabilidade conhecida nas dependências, como o job `seguranca` (usa a rede)
@@ -50,33 +50,34 @@ pnpm audit --audit-level high
 
 O navegador carrega os arquivos de `public/` como estão no repositório. O motor mora em `public/js/motor/` e usa só o que existe no navegador e no Node: quem o chama cuida da tela e dos arquivos e lhe entrega os bytes. Os testes (`node:test`) importam os mesmos módulos que o navegador carregaria.
 
-Os cabeçalhos da hospedagem estão em `public/_headers`, no formato do Workers Static Assets, da Cloudflare. O `pnpm servir` manda os mesmos, e com eles rodam os testes da página nos navegadores.
+Os cabeçalhos da hospedagem estão em `public/_headers`, no formato do Workers Static Assets, da Cloudflare. O `pnpm servir` manda os mesmos, e com eles rodam os testes da página nos navegadores. Cada merge na `main` vai ao ar sozinho, depois do CI verde.
 
 As guardas são de dois tipos. As do **código** são regras do ESLint sobre `public/**`. As do **conteúdo do repositório** são testes que leem o índice do Git, isto é, o que o próximo commit vai levar.
 
 A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, nos ADRs do [design da fundação](specs/001-fundacao/design.md).
 
-| Vai mexer em…                                       | Leia antes                                                                                                                                           |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                                                                           |
-| o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                                                                               |
-| a página (`public/*.html`, `public/css/`)           | o [design da spec 004](specs/004-pagina/design.md): o desenho, os textos, a CSP e os ADRs; `test/pagina/html.test.js`                                |
-| uma tela (`public/js/pagina/telas.js`)              | as seções "Desenho" e "Textos" do mesmo design; `test/navegadores/pagina-analise.navegador.js`                                                       |
-| o worker (`leitura.js`, `trabalhador.js`)           | as mensagens, no mesmo design, e os ADR-1 e 2 dele; o `interrompivel.js`, para o cancelamento                                                        |
-| a planilha de exemplo (`exemplo.js`)                | o ADR-5 do mesmo design: o trecho de resultado do `index.html` muda junto, e o `test/pagina/exemplo.test.js` compara                                 |
-| uma frase da página (`public/js/pagina/frases.js`)  | a seção "Textos" do mesmo design: a frase muda nos dois e no `test/pagina/frases.test.js`                                                            |
-| os cabeçalhos (`public/_headers`)                   | o [design da spec 005](specs/005-hospedagem/design.md): os ADR-2 e 3; `scripts/hospedagem.mjs` e `test/hospedagem.test.js`                           |
-| a conferência (`scripts/conferir-hospedagem.mjs`)   | os ADR-6 e 9 do mesmo design; um arquivo de extensão nova em `public/` pede o tipo dela no `TIPOS`, que o script não adivinha                        |
-| o endereço público (`wrangler.json`)                | o ADR-4 do mesmo design: `index.html`, `robots.txt` e `sitemap.xml` o repetem, e o `test/descoberta.test.js` e o `test/pagina/html.test.js` comparam |
-| o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs                                                    |
-| o reconhecimento (`public/js/motor/analise/`)       | o [design da spec 003](specs/003-reconhecimento-de-dados-pessoais/design.md): as formas, o veredito e os ADRs                                        |
-| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor                                                                |
-| planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                                                                          |
-| texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                                                                      |
-| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas. Sem teste: as imagens de `docs/imagens/` acompanham as telas                                |
-| um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                                                                               |
-| o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação"                                                   |
-| uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada                                                               |
+| Vai mexer em…                                       | Leia antes                                                                                                                                            |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                                                                            |
+| o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                                                                                |
+| a página (`public/*.html`, `public/css/`)           | o [design da spec 004](specs/004-pagina/design.md): o desenho, os textos, a CSP e os ADRs; `test/pagina/html.test.js`                                 |
+| uma tela (`public/js/pagina/telas.js`)              | as seções "Desenho" e "Textos" do mesmo design; `test/navegadores/pagina-analise.navegador.js`                                                        |
+| o worker (`leitura.js`, `trabalhador.js`)           | as mensagens, no mesmo design, e os ADR-1 e 2 dele; o `interrompivel.js`, para o cancelamento                                                         |
+| a planilha de exemplo (`exemplo.js`)                | o ADR-5 do mesmo design: o trecho de resultado do `index.html` muda junto, e o `test/pagina/exemplo.test.js` compara                                  |
+| uma frase da página (`public/js/pagina/frases.js`)  | a seção "Textos" do mesmo design: a frase muda nos dois e no `test/pagina/frases.test.js`                                                             |
+| os cabeçalhos (`public/_headers`)                   | o [design da spec 005](specs/005-hospedagem/design.md): os ADR-2 e 3; `scripts/hospedagem.mjs` e `test/hospedagem.test.js`                            |
+| a conferência (`scripts/conferir-hospedagem.mjs`)   | os ADR-6 e 9 do mesmo design; um arquivo de extensão nova em `public/` pede o tipo dela no `TIPOS`, que o script não adivinha                         |
+| o endereço público (`wrangler.json`)                | o ADR-4 do mesmo design: `index.html`, `robots.txt`, `sitemap.xml` e `.github/lighthouse/` o repetem, e os testes comparam; os dois README, sem teste |
+| o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs                                                     |
+| o reconhecimento (`public/js/motor/analise/`)       | o [design da spec 003](specs/003-reconhecimento-de-dados-pessoais/design.md): as formas, o veredito e os ADRs                                         |
+| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor                                                                 |
+| planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                                                                           |
+| texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                                                                       |
+| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas. Sem teste: as imagens de `docs/imagens/` acompanham as telas                                 |
+| um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                                                                                |
+| o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação"                                                    |
+| o deploy ou os limites do Lighthouse                | `.github/workflows/deploy.yml`, `test/deploy.test.js` e os ADR-5, 7 e 8 do design da spec 005                                                         |
+| uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada                                                                |
 
 ## Armadilhas que não podem regredir
 
@@ -127,6 +128,10 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
   > Cuidado: no Windows, o WebKit do Playwright cola o que está na área de transferência do computador. O teste da cópia só cola nos outros dois.
 
 - **CodeQL e `dependency-review`** (`codeql.yml`, `dependency-review.yml`): informam, sem bloquear o merge.
+- **Deploy** (`deploy.yml`): depois do CI verde na `main`, ou à mão, publica `public/` na Cloudflare, roda a conferência e mede a página com o Lighthouse, que reprova só pela acessibilidade e pelo peso (`.github/lighthouse/`). Usa o ambiente `producao` do GitHub, restrito à `main`, com os segredos `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. A conferência e a medição ficam num job à parte, sem ambiente: nada mais pode rodar no job que recebe os segredos. Uma falha depois de publicar deixa o run vermelho e não desfaz o deploy.
+
+  > Cuidado: o deploy exige o run do CI inteiro verde, também um job que não seja exigido no merge. E o `workflow_run` usa o `deploy.yml` da `main`: uma mudança nele só se prova depois do merge.
+
 - **Hooks do Claude Code** (`.claude/`): `proteger-gerados` recusa a edição do `pnpm-lock.yaml`, `formatar` passa o Prettier no arquivo editado, e `validar` roda o ESLint e o `tsc` no fim do turno, se há `.js` ou `.mjs` alterado. Os testes ficam com o pre-commit, porque podem estar vermelhos de propósito no meio de uma mudança.
 
 ## Fluxo de trabalho
@@ -143,4 +148,4 @@ Na dúvida, o nível de cima. Commits em Conventional Commits, numa branch por P
 
 `package.json` e `pnpm-lock.yaml` vão sempre juntos no commit. Tudo é `devDependencies`: uma entrada em `dependencies` quebraria a promessa de que a página serve só arquivos do repositório.
 
-> Cuidado: a configuração do pnpm mora no `pnpm-workspace.yaml` (o campo `pnpm` do `package.json` é ignorado). O `minimumReleaseAge` recusa versão publicada há menos de 7 dias, e o Dependabot espera o mesmo prazo. Uma Action fixada à mão não tem essa espera: escolha uma versão com pelo menos 7 dias e fixe pelo SHA do commit da tag.
+> Cuidado: a configuração do pnpm mora no `pnpm-workspace.yaml` (o campo `pnpm` do `package.json` é ignorado). O `minimumReleaseAge` recusa versão publicada há menos de 7 dias, e o Dependabot espera o mesmo prazo. Uma Action fixada à mão não tem essa espera: escolha uma versão com pelo menos 7 dias e fixe pelo SHA do commit da tag. O Dependabot não vê o `wrangler` e o `@lhci/cli`, que o `deploy.yml` baixa por `npx`: as versões deles são revisadas à mão, com o mesmo prazo.

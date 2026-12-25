@@ -162,7 +162,7 @@ Publicar também traz um risco. A hospedagem fica entre o repositório e quem ab
 
 - **Given** a página recém-publicada
   **When** o Lighthouse a mede, no celular e no computador
-  **Then** o deploy aparece como falho se a nota de acessibilidade ficar abaixo de 100 ou se a abertura transferir mais de 300 kB.
+  **Then** o deploy aparece como falho se a nota de acessibilidade ficar abaixo de 100 ou se a abertura transferir mais de 350 kB.
 - **Given** as notas de desempenho, boas práticas e SEO
   **When** a medição termina
   **Then** ficam registradas, sem reprovar.
@@ -194,7 +194,7 @@ Publicar também traz um risco. A hospedagem fica entre o repositório e quem ab
   **Then** lê que a planilha e o resultado não saem, e que a hospedagem recebe o que todo site recebe ao ser aberto: o pedido de cada arquivo, com o endereço IP.
 - **Given** a mesma pessoa
   **When** lê essas garantias
-  **Then** encontra também que, se um pedido ao site falha na rede, o navegador pode avisar a Cloudflare, com o endereço pedido e o tipo da falha.
+  **Then** encontra também que, se um pedido ao site falha na rede ou volta com erro, o navegador pode avisar a Cloudflare, com o endereço pedido e o tipo da falha.
 - **Given** o repositório
   **When** ele é lido
   **Then** traz a configuração, o workflow e os nomes do ambiente e dos segredos, nunca os valores.
@@ -236,9 +236,9 @@ Nenhuma.
 3. Os buscadores podem indexar a página desde o primeiro deploy, porque ela está completa.
 4. O `Strict-Transport-Security` não leva `includeSubDomains` nem `preload`: os dois alcançariam outros endereços do domínio, e o segundo é difícil de desfazer.
 5. Não há `Cross-Origin-Opener-Policy`. Com ela, o WebKit às vezes deixa a página em branco ([bug 325840](https://bugs.webkit.org/show_bug.cgi?id=325840)), e a página não tem login que essa separação proteja.
-6. O limite de 300 kB parte de uma estimativa de 2026-12-25: os arquivos que a página pode carregar ao abrir somam cerca de 243 kB, com o texto comprimido em brotli de nível 4. As fontes são 115 kB desse total.
+6. O limite de 350 kB parte de uma estimativa de 2026-12-25: cerca de 320 kB ao abrir, contando os arquivos comprimidos, que somam 244 kB, e os cabeçalhos das 81 respostas. As fontes são 115 kB desse total. O primeiro limite, de 300 kB, não contava os cabeçalhos.
 7. O Lighthouse só reprova pela acessibilidade e pelo peso. As outras notas variam de uma medição para outra.
-8. O relatório de erro de rede da plataforma (NEL) fica ligado, e a documentação o declara. Por ele, o navegador avisa a Cloudflare quando um pedido ao site falha por DNS, conexão ou certificado, e é assim que se percebe que alguém não consegue chegar à página. O aviso traz o endereço pedido e o tipo da falha, nada da planilha. Ele vai a outra origem, e a política de segurança da página não o controla: por isso é declarado.
+8. O relatório de erro de rede da plataforma (NEL) fica ligado, e a documentação o declara. Por ele, o navegador avisa a Cloudflare quando um pedido ao site falha por DNS, conexão ou certificado, ou volta com status 4xx ou 5xx, e é assim que se percebe que alguém não consegue chegar à página. O aviso traz o endereço pedido e o tipo da falha, nada da planilha. Ele vai a outra origem, e a política de segurança da página não o controla: por isso é declarado.
 
 ## Testes
 

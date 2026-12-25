@@ -7,6 +7,8 @@ node_modules/
 .eslintcache
 *.tsbuildinfo
 coverage/
+# Medidas do Lighthouse, quando ele roda à mão.
+.lighthouseci/
 
 # --- 3. PLANILHAS ---
 # Uma planilha de verdade tem dado de gente de verdade, e o histórico de um repositório público
@@ -22,8 +24,8 @@ coverage/
 !test/planilhas/**
 
 # --- 4. SEGREDOS E AMBIENTE ---
-# O projeto não usa variável de ambiente nem segredo; a proteção existe para o dia em que
-# alguém criar um `.env` por reflexo num repositório público.
+# O projeto não pede nenhum `.env`, e os segredos do deploy ficam no GitHub; a proteção existe para
+# o dia em que alguém criar um por reflexo num repositório público.
 .env
 .env.*
 

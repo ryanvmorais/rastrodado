@@ -354,6 +354,12 @@ export const montarTabela = ({ verificacoes, ok, tentativa }) => {
   ].join("\n");
 };
 
+// Num Node sem o `import.meta.main`, o script sairia com 0 sem conferir nada, e quem o rodou leria
+// nisso que está tudo igual.
+if (import.meta.main === undefined) {
+  throw new Error("A conferência precisa do Node 26 ou mais novo");
+}
+
 if (import.meta.main) {
   const resultado = await conferirComEspera(
     {

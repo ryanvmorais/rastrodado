@@ -12,9 +12,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, join, relative, sep } from "node:path";
+import { dirname, extname, join, relative, sep } from "node:path";
 import { text } from "node:stream/consumers";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -616,6 +616,25 @@ describe("pnpm hospedagem:conferir", () => {
       [...new Set(pedidos.map((endereco) => new URL(endereco).host))],
       ["rastrodado.ryanmorais.com.br"],
     );
+  });
+
+  it("num Node sem o import.meta.main, sai com 1 e diz a versão que falta", async (t) => {
+    // Uma cópia que pergunta por uma propriedade que nenhum Node tem, como o antigo faria.
+    const { pasta } = criarPastaTemporaria(t);
+    const copia = join(pasta, "conferir-hospedagem.mjs");
+    const texto = readFileSync(SCRIPT, "utf8");
+    assert.match(texto, /import\.meta\.main\b/);
+    writeFileSync(copia, texto.replaceAll("import.meta.main", "import.meta.inexistente"));
+    copyFileSync(join(dirname(SCRIPT), "hospedagem.mjs"), join(pasta, "hospedagem.mjs"));
+    const filho = spawn(process.execPath, [copia]);
+    const [saida, erros, [codigo]] = await Promise.all([
+      text(filho.stdout),
+      text(filho.stderr),
+      once(filho, "close"),
+    ]);
+    assert.equal(codigo, 1);
+    assert.equal(saida, "");
+    assert.match(erros, /^Error: A conferência precisa do Node 26 ou mais novo$/m);
   });
 
   it("com um defeito que persiste, sai com 1 e põe só a última tabela no resumo", async (t) => {
