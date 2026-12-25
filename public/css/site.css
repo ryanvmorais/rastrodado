@@ -754,7 +754,8 @@ body > header {
 }
 
 /* 9. Espera
-   A barra não mede nada: um pedaço dela vai e volta enquanto a leitura não acaba. */
+   Com um arquivo só, a barra não mede nada: um pedaço dela vai e volta enquanto a leitura não
+   acaba. Com vários, ela mostra quantos já foram lidos. */
 
 @keyframes vai-e-volta {
   to {
@@ -769,6 +770,11 @@ body > header {
 
 progress {
   width: min(100%, 28rem);
+  background: var(--border);
+}
+
+progress::-webkit-progress-bar {
+  background: var(--border);
 }
 
 progress:indeterminate {
@@ -823,6 +829,26 @@ progress:indeterminate::-moz-progress-bar {
   display: grid;
   gap: 2rem;
   padding-block: 3rem 4.5rem;
+}
+
+/* Vários arquivos, com o primeiro ainda em leitura: não há nada abaixo da faixa. */
+.corpo:empty {
+  display: none;
+}
+
+/* Um arquivo entre outros. */
+.arquivo {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.arquivo + .arquivo {
+  padding-top: 1.5rem;
+}
+
+.arquivo > header {
+  display: grid;
+  gap: 0.25rem;
 }
 
 .aba {
@@ -1053,11 +1079,15 @@ progress:indeterminate::-moz-progress-bar {
     background: CanvasText;
   }
 
-  progress:indeterminate {
+  progress {
     --primary: Highlight;
+    --border: Canvas;
 
     forced-color-adjust: none;
     border: 1px solid CanvasText;
+  }
+
+  progress:indeterminate {
     background-color: Canvas;
   }
 }

@@ -17,9 +17,26 @@ const CLASSE_DO_ARRASTO = "recebendo";
 const trazArquivos = (evento) => evento.dataTransfer?.types.includes("Files") ?? false;
 
 /**
+ * Separa os arquivos das pastas no que foi solto. Na lista de arquivos do navegador, uma pasta
+ * aparece como um arquivo que não se consegue ler.
+ *
+ * @param {DataTransfer} transferencia O que foi solto.
+ * @returns {{ arquivos: File[], temPasta: boolean }} Os arquivos, na ordem, e se havia uma pasta.
+ */
+const separar = ({ items }) => {
+  const itens = Array.from(items).filter(({ kind }) => kind === "file");
+  const arquivos = itens
+    .filter((item) => !item.webkitGetAsEntry()?.isDirectory)
+    .map((item) => item.getAsFile())
+    .filter((arquivo) => arquivo !== null);
+  return { arquivos, temPasta: itens.some((item) => item.webkitGetAsEntry()?.isDirectory) };
+};
+
+/**
  * @typedef {object} Destino
  * @property {() => boolean} aceita Se a página pode receber arquivos agora.
- * @property {(arquivos: File[]) => void} receber Recebe os arquivos, pelo menos um.
+ * @property {(arquivos: File[], temPasta: boolean) => void} receber Recebe os arquivos, e se havia
+ *   uma pasta junto. Sem nenhum arquivo, só havia pastas.
  */
 
 /**
@@ -34,7 +51,7 @@ export const ligarCampo = (campo, destino) => {
     const arquivos = Array.from(campo.files ?? []);
     // Sem isto, escolher de novo o mesmo arquivo não avisaria ninguém.
     campo.value = "";
-    if (arquivos.length > 0 && destino.aceita()) destino.receber(arquivos);
+    if (arquivos.length > 0 && destino.aceita()) destino.receber(arquivos, false);
   });
   return () => campo.showPicker();
 };
@@ -66,9 +83,9 @@ export const ligarArrasto = (destino) => {
   addEventListener("dragleave", () => marcar(false));
   addEventListener("drop", (evento) => {
     marcar(false);
-    if (!trazArquivos(evento)) return;
+    if (!evento.dataTransfer || !trazArquivos(evento)) return;
     evento.preventDefault();
-    const arquivos = Array.from(evento.dataTransfer?.files ?? []);
-    if (arquivos.length > 0 && destino.aceita()) destino.receber(arquivos);
+    const { arquivos, temPasta } = separar(evento.dataTransfer);
+    if ((arquivos.length > 0 || temPasta) && destino.aceita()) destino.receber(arquivos, temPasta);
   });
 };

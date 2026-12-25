@@ -74,7 +74,7 @@ export const criarNome = (nome) => {
  * Põe na tela uma frase em pedaços.
  *
  * @param {Trecho[]} trechos A frase.
- * @returns {Filho[]} Os pedaços, com os nomes isolados.
+ * @returns {(string | HTMLElement)[]} Os pedaços, com os nomes isolados.
  */
 export const criarFrase = (trechos) =>
   trechos.map((trecho) => (typeof trecho === "string" ? trecho : criarNome(trecho.nome)));

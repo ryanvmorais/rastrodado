@@ -19,8 +19,11 @@ import {
   fraseDasLinhas,
   fraseDasLinhasCitadas,
   fraseDasLinhasFora,
+  fraseDaLeitura,
   fraseDeOnde,
+  fraseDoArquivo,
   fraseDoAviso,
+  fraseDoConjunto,
   fraseDoDetalhe,
   fraseDoEfeitoDaFalta,
   fraseDoQueFazer,
@@ -35,6 +38,8 @@ import {
   tituloDaFalta,
 } from "../../public/js/pagina/frases.js";
 
+/** @import { ItemDeArquivo } from "../../public/js/motor/analise/analisar-planilhas.js" */
+/** @import { ItemPlanilha } from "../../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { TabelaAnalisada } from "../../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { Tipo } from "../../public/js/motor/analise/formas.js" */
 /** @import { Base } from "../../public/js/motor/analise/pessoas.js" */
@@ -756,9 +761,157 @@ describe("o que faltou ler", () => {
       };
       const tabelas = [montarTabela("Vendas", daTabela)];
       const avisos = /** @type {typeof ILEGIVEL[]} */ (doArquivo);
-      assert.equal(fraseDoEfeitoDaFalta({ tabelas, avisos, pessoas }, achou), frase);
+      assert.equal(fraseDoEfeitoDaFalta({ tabelas, avisos, pessoas }, achou, false), frase);
+      // Abaixo do total de vários, só o "pode haver mais gente" sai.
+      const entreOutros = frase?.replace(GENTE, "").trim() || null;
+      assert.equal(fraseDoEfeitoDaFalta({ tabelas, avisos, pessoas }, achou, true), entreOutros);
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// VÁRIOS ARQUIVOS
+// ---------------------------------------------------------------------------
+
+/**
+ * Monta o resultado de um arquivo de uma aba.
+ *
+ * @param {Tipo[]} tipos Os tipos achados nela, todos numa coluna só.
+ * @param {Partial<ItemPlanilha["pessoas"]>} [pessoas] A conta, se há uma.
+ * @param {TabelaAnalisada["avisos"]} [avisos] Os da aba.
+ * @returns {ItemPlanilha} O item.
+ */
+const montarItem = (tipos, pessoas = {}, avisos = []) => {
+  const tabela = montarTabela("Vendas", avisos);
+  const achados = tipos.map((tipo) => ({
+    tipo,
+    veredito: /** @type {const} */ ("coluna"),
+    celulas: 1,
+    emTexto: 0,
+    recuperados: 0,
+    distintos: null,
+    linhas: [],
+  }));
+  const nenhum = { total: 0, parcial: false };
+  return {
+    tipo: "planilha",
+    arquivo: 1,
+    procurados: [],
+    tabelas: [{ ...tabela, colunas: tabela.colunas.map((coluna) => ({ ...coluna, achados })) }],
+    distintos: { cpf: nenhum, cnpj: nenhum, email: nenhum, telefone: nenhum },
+    pessoas: { base: null, total: null, linhasForaDaBase: 0, ...pessoas },
+    avisos: [],
+  };
+};
+
+describe("fraseDaLeitura", () => {
+  it("diz a posição só com mais de um arquivo", () => {
+    assert.deepEqual(fraseDaLeitura(["a.csv"], 0), ["Lendo ", { nome: "a.csv" }]);
+    const nomes = ["a.csv", "b.csv", "c.csv"];
+    assert.deepEqual(fraseDaLeitura(nomes, 0), ["Lendo ", { nome: "a.csv" }, ", 1 de 3"]);
+    assert.deepEqual(fraseDaLeitura(nomes, 1), ["Lendo ", { nome: "b.csv" }, ", 2 de 3"]);
+  });
+
+  it("depois do último, continua nele", () => {
+    assert.deepEqual(fraseDaLeitura(["a.csv", "b.csv"], 2), [
+      "Lendo ",
+      { nome: "b.csv" },
+      ", 2 de 2",
+    ]);
+  });
+});
+
+describe("fraseDoArquivo", () => {
+  const total = { total: 81, parcial: false };
+  for (const [item, frase] of /** @type {[ItemPlanilha, string][]} */ ([
+    [
+      montarItem(["email"], { base: "email", total }),
+      "81 pessoas, contadas pelos e-mails diferentes.",
+    ],
+    [
+      montarItem(["cpf"], { base: "cpf", total: { total: 1, parcial: true }, linhasForaDaBase: 2 }),
+      "Pelo menos 1 pessoa, contada pelos CPFs diferentes. Outras 2 linhas têm dado pessoal, mas nenhum CPF. Pode haver mais gente nelas.",
+    ],
+    [
+      montarItem(["cnpj"]),
+      "Não há como contar as pessoas. Só foram encontrados CNPJs, que identificam empresas.",
+    ],
+    [montarItem([]), "Nenhum dos dados procurados foi encontrado."],
+    [montarItem([], {}, [TORTAS]), "Nenhum dos dados procurados foi encontrado."],
+    [montarItem([], {}, [DANIFICADA]), "Nenhum dos dados procurados foi encontrado na parte lida."],
+  ])) {
+    it(`diz "${frase}"`, () => {
+      assert.equal(fraseDoArquivo(item), frase);
+    });
+  }
+});
+
+describe("fraseDoConjunto", () => {
+  const LIDO = montarItem(["cpf"]);
+  const CORTADO = montarItem(["cpf"], {}, [DANIFICADA]);
+  /** @type {ItemDeArquivo} */
+  const RECUSADO = { tipo: "recusa", arquivo: 1, motivo: "vazio" };
+  const REPETIDOS = "Quem aparece em mais de um arquivo conta uma vez.";
+
+  for (const [
+    caso,
+    itens,
+    temTotal,
+    frase,
+  ] of /** @type {[string, ItemDeArquivo[], boolean, string][]} */ ([
+    ["todos lidos", [LIDO, LIDO], true, REPETIDOS],
+    ["todos lidos, sem um total", [LIDO, LIDO], false, ""],
+    [
+      "um recusado",
+      [LIDO, RECUSADO],
+      true,
+      `${REPETIDOS} 2.csv não foi lido e não entra na conta.`,
+    ],
+    [
+      "três recusados",
+      [RECUSADO, LIDO, RECUSADO, RECUSADO],
+      true,
+      `${REPETIDOS} 1.csv, 3.csv e 4.csv não foram lidos e não entram na conta.`,
+    ],
+    ["um recusado, sem um total", [RECUSADO, LIDO], false, "1.csv não foi lido."],
+    [
+      "um lido em parte",
+      [CORTADO, LIDO],
+      true,
+      `${REPETIDOS} Faltou ler uma parte de 1.csv. O motivo está abaixo, no resultado dele.`,
+    ],
+    [
+      "dois lidos em parte e um recusado, sem um total",
+      [CORTADO, RECUSADO, CORTADO],
+      false,
+      "2.csv não foi lido. Faltou ler uma parte de 1.csv e 3.csv. O motivo está abaixo, no resultado deles.",
+    ],
+    [
+      "dez recusados, que ainda cabem na frase",
+      [LIDO, ...Array.from({ length: 10 }, () => RECUSADO)],
+      false,
+      "2.csv, 3.csv, 4.csv, 5.csv, 6.csv, 7.csv, 8.csv, 9.csv, 10.csv e 11.csv não foram lidos.",
+    ],
+    [
+      "onze recusados, que não cabem",
+      [LIDO, ...Array.from({ length: 11 }, () => RECUSADO)],
+      false,
+      "11 arquivos não foram lidos.",
+    ],
+  ])) {
+    it(`explica: ${caso}`, () => {
+      const nomes = itens.map((_, i) => `${i + 1}.csv`);
+      const trechos = fraseDoConjunto(nomes, itens, temTotal);
+      assert.equal(juntar({ trechos, falta: false }).texto, frase);
+    });
+  }
+
+  it("deixa os nomes separados do resto, para a tela isolar a direção deles", () => {
+    assert.deepEqual(fraseDoConjunto(["a.csv", "b.csv"], [LIDO, RECUSADO], false), [
+      { nome: "b.csv" },
+      " não foi lido.",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------

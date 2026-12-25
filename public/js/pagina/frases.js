@@ -12,7 +12,8 @@ import { prepararNome } from "./nomes-de-fora.js";
 
 /** @import { AvisoDaTabela, AvisoDeLimite } from "../motor/analise/analisar-planilhas.js" */
 /** @import { ColunaAnalisada } from "../motor/analise/analisar-planilhas.js" */
-/** @import { ItemPlanilha, TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
+/** @import { ItemDeArquivo, ItemPlanilha } from "../motor/analise/analisar-planilhas.js" */
+/** @import { TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Achado } from "../motor/analise/coluna.js" */
 /** @import { Contagem } from "../motor/analise/distintos.js" */
 /** @import { Tipo } from "../motor/analise/formas.js" */
@@ -29,6 +30,9 @@ const NUMERO = new Intl.NumberFormat("pt-BR");
 
 // Bastam para achar o problema. O motor cita até 100, e a quantidade é a de todas.
 const LINHAS_A_VISTA = 10;
+
+// Muitos arquivos que a página não lê encheriam a faixa de nomes, e cada um já tem a sua seção.
+const ARQUIVOS_A_VISTA = 10;
 
 /**
  * Escreve uma quantidade, com o ponto do milhar.
@@ -123,6 +127,9 @@ export const fraseDasLinhasFora = ({ base, linhasForaDaBase }) => {
     ? `Outra linha tem dado pessoal, mas nenhum ${TIPOS[base]}. Pode haver mais gente nela.`
     : `Outras ${escreverNumero(linhasForaDaBase)} linhas têm dado pessoal, mas nenhum ${TIPOS[base]}. Pode haver mais gente nelas.`;
 };
+
+// O título da tela e o começo da conta de um arquivo entre outros dizem o mesmo.
+export const SEM_COMO_CONTAR = "Não há como contar as pessoas";
 
 /**
  * Explica por que não há como contar as pessoas.
@@ -651,12 +658,14 @@ export const tituloDaFalta = ({ tabelas: [primeira] }) =>
  *
  * @param {Pick<ItemPlanilha, "tabelas" | "avisos" | "pessoas">} item O resultado.
  * @param {boolean} achou Se há algum achado nele.
+ * @param {boolean} entreOutros Se ele está abaixo do total de vários arquivos: ali, o "Pelo menos"
+ *   basta, e só a falta de achados precisa da explicação.
  * @returns {string | null} A frase; `null` se não há o que dizer.
  */
-export const fraseDoEfeitoDaFalta = ({ tabelas, avisos, pessoas }, achou) => {
+export const fraseDoEfeitoDaFalta = ({ tabelas, avisos, pessoas }, achou, entreOutros) => {
   const frases = [];
-  if (pessoas.base !== null) frases.push("Por isso, pode haver mais gente.");
-  else if (!achou) frases.push("Pode haver dados nela.");
+  if (!achou) frases.push("Pode haver dados nela.");
+  else if (pessoas.base !== null && !entreOutros) frases.push("Por isso, pode haver mais gente.");
   const danificado = [...tabelas.flatMap((tabela) => tabela.avisos), ...avisos].some(
     (aviso) =>
       aviso.codigo === "parte-corrompida" ||
@@ -666,4 +675,106 @@ export const fraseDoEfeitoDaFalta = ({ tabelas, avisos, pessoas }, achou) => {
     frases.push("Abra o arquivo no Excel ou no LibreOffice, salve uma cópia e analise a cópia.");
   }
   return frases.join(" ") || null;
+};
+
+// ---------------------------------------------------------------------------
+// VÁRIOS ARQUIVOS
+// ---------------------------------------------------------------------------
+
+// Para quem solta uma pasta: o navegador não a entrega como um arquivo.
+export const SO_ARQUIVOS = "A página só analisa arquivos. Abra a pasta e escolha as planilhas.";
+
+/**
+ * Junta os achados de um arquivo.
+ *
+ * @param {Pick<ItemPlanilha, "tabelas">} item O resultado.
+ * @returns {Achado[]} Os de todas as abas, também os de fora das linhas da tabela.
+ */
+export const juntarAchados = ({ tabelas }) =>
+  tabelas.flatMap(({ foraDosDados, colunas }) => [
+    ...foraDosDados,
+    ...colunas.flatMap(({ achados }) => achados),
+  ]);
+
+/**
+ * Diz de quantas pessoas são os dados de um arquivo que está entre outros.
+ *
+ * @param {ItemPlanilha} item O resultado.
+ * @returns {string} A conta dele, com as linhas fora dela, ou por que não há uma.
+ */
+export const fraseDoArquivo = (item) => {
+  const { base, total } = item.pessoas;
+  if (base !== null && total !== null) {
+    const conta = `${fraseDoTotal(total)}, ${fraseDaBase(base, total)}.`;
+    const fora = fraseDasLinhasFora(item.pessoas);
+    return fora === null ? conta : `${conta} ${fora}`;
+  }
+  const tipos = juntarAchados(item).map(({ tipo }) => tipo);
+  if (tipos.length > 0) return `${SEM_COMO_CONTAR}. ${fraseSemBase(tipos)}`;
+  const onde = frasesDoQueFaltou(item).length === 0 ? "" : " na parte lida";
+  return `Nenhum dos dados procurados foi encontrado${onde}.`;
+};
+
+/**
+ * Diz qual arquivo está sendo lido.
+ *
+ * @param {readonly string[]} nomes Os nomes de todos, pelo menos um.
+ * @param {number} lidos Quantos já foram lidos. Depois do último, a frase continua a dele: só falta
+ *   o total.
+ * @returns {Trecho[]} A frase, sem o ponto final. Com vários arquivos, diz também a posição.
+ */
+export const fraseDaLeitura = (nomes, lidos) => {
+  const indice = Math.min(lidos, nomes.length - 1);
+  /** @type {Trecho[]} */
+  const frase = ["Lendo ", { nome: nomes[indice] ?? "" }];
+  return nomes.length === 1 ? frase : [...frase, `, ${indice + 1} de ${nomes.length}`];
+};
+
+/**
+ * Cita arquivos no meio de uma frase.
+ *
+ * @param {readonly string[]} nomes Os nomes, pelo menos um.
+ * @returns {Trecho[]} Os nomes ou, se eles não cabem numa frase, só a quantidade.
+ */
+const citarArquivos = (nomes) => {
+  if (nomes.length > ARQUIVOS_A_VISTA) return [`${escreverNumero(nomes.length)} arquivos`];
+  return nomes.flatMap((nome, i) => {
+    if (i === 0) return [{ nome }];
+    return [i === nomes.length - 1 ? " e " : ", ", { nome }];
+  });
+};
+
+/**
+ * Explica o total de vários arquivos: quem se repete e o que ficou de fora.
+ *
+ * @param {readonly string[]} nomes Os nomes de todos, na ordem.
+ * @param {readonly ItemDeArquivo[]} itens O resultado de cada um, na mesma ordem.
+ * @param {boolean} temTotal Se as pessoas foram contadas.
+ * @returns {Trecho[]} As frases, uma depois da outra; vazia se não há o que explicar.
+ */
+export const fraseDoConjunto = (nomes, itens, temTotal) => {
+  const recusados = nomes.filter((_, i) => itens[i]?.tipo === "recusa");
+  const incompletos = nomes.filter((_, i) => {
+    const item = itens[i];
+    return item?.tipo === "planilha" && frasesDoQueFaltou(item).length > 0;
+  });
+
+  /** @type {Trecho[][]} */
+  const frases = [];
+  if (temTotal) frases.push(["Quem aparece em mais de um arquivo conta uma vez."]);
+  if (recusados.length > 0) {
+    const um = recusados.length === 1;
+    const naoLido = um ? "não foi lido" : "não foram lidos";
+    // Sem um total, não há conta de que ficar de fora.
+    const foraDaConta = temTotal ? ` e ${um ? "não entra" : "não entram"} na conta` : "";
+    frases.push([...citarArquivos(recusados), ` ${naoLido}${foraDaConta}.`]);
+  }
+  if (incompletos.length > 0) {
+    frases.push([
+      "Faltou ler uma parte de ",
+      ...citarArquivos(incompletos),
+      `. O motivo está abaixo, no resultado ${incompletos.length === 1 ? "dele" : "deles"}.`,
+    ]);
+  }
+  return frases.flatMap((frase, i) => (i === 0 ? frase : [" ", ...frase]));
 };
