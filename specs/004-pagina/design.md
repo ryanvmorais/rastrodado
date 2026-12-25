@@ -101,7 +101,7 @@ Cada motivo de recusa e cada aviso tem uma frase, e o `tsc` reprova um código s
 
 Cada tela é uma função que recebe o resultado e devolve elementos. Com vários arquivos, o total do conjunto fica na faixa, e cada arquivo tem a sua seção abaixo (RF-13). O `elementos.js` não aceita `href`, `src`, `style` nem atributo de evento: nenhum link nasce no código (ADR-6).
 
-Uma tabela com muitas colunas entra em blocos de 200 linhas, um por quadro de animação, e a lista das colunas sem achado só é montada quando a pessoa a abre (RNF-05). Uma tela trocada no meio interrompe os blocos que faltam.
+Uma tabela com muitas colunas entra em blocos de 200 linhas, um por quadro de animação, e a lista das colunas sem achado só é montada quando a pessoa a abre (RNF-05). Uma tela trocada no meio interrompe os blocos que faltam. Com mais de um bloco, a tabela vira uma grade com as mesmas proporções, em que cada bloco é medido à parte (desvio 26).
 
 Durante a análise, a faixa diz o arquivo em leitura e a posição dele, como "2 de 3", e o resultado dos já lidos aparece abaixo (RF-05). Com um arquivo só, a barra apenas se move, sem medida. As colunas sem achado ficam recolhidas, com a quantidade à vista e, ao abrir, as coincidências de cada uma (RF-11).
 
@@ -494,6 +494,8 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 23. **O resumo usa as frases da tela também onde o desenho de referência era mais curto (RF-17).** Ele traz o aviso do cabeçalho incerto, que explica os nomes omitidos, e "na parte lida", no arquivo sem achados que não foi lido inteiro. A aba de nome omitido aparece pela posição.
 24. **O nome com um caractere invisível no meio de um dado também é omitido (RF-18).** O motor procurava o dado no nome como ele veio, e a página tira depois os caracteres de controle e de inversão: um CPF dividido por um deles aparecia inteiro. O `nomes.js` do motor passou a procurar também no nome sem esses caracteres, nem os outros que não se veem, como o espaço sem largura. Vale para o arquivo, a aba e a coluna, na tela e no resumo.
 25. **O resumo diz também o total de cada arquivo e o que está oculto (RF-17).** O texto do desenho de referência só tinha o total do conjunto, e não marcava a aba nem a coluna oculta, que é o que mais passa despercebido a quem envia a planilha. Com vários arquivos, cada um traz a sua conta, e a frase "Quem aparece em mais de um arquivo conta uma vez." explica por que elas não somam o total. O desenho de referência mudou antes da página.
+26. **A tabela com mais de 200 linhas é uma grade (RNF-05).** Só com os blocos, o navegador refazia a conta da tabela inteira a cada um: com 16.384 colunas, a montagem levava 12,7 s, com pausas de até 486 ms. Em grade, com cada bloco num `<tbody>` isolado do resto (`contain: content`), só o novo é medido. A partir de 1280 px, as colunas têm a mesma largura da tabela curta. Entre 720 e 1279 px, a curta ajusta a largura ao conteúdo, e a longa mantém as proporções das telas maiores: ajustadas, as colunas mudariam de lugar a cada bloco. O desenho de referência não tem nenhuma tabela desse tamanho.
+27. **As linhas fora da vista não usam o `content-visibility` (RNF-05, RNF-06).** Ele deixaria a montagem mais rápida, mas o Chrome tira essas linhas da árvore de acessibilidade: para o leitor de tela, a tabela acabaria na linha 200.
 
 ## Notas de implementação
 
@@ -526,3 +528,20 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 - **PR 6a, a comparação com o desenho:** a cópia recusada, com 360, 390, 720, 900, 1024, 1280 e 1440 px, e a confirmação da cópia, com 390 e 1280 px, não têm nenhuma diferença em 18 comparações, nos dois temas. O texto do resumo é igual ao do desenho de referência em 8 das 10 telas que o oferecem, e as outras duas são as do desvio 23.
 - **PR 6a, a cópia nos testes:** o Chromium do Playwright só copia com a permissão dada pelo teste. O WebKit dele, no Windows, aceita a cópia, mas cola o que está na área de transferência do computador: ali, o teste compara o texto que o navegador aceitou, sem colar.
 - **PR 6b, a comparação com o desenho:** o resultado do exemplo não tem nenhuma diferença em 18 comparações, com 360, 390, 720, 900, 1024, 1280 e 1440 px, nos dois temas. As listas abertas, com 390 e 1280 px. O que o motor diz da planilha e o texto do resumo também são iguais aos do desenho de referência.
+- **PR 7a, as medidas (RNF-03, RNF-04, RNF-05):** repetidas com a página completa, no mesmo notebook e no Chrome 159. A de 100 mil linhas foi medida 3 vezes, a de 1 milhão, uma, e o cancelamento, 2, aos 10 segundos de leitura.
+
+  | O que                               | Resultado       | Pico de memória | Maior pausa da tela |
+  | ----------------------------------- | --------------- | --------------- | ------------------- |
+  | 100 mil linhas, até o resultado     | 3,1 s           | 233 MB          | 19 ms               |
+  | 1 milhão de linhas, até o resultado | 29,7 s          | 777 MB          | 20 ms               |
+  | Cancelar no meio de 1 milhão        | começo em 16 ms | 704 MB          | 20 ms               |
+
+- **PR 7a, 16.384 colunas (RNF-05):** da tela do resultado até a última linha entrar, no Chrome 159, a 1280 px. A pausa é o maior tempo entre dois quadros. Em blocos, são 3 medidas; antes, uma.
+
+  | O que                              | Antes: tudo de uma vez | Agora: em blocos                      |
+  | ---------------------------------- | ---------------------- | ------------------------------------- |
+  | Todas com achado                   | uma pausa de 2,1 s     | 2,2 a 2,5 s, com pausas de até 112 ms |
+  | Nenhuma com achado, a lista aberta | uma pausa de 0,7 s     | 4 a 4,3 s, com pausas de até 130 ms   |
+
+- **PR 7a, a comparação com o desenho:** todas as telas, com 390 e 1280 px, nos dois temas, também com as listas abertas, não têm nenhuma diferença em 140 comparações. Ela achou um defeito que vinha da Etapa 3: sem JavaScript ou num navegador sem suporte, o link "Recarregar a página", que é da tela da falha, aparecia acima da mensagem. A regra do Oat para botões vencia o `hidden`; agora o `site.css` o garante, e um teste o confere.
+- **PR 7a, os testes:** os blocos são contados quadro a quadro, e não pelo relógio, que falharia num computador lento. Um teste que olha as colunas sem achado abre a lista antes: fechada, ela está vazia. Todos ficam no `pagina-analise.navegador.js`.

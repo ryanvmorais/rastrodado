@@ -69,6 +69,9 @@ const PRENDE = "prendeALeitura";
 // Onde a página guarda o texto copiado ou como responder a uma cópia que demora.
 const COPIA = "copiaDoTeste";
 
+// Onde ela anota quantas linhas havia a cada quadro.
+const QUADROS = "linhasPorQuadro";
+
 // Uma tela que não vem falha logo: nenhuma destas planilhas leva um segundo.
 const PRAZO_DA_TELA = 10_000;
 
@@ -118,6 +121,15 @@ const SEM_FIM = { ...CLIENTES, name: "sem-fim.csv" };
 const PRESA = { ...CLIENTES, name: "presa.csv" };
 
 /**
+ * Diz a letra de uma coluna.
+ *
+ * @param {number} i A posição dela, a partir de 0.
+ * @returns {string} A letra ou, depois da 26ª, as letras.
+ */
+const letra = (i) =>
+  (i < 26 ? "" : letra(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
+
+/**
  * Escreve uma linha de uma aba.
  *
  * @param {number} numero O número dela.
@@ -126,7 +138,7 @@ const PRESA = { ...CLIENTES, name: "presa.csv" };
  */
 const linha = (numero, valores) =>
   `<row r="${numero}">${valores
-    .map((valor, i) => celulaDeTexto(`${String.fromCharCode(65 + i)}${numero}`, valor))
+    .map((valor, i) => celulaDeTexto(`${letra(i)}${numero}`, valor))
     .join("")}</row>`;
 
 // O que não pode aparecer: um valor de cada tipo, um texto comum, e o CPF no cabeçalho e na aba.
@@ -240,6 +252,44 @@ const LARGA = arquivo(
 const ESTOQUE_ILEGIVEL = arquivo(
   "ilegivel.xlsx",
   montarZip(partesComAbas([{ nome: "Loja", conteudo: DADOS_DO_ESTOQUE }, ILEGIVEL])),
+);
+
+// Mais colunas do que as linhas que a página monta por vez.
+const POR_BLOCO = 200;
+const MAXIMO_DE_COLUNAS = 16_384;
+const NOMES_DE_COLUNA = Array.from({ length: MAXIMO_DE_COLUNAS }, (_, i) => `Campo ${i + 1}`);
+
+/**
+ * Monta um CSV em que todas as colunas têm o mesmo valor.
+ *
+ * @param {string} name O nome do arquivo.
+ * @param {number} quantas As colunas.
+ * @param {string} valor O valor.
+ * @returns {Arquivo} O arquivo.
+ */
+const comColunas = (name, quantas, valor) =>
+  arquivo(
+    name,
+    `${NOMES_DE_COLUNA.slice(0, quantas).join(";")}\r\n${Array(quantas).fill(valor).join(";")}\r\n`,
+  );
+
+const ENORMES = comColunas("enorme.csv", MAXIMO_DE_COLUNAS, pontuarCpf(CPFS[0] ?? ""));
+// Um número: com um texto, o motor não teria certeza de que a primeira linha é o cabeçalho.
+const SEM_NADA = comColunas("sem-nada.csv", 450, "1");
+// Três abas, que juntas também não podem parar a página.
+const ABAS_LARGAS = arquivo(
+  "abas-largas.xlsx",
+  montarZip(
+    partesComAbas(
+      ["Uma", "Duas", "Três"].map((nome) => ({
+        nome,
+        conteudo: montarFolha(
+          linha(1, NOMES_DE_COLUNA.slice(0, 450)) +
+            linha(2, Array(450).fill(pontuarCpf(CPFS[0] ?? ""))),
+        ),
+      })),
+    ),
+  ),
 );
 
 // Um e-mail no título acima da tabela e outro no nome de uma coluna, que por isso é omitido.
@@ -671,6 +721,58 @@ const conferirLarguras = async (pagina) => {
 };
 
 /**
+ * Abre todas as listas da tela. A das colunas sem achado só é preenchida quando abre.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<void>} Quando nenhuma estiver vazia.
+ */
+const abrirListas = async (pagina) => {
+  await pagina.locator("#tela details").evaluateAll((listas) => {
+    for (const lista of listas) lista.setAttribute("open", "");
+  });
+  await pagina.locator("#tela details > ul:empty").first().waitFor({ state: "detached" });
+};
+
+/**
+ * Anota, a cada quadro, quantos elementos há, sempre que o número muda.
+ *
+ * @param {Page} pagina A página.
+ * @param {string} seletor Quais.
+ * @returns {Promise<void>} Quando estiver anotando.
+ */
+const anotarQuadros = (pagina, seletor) =>
+  pagina.evaluate(
+    ({ quais, onde }) => {
+      /** @type {number[]} */
+      const quadros = [];
+      Reflect.set(globalThis, onde, quadros);
+      // Pedido antes do quadro da página, ele vê o que ela pôs até o quadro anterior.
+      const anotar = () => {
+        const quantos = document.querySelectorAll(quais).length;
+        if (quantos !== (quadros.at(-1) ?? 0)) quadros.push(quantos);
+        requestAnimationFrame(anotar);
+      };
+      requestAnimationFrame(anotar);
+    },
+    { quais: seletor, onde: QUADROS },
+  );
+
+/**
+ * Lê o que o `anotarQuadros` anotou.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<number[]>} As quantidades, na ordem.
+ */
+const lerQuadros = (pagina) =>
+  pagina.evaluate(async (onde) => {
+    // O último bloco só é anotado no quadro seguinte ao dele.
+    for (let i = 0; i < 2; i++) {
+      await new Promise((resolver) => requestAnimationFrame(resolver));
+    }
+    return Reflect.get(globalThis, onde);
+  }, QUADROS);
+
+/**
  * Espera um título e confere que é o único à vista.
  *
  * @param {Page} pagina A página.
@@ -816,6 +918,7 @@ for (const { nome, motor } of NAVEGADORES) {
       const lista = pagina.locator("details");
       assert.equal(await lista.locator("ul").isVisible(), false);
       await lista.getByText("2 colunas sem os dados procurados").click();
+      await lista.locator("li").last().waitFor();
       assert.deepEqual(await lista.locator("bdi").allInnerTexts(), ["Nome", "Recado"]);
 
       // O campo foi esvaziado: cheio, o navegador não avisaria da escolha do mesmo arquivo.
@@ -1302,6 +1405,7 @@ for (const { nome, motor } of NAVEGADORES) {
         "2 tinham perdido os zeros do começo",
       ]);
       await tela.locator("summary").click();
+      await tela.locator("details li").last().waitFor();
       assert.deepEqual(await tela.locator("details .apoio").allInnerTexts(), [
         "1 número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
       ]);
@@ -1330,13 +1434,116 @@ for (const { nome, motor } of NAVEGADORES) {
       await soltar(pagina, "footer", PLANTADA);
       // As duas das células e a do cabeçalho.
       await esperarTitulo(pagina, "3 pessoas");
+      // A coluna com o CPF no nome não tem achado: está na lista, que só é montada ao abrir.
+      await abrirListas(pagina);
+      assert.match(await pagina.locator("#tela details").innerText(), /nome omitido/);
       const tudo = `${await pagina.content()} ${await pagina.title()} ${pagina.url()}`;
-      // O resultado desta planilha está mesmo ali.
-      assert.ok(tudo.includes("nome omitido"));
       assert.deepEqual(
         PLANTADOS.filter((valor) => tudo.includes(valor)),
         [],
       );
+    });
+
+    // --- Muitas colunas ---
+
+    it("16.384 colunas com achado entram em blocos, um por quadro", async (t) => {
+      const { pagina, erros } = await abrir(t);
+      await anotarQuadros(pagina, "#tela tbody tr");
+      await pagina.locator("#campo").setInputFiles(ENORMES);
+      await esperarTitulo(pagina, "1 pessoa");
+      // Numa leitura só, de dentro da página: com tantas linhas, uma busca do Playwright por vez
+      // levaria mais tempo do que a montagem.
+      const { nomes, escondidas } = await pagina.evaluate(
+        async ({ total, prazo }) => {
+          const linhas = document.querySelector("#tela table")?.getElementsByTagName("tr");
+          const fim = performance.now() + prazo;
+          // A do cabeçalho também conta.
+          while ((linhas?.length ?? 0) <= total && performance.now() < fim) {
+            await new Promise((resolver) => requestAnimationFrame(resolver));
+          }
+          const partes = [...document.querySelectorAll("#tela table, #tela tbody, #tela tbody tr")];
+          return {
+            nomes: [...document.querySelectorAll("#tela tbody bdi")].map((no) => no.textContent),
+            escondidas: partes.filter((no) => getComputedStyle(no).contentVisibility !== "visible")
+              .length,
+          };
+        },
+        { total: MAXIMO_DE_COLUNAS, prazo: 3 * PRAZO_DA_TELA },
+      );
+      // Todas, uma vez cada e na ordem.
+      assert.equal(nomes.length, MAXIMO_DE_COLUNAS);
+      assert.deepEqual(nomes, NOMES_DE_COLUNA);
+      // Com `auto`, o Chrome tira do leitor de tela as que estão fora da vista.
+      assert.equal(escondidas, 0);
+
+      const quadros = await lerQuadros(pagina);
+      assert.equal(quadros[0], POR_BLOCO);
+      assert.equal(quadros.at(-1), MAXIMO_DE_COLUNAS);
+      const saltos = quadros.map((quantos, i) => quantos - (quadros[i - 1] ?? 0));
+      assert.ok(Math.max(...saltos) <= POR_BLOCO, `até ${Math.max(...saltos)} linhas num quadro`);
+      assert.deepEqual(erros, []);
+    });
+
+    it("a tela trocada no meio interrompe os blocos que faltam", async (t) => {
+      const { pagina } = await abrir(t);
+      await pagina.locator("#campo").setInputFiles(ENORMES);
+      await esperarTitulo(pagina, "1 pessoa");
+      const { naTroca, depois } = await pagina.evaluate(async () => {
+        const quadro = () => new Promise((resolver) => requestAnimationFrame(resolver));
+        const tabela = /** @type {HTMLTableElement} */ (document.querySelector("#tela table"));
+        const botoes = [...document.querySelectorAll("button")];
+        botoes.find(({ textContent }) => textContent === "Analisar outros")?.click();
+        const quantas = tabela.rows.length;
+        for (let i = 0; i < 10; i++) await quadro();
+        return { naTroca: quantas, depois: tabela.rows.length };
+      });
+      // Controle: ainda faltava muito.
+      assert.ok(naTroca < MAXIMO_DE_COLUNAS, `${naTroca} linhas na troca`);
+      assert.equal(depois, naTroca);
+      await esperarTitulo(pagina, COMECO);
+
+      // A análise seguinte tem só as linhas dela.
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.equal(await pagina.locator("#tela tbody tr").count(), 2);
+    });
+
+    it("com várias abas, entra um bloco por quadro na página inteira", async (t) => {
+      const { pagina } = await abrir(t);
+      await anotarQuadros(pagina, "#tela tbody tr");
+      await soltar(pagina, "footer", ABAS_LARGAS);
+      await esperarTitulo(pagina, "1 pessoa");
+      await pagina
+        .locator("#tela tbody tr")
+        .nth(3 * 450 - 1)
+        .waitFor();
+      // O primeiro de cada aba entra com a tela.
+      assert.deepEqual(await lerQuadros(pagina), [600, 800, 850, 1050, 1100, 1300, 1350]);
+    });
+
+    it("a lista das colunas sem achado só é montada ao abrir, e uma vez só", async (t) => {
+      const { pagina } = await abrir(t);
+      await soltar(pagina, "footer", SEM_NADA);
+      await esperarTitulo(pagina, NADA);
+      const itens = pagina.locator("#tela details li");
+      const resumo = pagina.getByText("450 colunas sem os dados procurados");
+      await resumo.waitFor();
+      assert.equal(await itens.count(), 0);
+
+      await anotarQuadros(pagina, "#tela details li");
+      await resumo.click();
+      await itens.nth(449).waitFor();
+      assert.deepEqual(await lerQuadros(pagina), [200, 400, 450]);
+      assert.deepEqual(await itens.locator("bdi").allInnerTexts(), NOMES_DE_COLUNA.slice(0, 450));
+
+      // Fechar e abrir de novo não a repete.
+      await resumo.click();
+      await itens.first().waitFor({ state: "hidden" });
+      await resumo.click();
+      await itens.first().waitFor();
+      await pagina.evaluate(() => new Promise((resolver) => requestAnimationFrame(resolver)));
+      assert.equal(await itens.count(), 450);
+      await conferirLarguras(pagina);
     });
 
     // --- O resumo ---
@@ -1838,9 +2045,7 @@ for (const { nome, motor } of NAVEGADORES) {
             await pagina.getByRole("button", { name: "Copiar resumo" }).click();
             await pagina.getByRole("textbox").waitFor();
           }
-          await pagina.locator("details").evaluateAll((listas) => {
-            for (const lista of listas) lista.setAttribute("open", "");
-          });
+          await abrirListas(pagina);
           for (const width of [390, 1280]) {
             await pagina.setViewportSize({ width, height: 800 });
             const { falhas, conferidas } = await pagina.evaluate(async () => {
@@ -1873,7 +2078,7 @@ for (const { nome, motor } of NAVEGADORES) {
         "Aba Vendas",
         `Aba ${cortado}`,
       ]);
-      await tela.locator("summary").first().click();
+      await abrirListas(pagina);
       assert.deepEqual(await tela.locator(".aba").first().locator(".coluna bdi").allInnerTexts(), [
         cortado,
         MARCACAO,
