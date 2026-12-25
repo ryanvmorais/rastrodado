@@ -50,3 +50,4 @@ O projeto não tem versão numerada. A tabela ganha uma linha quando a spec é a
 | [002](002-leitor-de-planilhas/)              | O leitor do motor: CSV e XLSX viram a mesma forma de tabela, com aviso do que não foi lido e recusa explicada                                       | concluído |
 | [003](003-reconhecimento-de-dados-pessoais/) | O reconhecimento no motor: quais colunas têm CPF, CNPJ, e-mail ou telefone, e de quantas pessoas, somando vários arquivos                           | concluído |
 | [004](004-pagina/)                           | A página: a pessoa solta as planilhas no navegador e lê onde há dado pessoal, de quantas pessoas e o que não foi lido                               | concluído |
+| [005](005-hospedagem/)                       | A hospedagem: a página num endereço público, com cabeçalhos de segurança, deploy da `main` e conferência do que está no ar                          | aprovado  |
