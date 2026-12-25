@@ -45,15 +45,15 @@ Entrega: a pessoa escolhe ou solta uma planilha e lê de quantas pessoas são os
 - [x] `frases.js`: todas as recusas, todos os avisos, as orientações e as bases da contagem, em tabelas tipadas pelos códigos do motor. — RF-08, RF-10, RF-14, RF-15, RNF-10, ADR-4
 - [x] `nomes-de-fora.js`: o nome sem caracteres de controle nem de inversão, cortado em 120. — RF-18
 - [x] `test/pagina/frases.test.js` e `test/pagina/nomes.test.js`: cada código, o singular e o plural, o CSV e a aba, e os nomes hostis; nenhum código interno sai numa frase. — RF-14, RF-15, RF-18
-- [ ] `eslint.config.mjs` e `test/guardas-lint.test.js`: a navegação e o `Worker` proibidos em `public/**`, com o `leitura.js` como exceção do segundo. — RNF-02, ADR-1, ADR-6
-- [ ] `leitura.js` e `trabalhador.js`: o worker que segue a CSP da página, as mensagens numeradas e o worker de reserva. — RNF-01, RNF-05, ADR-1, ADR-2
-- [ ] `escolha.js` e `pagina.js`: o botão e o arrastar na janela inteira, sem que o navegador abra o arquivo solto. — RF-04, ADR-8
-- [ ] `elementos.js` e `telas.js`: a espera de um arquivo e o resultado, com as colunas por aba, as partes ocultas e as colunas sem achado recolhidas. — RF-05, RF-08, RF-09, RF-11
-- [ ] `test/navegadores/pagina.navegador.js`: da escolha ao total; nenhum pedido depois de a página abrir; o envio tentado de dentro do worker, barrado, com o controle sem a CSP; nenhum valor plantado na tela, no título nem no endereço. — RF-18, RNF-01, ADR-1
-- [ ] Medida no Chrome com 100 mil e com 1 milhão de linhas, com o resultado nas notas do `design.md`. Se passar de 5 s ou de 1 GB, o ADR-2 é revisto antes da Etapa 3. — RNF-03, RNF-04
-- [ ] Espera de um arquivo e resultado iguais ao desenho de referência. — RNF-06, RNF-11
-- [ ] `CLAUDE.md` e os dois README: a página analisa uma planilha. — RF-20
-- [ ] Portão.
+- [x] `eslint.config.mjs` e `test/guardas-lint.test.js`: a navegação e o `Worker` proibidos em `public/**`, com o `leitura.js` como exceção do segundo. — RNF-02, ADR-1, ADR-6
+- [x] `leitura.js` e `trabalhador.js`: o worker que segue a CSP da página, as mensagens numeradas e o worker de reserva. — RNF-01, RNF-05, ADR-1, ADR-2
+- [x] `escolha.js` e `pagina.js`: o botão e o arrastar na janela inteira, sem que o navegador abra o arquivo solto. — RF-04, ADR-8
+- [x] `elementos.js` e `telas.js`: a espera de um arquivo e o resultado, com as colunas por aba, as partes ocultas e as colunas sem achado recolhidas. — RF-05, RF-08, RF-09, RF-11
+- [x] `test/navegadores/pagina-analise.navegador.js`: da escolha ao total; nenhum pedido depois de a página abrir; o envio tentado de dentro do worker, barrado, com o controle sem a CSP; nenhum valor plantado na tela, no título nem no endereço. — RF-18, RNF-01, ADR-1
+- [x] Medida no Chrome com 100 mil e com 1 milhão de linhas, com o resultado nas notas do `design.md`. Se passar de 5 s ou de 1 GB, o ADR-2 é revisto antes da Etapa 3. — RNF-03, RNF-04
+- [x] Espera de um arquivo e resultado iguais ao desenho de referência. — RNF-06, RNF-11
+- [x] `CLAUDE.md` e os dois README: a página analisa uma planilha. — RF-20
+- [x] Portão: verde em 2026-12-25, com 1760 testes no Node e 183 nos três navegadores.
 
 ## Etapa 3 — Cancelar, falhar e recomeçar
 

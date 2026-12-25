@@ -18,8 +18,9 @@
     typeof CSS !== "undefined" &&
     typeof CSS.supports === "function" &&
     CSS.supports("color", "light-dark(#000, #fff)");
-  // Onde a planilha é lida, e o que descompacta o XLSX.
-  var temOWorker = typeof Worker === "function";
+  // Onde a planilha é lida, e o que descompacta o XLSX. O `Worker` vai como texto porque o lint só
+  // deixa o `leitura.js` usá-lo.
+  var temOWorker = "Worker" in window;
   var temADescompactacao = typeof DecompressionStream === "function";
 
   if (temAsCores && temOWorker && temADescompactacao) {

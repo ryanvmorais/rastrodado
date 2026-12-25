@@ -7,9 +7,11 @@
 
 // @ts-check
 
+import { LINHAS_CITADAS } from "../motor/analise/limites.js";
 import { prepararNome } from "./nomes-de-fora.js";
 
 /** @import { AvisoDaTabela, AvisoDeLimite } from "../motor/analise/analisar-planilhas.js" */
+/** @import { ColunaAnalisada } from "../motor/analise/analisar-planilhas.js" */
 /** @import { TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Achado } from "../motor/analise/coluna.js" */
 /** @import { Contagem } from "../motor/analise/distintos.js" */
@@ -25,6 +27,17 @@ import { prepararNome } from "./nomes-de-fora.js";
 
 const NUMERO = new Intl.NumberFormat("pt-BR");
 
+// Bastam para achar o problema. O motor cita até 100, e a quantidade é a de todas.
+const LINHAS_A_VISTA = 10;
+
+/**
+ * Escreve uma quantidade, com o ponto do milhar.
+ *
+ * @param {number} quantidade Quantos são.
+ * @returns {string} O número, como "1.234".
+ */
+export const escreverNumero = (quantidade) => NUMERO.format(quantidade);
+
 /**
  * Escreve uma quantidade com o que vem depois dela, no singular ou no plural.
  *
@@ -34,7 +47,7 @@ const NUMERO = new Intl.NumberFormat("pt-BR");
  * @returns {string} O número e o resto, como em "1.234 linhas têm".
  */
 const contar = (quantidade, um, varios) =>
-  `${NUMERO.format(quantidade)} ${quantidade === 1 ? um : varios}`;
+  `${escreverNumero(quantidade)} ${quantidade === 1 ? um : varios}`;
 
 /**
  * Junta itens numa enumeração.
@@ -52,7 +65,7 @@ const enumerar = (itens) =>
  * @param {number} posicao A posição, a partir de 1.
  * @returns {string} A letra ou as letras, como "B" ou "AA".
  */
-const letraDaColuna = (posicao) => {
+export const letraDaColuna = (posicao) => {
   let letras = "";
   // Não é uma base 26 comum: falta o zero, e depois do Z vem o AA.
   for (let resto = posicao; resto > 0; resto = Math.floor((resto - 1) / 26)) {
@@ -108,7 +121,7 @@ export const fraseDasLinhasFora = ({ base, linhasForaDaBase }) => {
   if (base === null || linhasForaDaBase === 0) return null;
   return linhasForaDaBase === 1
     ? `Outra linha tem dado pessoal, mas nenhum ${TIPOS[base]}. Pode haver mais gente nela.`
-    : `Outras ${NUMERO.format(linhasForaDaBase)} linhas têm dado pessoal, mas nenhum ${TIPOS[base]}. Pode haver mais gente nelas.`;
+    : `Outras ${escreverNumero(linhasForaDaBase)} linhas têm dado pessoal, mas nenhum ${TIPOS[base]}. Pode haver mais gente nelas.`;
 };
 
 /**
@@ -133,6 +146,112 @@ export const fraseSemBase = (tipos) => {
   }
   return frases.join(" ");
 };
+
+// ---------------------------------------------------------------------------
+// ONDE ESTÁ UM ACHADO
+// ---------------------------------------------------------------------------
+
+/** @type {Readonly<Record<Tipo, string>>} */
+const NOMES_DOS_TIPOS = {
+  cpf: "CPF",
+  "cpf-mascarado": "CPF mascarado",
+  cnpj: "CNPJ",
+  email: "E-mail",
+  telefone: "Telefone",
+};
+
+/**
+ * Escreve um tipo sozinho, fora de uma frase.
+ *
+ * @param {Tipo} tipo O tipo.
+ * @returns {string} O nome, com maiúscula.
+ */
+export const nomeDoTipo = (tipo) => NOMES_DOS_TIPOS[tipo];
+
+/**
+ * Diz em que parte da coluna um achado está.
+ *
+ * @param {Pick<Achado, "veredito" | "celulas" | "linhas">} achado O achado.
+ * @param {number} preenchidas As células da coluna com algum valor.
+ * @param {boolean} completa Se a aba foi lida até o fim.
+ * @returns {string} O lugar, sem o ponto final.
+ */
+export const fraseDeOnde = ({ veredito, celulas, linhas }, preenchidas, completa) => {
+  if (veredito === "coluna") {
+    if (celulas < preenchidas) {
+      return `Em ${escreverNumero(celulas)} das ${escreverNumero(preenchidas)} células preenchidas`;
+    }
+    return completa ? "Na coluna inteira" : "Em toda a parte lida da coluna";
+  }
+  const lugar = "No meio de outros valores";
+  // Sem nenhuma linha, a segunda leitura do arquivo parou antes de chegar ao achado.
+  if (linhas.length === 0) return lugar;
+  // O motor para de citar aqui: pode haver mais.
+  if (linhas.length === LINHAS_CITADAS) return `${lugar}, em ${LINHAS_CITADAS} linhas ou mais`;
+  if (linhas.length > LINHAS_A_VISTA) return `${lugar}, em ${linhas.length} linhas`;
+  return `${lugar}, ${linhas.length === 1 ? "na linha" : "nas linhas"} ${enumerar(linhas)}`;
+};
+
+/**
+ * Diz o que os valores achados têm de diferente.
+ *
+ * @param {Pick<Achado, "tipo" | "recuperados">} achado O achado.
+ * @returns {string | null} A frase, sem o ponto final; `null` se eles não têm nada de diferente.
+ */
+export const fraseDoDetalhe = ({ tipo, recuperados }) => {
+  if (tipo === "cpf-mascarado") return "Parte do número está escondida";
+  if (recuperados === 0) return null;
+  return contar(
+    recuperados,
+    "tinha perdido os zeros do começo",
+    "tinham perdido os zeros do começo",
+  );
+};
+
+// O número da linha, no CSV, é o do arquivo aberto como texto.
+export const NUMEROS_DO_CSV =
+  "Os números são das linhas do arquivo. No Excel, podem ser outros se alguma célula tiver quebra de linha.";
+
+/**
+ * Diz o que vai no lugar do nome de uma coluna que não o traz.
+ *
+ * @param {Pick<ColunaAnalisada, "nomeOmitido">} coluna A coluna.
+ * @returns {string} Se ele foi omitido ou se ela não tem um.
+ */
+export const fraseSemNome = ({ nomeOmitido }) =>
+  nomeOmitido === null ? "sem nome" : "nome omitido";
+
+/**
+ * Diz quantas linhas de dados uma aba tem.
+ *
+ * @param {number} linhas As linhas.
+ * @returns {string} A quantidade.
+ */
+export const fraseDasLinhas = (linhas) => contar(linhas, "linha", "linhas");
+
+/**
+ * Dá o título da lista das colunas sem nenhum achado.
+ *
+ * @param {number} colunas Quantas são.
+ * @returns {string} A quantidade e o que elas são.
+ */
+export const fraseDasColunasSemAchado = (colunas) =>
+  contar(colunas, "coluna sem os dados procurados", "colunas sem os dados procurados");
+
+/**
+ * Explica os números que conferem, mas não foram tomados por documento.
+ *
+ * @param {number} coincidencias Quantos são. O motor soma os dos dois cálculos.
+ * @returns {string | null} A frase, sem o ponto final; `null` se não há nenhum.
+ */
+export const fraseDasCoincidencias = (coincidencias) =>
+  coincidencias === 0
+    ? null
+    : contar(
+        coincidencias,
+        "número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
+        "números passam no cálculo do CPF ou do CNPJ por acaso e não foram contados",
+      );
 
 // ---------------------------------------------------------------------------
 // O QUE FAZER COM UM ACHADO
@@ -278,9 +397,6 @@ const faltou = (...trechos) => ({ falta: true, trechos });
  */
 const nadaSePerdeu = (texto) => ({ falta: false, trechos: [texto] });
 
-// Bastam para achar o problema. O motor cita até 100, e a quantidade é a de todas.
-const LINHAS_A_VISTA = 10;
-
 const GRANDE_DEMAIS = "porque passa do tamanho que a página consegue ler";
 
 /**
@@ -399,14 +515,22 @@ const AVISOS = {
 /** @typedef {Pick<TabelaAnalisada, "aba" | "nome" | "nomeOmitido">} Identificacao */
 
 /**
+ * Diz se uma tabela é a de um CSV, que não tem abas.
+ *
+ * @param {Pick<TabelaAnalisada, "nome" | "nomeOmitido">} tabela A tabela.
+ * @returns {boolean} `true` se ela não tem nome nem teve um omitido.
+ */
+export const ehDeCsv = ({ nome, nomeOmitido }) => nome === null && nomeOmitido === null;
+
+/**
  * Diz de que aba uma frase fala.
  *
  * @param {Identificacao | null} tabela A tabela; `null` num aviso do arquivo.
  * @returns {Trecho[]} "planilha" no CSV, que não tem abas; nos outros, a aba, pelo nome ou, sem
  *   ele, pela posição.
  */
-const lugarDaTabela = (tabela) => {
-  if (tabela === null || (tabela.nome === null && tabela.nomeOmitido === null)) return ["planilha"];
+export const lugarDaTabela = (tabela) => {
+  if (tabela === null || ehDeCsv(tabela)) return ["planilha"];
   const nome = prepararNome(tabela.nome ?? "");
   return nome === "" ? [`aba ${tabela.aba}`] : ["aba ", { nome }];
 };

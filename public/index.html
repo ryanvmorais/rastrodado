@@ -58,6 +58,7 @@
     <!-- Sem defer: decide, antes do primeiro desenho, entre o começo e a mensagem de que a página não
          funciona neste navegador. -->
     <script src="js/conferir-navegador.js"></script>
+    <script src="js/pagina/pagina.js" type="module"></script>
   </head>
   <body>
     <header class="sobre-cor">
@@ -98,7 +99,7 @@
               <span class="largo">Solte a planilha aqui</span>
               <span class="estreito">Escolha a planilha</span>
             </h2>
-            <button type="button" class="large">Escolher planilhas</button>
+            <button type="button" class="large" id="escolher">Escolher planilhas</button>
             <p class="apoio">
               Planilha do Excel (XLSX ou XLSM) ou arquivo CSV, TSV ou TXT. Pode escolher várias.
             </p>
@@ -247,6 +248,14 @@
         </section>
       </div>
       <!-- =============== fim: COMEÇO =============== -->
+
+      <!-- O lugar da espera, do resultado e das mensagens, que o js/pagina/telas.js monta. O começo
+           some enquanto há uma tela aqui. -->
+      <div id="tela"></div>
+
+      <!-- Quem abre a janela de escolha são os botões. Sem `accept`: quem tem um formato que a
+           página não lê consegue escolhê-lo e descobre o que fazer (ADR-8 da spec 004). -->
+      <input type="file" id="campo" hidden />
 
       <!-- =============== SEÇÃO: NAVEGADOR SEM SUPORTE ===============
            No lugar do começo, com o JavaScript desligado ou num navegador antigo (RF-16). O site.css

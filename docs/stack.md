@@ -18,7 +18,7 @@ Prettier · ESLint (com as guardas) · tsc (JSDoc)
         ▼
 pre-commit · job `qualidade` do CI · hooks do Claude Code (Prettier, ESLint e tsc)
 
-test/navegadores/ (node:test + Playwright)  ──►  o motor no Chromium, no Firefox e no WebKit
+test/navegadores/ (node:test + Playwright)  ──►  o motor e a página no Chromium, no Firefox e no WebKit
         │
         ▼
 job `navegadores` do CI
@@ -114,7 +114,7 @@ Formata JavaScript, JSON, YAML e Markdown. O `pnpm format:check` falha se algum 
 
 ### Playwright
 
-Abre o Chromium, o Firefox e o WebKit (o motor do Safari) e roda o motor dentro de cada um. O `test/navegadores/leitor.navegador.js` compara os eventos do leitor com os do Node, com um CSV de cada codificação e um XLSX. O `test/navegadores/analise.navegador.js` compara o resultado da análise, com um CSV e um XLSX dos cinco tipos de dado e com células enormes. Os dois rodam um por vez. A página recebe os módulos por interceptação, sem servidor, e qualquer outra requisição é recusada. É só a biblioteca `playwright`: quem executa os testes continua sendo o `node:test`.
+Abre o Chromium, o Firefox e o WebKit (o motor do Safari) e roda o motor e a página dentro de cada um. O `test/navegadores/leitor.navegador.js` compara os eventos do leitor com os do Node, com um CSV de cada codificação e um XLSX. O `test/navegadores/analise.navegador.js` compara o resultado da análise, com um CSV e um XLSX dos cinco tipos de dado e com células enormes. Nesses dois, os módulos chegam por interceptação, sem servidor, e qualquer outra requisição é recusada. O `test/navegadores/pagina.navegador.js` confere o começo da página e a página de erro, e o `test/navegadores/pagina-analise.navegador.js`, o caminho da escolha do arquivo ao resultado, com os arquivos vindos do servidor local do projeto. Os arquivos de teste rodam um por vez. É só a biblioteca `playwright`: quem executa os testes continua sendo o `node:test`.
 
 **Por que este:** a descompactação, os decodificadores de texto, as expressões regulares e o `Blob` são de cada navegador, e o Node não mostra a diferença entre eles. Alternativas descartadas: testar só no Node, e o `@playwright/test`, um segundo executor. Trade-off: os navegadores são baixados à parte e são os atuais, não os mais antigos que o motor atende. Por isso o teste fica fora do pre-commit, e o job dele não é exigido na `main`.
 

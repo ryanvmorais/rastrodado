@@ -12,7 +12,7 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is meant for people who look after these spreadsheets and do not write code, and for the data protection officer (DPO) who needs to know what was in a file. It is also for people who write code and want the same answer in a script: there is a single engine, in JavaScript, for the browser and for Node.
 
-> **Status:** under construction. The page already opens and explains what it will do, but it does not analyze anything yet: its buttons have no effect. There is no command line either. What exists is the start of that page, the foundation (the guarantees below, with tests) and three parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number), the reading of CSV and XLSX spreadsheets and the recognition of CPFs, CNPJs, email addresses and phone numbers in the columns, with a count of people. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** under construction. The page already analyzes one spreadsheet at a time and shows how many people the data belongs to and which columns it is in. Canceling the analysis, copying the summary, opening the sample spreadsheet and analyzing several files together do not work in it yet. There is no command line either. What exists is that page, the foundation (the guarantees below, with tests) and three parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number), the reading of CSV and XLSX spreadsheets and the recognition of CPFs, CNPJs, email addresses and phone numbers in the columns, with a count of people. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 
@@ -38,12 +38,12 @@ The engine runs the same way in the browser and in Node, with no libraries and n
 
 The project starts with the guarantees, because a spreadsheet with people's data leaves no room for carelessness. Each one is a lint rule over the code in `public/` or a test, checked before every commit and in CI.
 
-- **Nothing leaves the computer.** The linter rejects network connections (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `navigator.sendBeacon`) and any `import` from another address.
+- **Nothing leaves the computer.** The linter rejects network connections (`fetch`, `XMLHttpRequest`, `WebSocket`, `WebTransport`, `EventSource`, `RTCPeerConnection`, `navigator.sendBeacon`), any `import` from another address and moving to another page from code (`location`, `open`).
 - **Nothing is stored.** The linter rejects `localStorage`, `sessionStorage`, IndexedDB, Cache Storage and cookies, and it also rejects the console, where the contents of the spreadsheet could show up.
 - **Text stays text, not markup.** The linter rejects building HTML from text (`innerHTML`, `insertAdjacentHTML`, `document.write` and the like) and running code built from text (`eval`, `new Function`).
 - **No real spreadsheet in the repository.** The test rejects any spreadsheet outside `test/planilhas/` and any valid CPF or CNPJ that is not one of the project's [fictitious numbers](test/ajudas/ficticios.js).
 
-The linter catches direct use of these functions. It does not see disguised use, such as a name built from text, nor a request made by a page element (`img.src`) or by navigation (`location.href`).
+The linter catches direct use of these functions. It does not see disguised use, such as a name built from text, nor a request made by a page element (`img.src`).
 
 ## Development
 

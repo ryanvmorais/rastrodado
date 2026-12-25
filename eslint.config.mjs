@@ -4,8 +4,8 @@
  * O Prettier cuida do estilo; o preset recomendado do ESLint 10 não traz regra de formatação, e
  * não há o que desligar.
  *
- * O código de `public/` leva as guardas de privacidade: nada de rede, de armazenamento, de
- * console, de HTML montado de texto nem de código montado de texto. O motor, em
+ * O código de `public/` leva as guardas de privacidade: nada de rede, de navegação, de
+ * armazenamento, de console, de HTML montado de texto nem de código montado de texto. O motor, em
  * `public/js/motor/`, leva as mesmas e ainda fica isolado da tela e do Node. As guardas pegam o uso
  * direto, não o disfarçado.
  */
@@ -27,6 +27,9 @@ const SITE = "public/**";
 // Fica dentro do site e leva as guardas dele, mais as do isolamento.
 const MOTOR = "public/js/motor/**";
 
+// O único arquivo que cria um worker.
+const LEITURA = "public/js/pagina/leitura.js";
+
 // ---------------------------------------------------------------------------
 // O QUE O SITE NÃO USA
 // Cada mensagem diz o motivo ou o que usar no lugar. As listas são constantes porque, no ESLint, o
@@ -35,6 +38,10 @@ const MOTOR = "public/js/motor/**";
 // ---------------------------------------------------------------------------
 
 const MSG_REDE = "A planilha não sai do computador: o código do site não faz conexão de rede.";
+const MSG_NAVEGACAO =
+  "A CSP não impede a página de ir a outro endereço, e ele pode levar um dado: os links ficam no HTML.";
+const MSG_WORKER =
+  "Um worker carregado por endereço não segue a CSP da página: quem o cria é só o leitura.js.";
 const MSG_ARMAZENAMENTO =
   "O site não guarda nada no navegador: o que foi lido da planilha vive só na memória da página.";
 const MSG_CONSOLE = "O console guardaria o conteúdo da planilha: mostre na página o que importa.";
@@ -51,7 +58,8 @@ const MSG_MOTOR =
  */
 const proibir = (message, nomes) => nomes.map((name) => ({ name, message }));
 
-const GLOBAIS_DO_SITE = [
+// O `leitura.js` fica com estas; o resto do site, com as de baixo.
+const GLOBAIS_DA_LEITURA = [
   ...proibir(MSG_REDE, [
     "fetch",
     "XMLHttpRequest",
@@ -61,6 +69,7 @@ const GLOBAIS_DO_SITE = [
     "RTCPeerConnection",
     "importScripts",
   ]),
+  ...proibir(MSG_NAVEGACAO, ["location", "history", "navigation", "open"]),
   ...proibir(MSG_ARMAZENAMENTO, [
     "localStorage",
     "sessionStorage",
@@ -70,7 +79,10 @@ const GLOBAIS_DO_SITE = [
   ]),
   // Aqui, e não na `no-console`: ela não vê `window.console.log()` nem `const { log } = console`.
   ...proibir(MSG_CONSOLE, ["console"]),
+  ...proibir(MSG_WORKER, ["SharedWorker"]),
 ];
+
+const GLOBAIS_DO_SITE = [...GLOBAIS_DA_LEITURA, ...proibir(MSG_WORKER, ["Worker"])];
 
 // Soltos, quase todos já seriam nomes desconhecidos no motor; a lista pega também
 // `globalThis.document` e o `navigator`, que existe no navegador e no Node.
@@ -81,6 +93,11 @@ const GLOBAIS_DO_MOTOR = [
 
 const PROPRIEDADES_DO_SITE = [
   { property: "sendBeacon", message: MSG_REDE },
+  { object: "document", property: "location", message: MSG_NAVEGACAO },
+  // Acionar um link ou enviar um formulário pelo código também leva a outro endereço.
+  { property: "click", message: MSG_NAVEGACAO },
+  { property: "submit", message: MSG_NAVEGACAO },
+  { property: "requestSubmit", message: MSG_NAVEGACAO },
   { object: "document", property: "cookie", message: MSG_ARMAZENAMENTO },
   { property: "innerHTML", message: MSG_HTML },
   { property: "outerHTML", message: MSG_HTML },
@@ -94,9 +111,13 @@ const PROPRIEDADES_DO_SITE = [
   { object: "document", property: "writeln", message: MSG_HTML },
 ];
 
-// As mesmas três propriedades do `document` quando ele vem do objeto global (`window.document`,
+// As mesmas quatro propriedades do `document` quando ele vem do objeto global (`window.document`,
 // `globalThis.document`): a `no-restricted-properties` compara só o nome solto.
 const DOCUMENTO_PELO_GLOBAL = [
+  {
+    selector: "MemberExpression[object.property.name='document'][property.name='location']",
+    message: MSG_NAVEGACAO,
+  },
   {
     selector: "MemberExpression[object.property.name='document'][property.name='cookie']",
     message: MSG_ARMAZENAMENTO,
@@ -162,6 +183,13 @@ export default [
       "no-eval": "error",
       "no-new-func": "error",
       "no-implied-eval": "error",
+    },
+  },
+  {
+    // O worker que ele cria segue a CSP da página (ADR-1 da spec 004).
+    files: [LEITURA],
+    rules: {
+      "no-restricted-globals": semGlobais(GLOBAIS_DA_LEITURA),
     },
   },
   {

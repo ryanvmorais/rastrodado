@@ -14,8 +14,10 @@
  *   6. Cabeçalho, faixa e rodapé
  *   7. Cartão de envio
  *   8. Seções do começo
- *   9. Larguras menores
- *  10. Movimento e alto contraste
+ *   9. Espera
+ *  10. Resultado
+ *  11. Larguras menores
+ *  12. Movimento e alto contraste
  */
 
 /* 1. Fontes
@@ -62,7 +64,7 @@
   --font-sans: "Source Sans 3", system-ui, sans-serif;
   --font-bold: 700;
 
-  /* Um tamanho por papel; os do celular estão na seção 9. */
+  /* Um tamanho por papel; os do celular estão na seção 11. */
   --text-1: 3.125rem; /* título e total */
   --text-2: 1.875rem; /* seção */
   --text-3: 1.375rem; /* bloco */
@@ -153,10 +155,18 @@ body {
   font-synthesis: none;
 }
 
-/* O rodapé fica no fim da janela também na página curta. */
+/* O rodapé fica no fim da janela também na página curta. A coluna deixa a faixa de uma mensagem
+   ocupar a altura que sobra. */
 main {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   padding: 0;
+}
+
+/* Só um lugar no documento: a faixa e o corpo da tela ficam direto no `main`. */
+#tela {
+  display: contents;
 }
 
 h1,
@@ -231,6 +241,17 @@ a:not(.button):hover {
   white-space: nowrap;
 }
 
+/* Um nome que vem de fora. Com um trecho longo sem espaço, ele alargaria a tabela e passaria da
+   borda: só esse pode ser partido em qualquer ponto, porque a tabela conta com isso e encolhe a
+   coluna. Quem põe a classe é o `criarNome`, do elementos.js. */
+bdi {
+  overflow-wrap: break-word;
+}
+
+bdi.longo {
+  overflow-wrap: anywhere;
+}
+
 /* Só para leitor de tela: `display: none` esconderia também dele. */
 .oculto-visual {
   position: absolute;
@@ -297,6 +318,11 @@ td {
   text-wrap: pretty;
 }
 
+/* O detalhe vem numa linha própria, abaixo da frase que ele completa. */
+td .apoio {
+  display: block;
+}
+
 /* A linha não se aciona: sem o realce que o Oat dá a ela. */
 tbody tr:hover {
   background: none;
@@ -307,6 +333,14 @@ tbody tr:hover {
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
+}
+
+/* O "oculta" fica ao lado do nome e só desce quando não cabe. */
+.coluna > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.5rem;
+  align-items: center;
 }
 
 .letra {
@@ -324,9 +358,86 @@ tbody tr:hover {
   background: var(--muted);
 }
 
-/* A seta do Oat é um `data:`, que a CSP recusa. */
+/* A etiqueta "oculta", de uma aba ou de uma coluna. */
+.badge {
+  padding-inline: 0.625rem;
+  font-weight: 600;
+}
+
+/* Um quadro com borda, para um trecho do resultado. */
+.painel {
+  padding: 1.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+  background: var(--card);
+}
+
+/* Uma lista que abre. */
+summary {
+  min-height: 2.75rem;
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+}
+
+/* A seta do Oat é um `data:`, que a CSP recusa. Um arquivo só seria pedido quando a primeira lista
+   aparecesse, com a planilha já lida, e nada é pedido depois de a página abrir (RNF-01): a mesma
+   seta é recortada aqui. */
 summary::after {
-  mask-image: url("../img/seta.svg");
+  clip-path: polygon(
+    22.05% 40.45%,
+    20.83% 37.5%,
+    22.05% 34.55%,
+    25% 33.33%,
+    27.95% 34.55%,
+    50% 56.61%,
+    72.05% 34.55%,
+    75% 33.33%,
+    77.95% 34.55%,
+    79.17% 37.5%,
+    77.95% 40.45%,
+    52.95% 65.45%,
+    50% 66.67%,
+    47.05% 65.45%
+  );
+  mask-image: none;
+}
+
+details > *:not(summary) {
+  margin: 0.875rem 1rem;
+}
+
+details ul {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* A frase ao lado do nome desce quando não cabe. */
+details li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  align-items: flex-start;
+  margin: 0;
+}
+
+/* Um ou mais avisos numa caixa só. */
+.aviso {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-medium);
+  background: var(--muted);
+}
+
+.aviso.varios {
+  display: grid;
+  gap: 0.5rem;
+  padding-inline-start: 2.25rem;
+}
+
+.aviso.varios li {
+  margin: 0;
 }
 
 /* 6. Cabeçalho, faixa e rodapé
@@ -377,6 +488,11 @@ body > header {
 .pergunta .abre {
   max-width: 48rem;
   text-wrap: balance;
+}
+
+/* Numa tela curta, a faixa cresce até o rodapé: sem isto, sobraria um vazio entre os dois. */
+.inteira {
+  flex: 1;
 }
 
 /* A faixa com uma mensagem só, no lugar da página inteira. */
@@ -432,6 +548,12 @@ body > header {
   text-align: center;
 }
 
+/* Um arquivo passa por cima da página. Quem põe a classe é o `ligarArrasto`, do escolha.js. */
+.recebendo .envio {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+
 /* O desenho entra como máscara, para ter a cor do tema. */
 .figura {
   width: 44px;
@@ -452,7 +574,7 @@ body > header {
   margin-top: 0.75rem;
 }
 
-/* O título do cartão nas larguras maiores e no celular; a seção 9 os troca. */
+/* O título do cartão nas larguras maiores e no celular; a seção 11 os troca. */
 .estreito {
   display: none;
 }
@@ -520,11 +642,8 @@ body > header {
   justify-items: start;
 }
 
-.painel {
+.exemplo .painel {
   padding: 1.5rem 1.5rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-medium);
-  background: var(--card);
 }
 
 .conta {
@@ -591,7 +710,100 @@ body > header {
   margin: 0;
 }
 
-/* 9. Larguras menores */
+/* 9. Espera
+   A barra não mede nada: um pedaço dela vai e volta enquanto a leitura não acaba. */
+
+@keyframes vai-e-volta {
+  to {
+    background-position: 100%;
+  }
+}
+
+.espera {
+  display: grid;
+  gap: 0.875rem;
+}
+
+progress {
+  width: min(100%, 28rem);
+}
+
+progress:indeterminate {
+  background: linear-gradient(90deg, var(--primary) 0 0) 0 / 35% 100% no-repeat var(--input);
+  animation: vai-e-volta 1.4s ease-in-out infinite alternate;
+}
+
+/* A barra que cada navegador desenha por cima esconderia o pedaço. */
+progress:indeterminate::-webkit-progress-bar {
+  background: transparent;
+}
+
+progress:indeterminate::-moz-progress-bar {
+  background: transparent;
+}
+
+/* 10. Resultado
+   A resposta fica na faixa; abaixo dela, um quadro por aba. */
+
+.resposta {
+  display: grid;
+  gap: 0.875rem;
+  padding-block: 2.25rem 3.5rem;
+}
+
+.resposta .acoes {
+  margin-top: 0.75rem;
+}
+
+.corpo {
+  display: grid;
+  gap: 2rem;
+  padding-block: 3rem 4.5rem;
+}
+
+.aba {
+  display: grid;
+  gap: 1rem;
+}
+
+.aba > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+
+/* Algarismos da mesma largura, à direita: as casas ficam alinhadas de uma linha à outra. */
+.num {
+  padding-inline-end: 1.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Com espaço de sobra, as colunas de todas as abas ficam alinhadas. */
+@media (min-width: 1280px) {
+  .pilha {
+    table-layout: fixed;
+  }
+
+  .pilha th:nth-child(1) {
+    width: 23%;
+  }
+
+  .pilha th:nth-child(2) {
+    width: 14%;
+  }
+
+  .pilha th:nth-child(3) {
+    width: 11%;
+  }
+
+  .pilha th:nth-child(4) {
+    width: 26%;
+  }
+}
+
+/* 11. Larguras menores */
 
 /* As seções de duas e de três colunas viram uma. */
 @media (max-width: 899px) {
@@ -630,6 +842,7 @@ body > header {
     padding-block: 1.25rem 2.25rem;
   }
 
+  .acoes > button,
   .acoes > a.button {
     width: 100%;
   }
@@ -661,6 +874,10 @@ body > header {
   }
 
   .painel {
+    padding: 1.25rem;
+  }
+
+  .exemplo .painel {
     padding: 1.25rem 1.25rem 0.25rem;
   }
 
@@ -672,9 +889,75 @@ body > header {
     margin-top: 3rem;
     padding-block: 2.5rem;
   }
+
+  .resposta {
+    padding-block: 1.25rem 2.25rem;
+  }
+
+  .corpo {
+    padding-block: 2rem 3rem;
+  }
+
+  /* A tabela do resultado vira uma lista: um bloco por achado. */
+  .pilha,
+  .pilha tbody,
+  .pilha tr,
+  .pilha th,
+  .pilha td {
+    display: block;
+    padding: 0;
+  }
+
+  /* O nome das colunas da tabela, só para leitor de tela. */
+  .pilha thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .pilha tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.375rem;
+    padding-block: 1rem;
+  }
+
+  .pilha tbody tr > * {
+    grid-column: 1 / -1;
+  }
+
+  /* Alinhado ao nome da coluna, depois da letra. */
+  .pilha td {
+    padding-inline-start: 2.5rem;
+  }
+
+  /* O tipo e a quantidade numa linha só, como "CPF, 489 encontrados". */
+  .pilha .dado {
+    grid-column: 1;
+  }
+
+  .pilha .dado::after {
+    content: ",";
+  }
+
+  .pilha .num {
+    grid-column: 2;
+    padding: 0;
+    text-align: start;
+  }
+
+  .pilha .num::after {
+    content: " encontrados";
+  }
+
+  .pilha .num.um::after {
+    content: " encontrado";
+  }
 }
 
-/* 10. Movimento e alto contraste (RNF-06)
+/* 12. Movimento e alto contraste (RNF-06)
    Por último, para valer sobre todas as regras acima. */
 
 @media (prefers-reduced-motion: reduce) {
@@ -684,18 +967,33 @@ body > header {
     transition: none !important;
     animation: none !important;
   }
+
+  /* Parado, o pedaço pareceria uma medida: a barra fica cheia. */
+  progress:indeterminate {
+    background-size: 100%;
+  }
 }
 
 /* O alto contraste apaga os fundos: a borda devolve o contorno do que só o fundo mostrava, e a
-   máscara do desenho precisa de uma cor do sistema. */
+   máscara do desenho e a seta precisam de uma cor do sistema. */
 @media (forced-colors: active) {
   .letra,
+  .badge,
   .envio {
     border: 1px solid;
   }
 
-  .figura {
+  .figura,
+  summary::after {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+
+  progress:indeterminate {
+    --primary: Highlight;
+
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background-color: Canvas;
   }
 }
