@@ -11,9 +11,13 @@ import { criar, criarFrase } from "./elementos.js";
 import { ligarArrasto, ligarCampo } from "./escolha.js";
 import { fraseDaLeitura, SO_ARQUIVOS } from "./frases.js";
 import { criarLeitura } from "./leitura.js";
+import { escreverResumo } from "./resumo.js";
 import {
+  COPIA_RECUSADA,
+  COPIADO,
   criarEsperaDeVarios,
   faixaDeVarios,
+  montarCopia,
   telaDaEspera,
   telaDaFalha,
   telaDaRecusa,
@@ -22,7 +26,7 @@ import {
 
 /** @import { ItemConjunto, ItemDeArquivo } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Destino } from "./escolha.js" */
-/** @import { Acoes } from "./telas.js" */
+/** @import { Acoes, AcoesDoResultado } from "./telas.js" */
 
 /**
  * Pega um elemento do HTML.
@@ -136,6 +140,28 @@ const terminarVarios = (andamento, total) => {
 };
 
 /**
+ * Copia o resumo do resultado que está na tela ou, se o navegador não deixa, mostra o texto.
+ *
+ * @param {string} texto O resumo.
+ * @returns {Promise<void>} Quando a página já respondeu.
+ */
+const copiar = async (texto) => {
+  const botoes = lugarDaTela.querySelector(".acoes");
+  let copiou = true;
+  try {
+    // Fora de um endereço seguro, o navegador nem tem a área de transferência, e isto também falha.
+    await navigator.clipboard.writeText(texto);
+  } catch {
+    copiou = false;
+  }
+  // O navegador pode ter feito uma pergunta antes, e a tela já ser outra.
+  if (!botoes?.isConnected) return;
+  botoes.querySelector(".copia")?.remove();
+  botoes.append(montarCopia(copiou ? null : texto));
+  anunciar(copiou ? COPIADO : COPIA_RECUSADA);
+};
+
+/**
  * Analisa os arquivos e mostra a espera e, depois, o que houve.
  *
  * @param {File[]} arquivos Os escolhidos, pelo menos um.
@@ -183,14 +209,20 @@ const analisar = (arquivos, temPasta) => {
     fim: () => {
       const [unico] = itens;
       if (conjunto === null || !unico) return falhar(true);
+      const total = conjunto;
+      /** @type {AcoesDoResultado} */
+      const doResultado = {
+        ...acoes,
+        copiar: () => void copiar(escreverResumo(nomes, itens, total)),
+      };
       if (varios) {
-        terminarVarios(varios.faixa, faixaDeVarios(nomes, itens, conjunto, acoes));
+        terminarVarios(varios.faixa, faixaDeVarios(nomes, itens, total, doResultado));
       } else {
         // O do conjunto repete, com um arquivo só, o que já está no dele.
         const tela =
           unico.tipo === "recusa"
             ? telaDaRecusa(nome, unico.motivo, acoes)
-            : telaDoResultado(nome, unico, acoes);
+            : telaDoResultado(nome, unico, doResultado);
         terminar(tela, "Análise terminada");
       }
       if (temPasta) mostrarRecado();

@@ -36,14 +36,21 @@ import { temDado } from "./formas.js";
  * @property {Motivo | null} nomeOmitido Por que o nome não veio; `null` se ele veio ou se não há.
  */
 
+// Não se veem: no meio de um número, a procura não o reconheceria, e quem lê o nome, sim.
+const INVISIVEIS = /[\p{Cc}\p{Cf}]/gu;
+
 /**
- * Decide se o nome de uma aba pode sair.
+ * Decide se o nome de uma aba, ou o de um arquivo, pode sair.
  *
  * @param {string | null} nome O nome; `null` no CSV.
  * @returns {NomeNoResultado<"contem-dado">} O nome ou o motivo de ele ser omitido.
  */
 export const nomeDaAba = (nome) =>
-  nome !== null && temDado(nome, tiposAnunciados(nome).includes("telefone"))
+  nome !== null &&
+  // Também como veio: uma quebra de linha pode separar o dado do número ao lado.
+  [nome, nome.replace(INVISIVEIS, "")].some((escrito) =>
+    temDado(escrito, tiposAnunciados(escrito).includes("telefone")),
+  )
     ? { nome: null, nomeOmitido: "contem-dado" }
     : { nome, nomeOmitido: null };
 

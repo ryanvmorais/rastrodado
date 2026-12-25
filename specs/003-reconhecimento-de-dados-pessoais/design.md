@@ -187,7 +187,7 @@ As linhas acima do cabeçalho e o próprio cabeçalho passam pelas mesmas formas
 
 O nome é comparado sem acento e em minúsculas. Anuncia um tipo se contém `cpf`, `cnpj`, `email`, `e-mail`, `telefone`, `celular` ou `whats`, ou se uma das palavras dele é `mail`, `fone`, `tel` ou `cel`. "Contato" não está na lista, porque também é nome de pessoa. Um nome que anuncia CPF e CNPJ é atendido por qualquer um dos dois, e o CPF mascarado atende o de CPF.
 
-O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou um telefone sem DDD num nome que anuncia telefone, ou se o cabeçalho é incerto (RF-18). O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
+O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou um telefone sem DDD num nome que anuncia telefone, ou se o cabeçalho é incerto (RF-18). A procura é feita também no nome sem os caracteres que não se veem, que poderiam dividir um dado ao meio. O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
 
 ### Distintos (`distintos.js`)
 

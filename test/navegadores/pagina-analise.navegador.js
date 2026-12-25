@@ -66,6 +66,9 @@ const WORKERS = "workersCriados";
 const LIDOS = "arquivosLidos";
 const PRENDE = "prendeALeitura";
 
+// Onde a página guarda o texto copiado ou como responder a uma cópia que demora.
+const COPIA = "copiaDoTeste";
+
 // Uma tela que não vem falha logo: nenhuma destas planilhas leva um segundo.
 const PRAZO_DA_TELA = 10_000;
 
@@ -558,6 +561,85 @@ const avisarFalha = (pagina, qual) =>
     },
     { onde: WORKERS, posicao: qual },
   );
+
+/**
+ * Faz a página guardar o texto de cada cópia que o navegador aceitou.
+ *
+ * @param {Page} pagina A página, antes de abrir.
+ * @returns {Promise<unknown>} Quando estiver pronto.
+ */
+const anotarCopia = (pagina) =>
+  pagina.addInitScript((onde) => {
+    const escrever = Clipboard.prototype.writeText;
+    Clipboard.prototype.writeText = async function (texto) {
+      await escrever.call(this, texto);
+      Reflect.set(globalThis, onde, texto);
+    };
+  }, COPIA);
+
+/**
+ * Cola o que está na área de transferência e o devolve. Só o Chromium deixa um script a ler.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<string>} O texto colado.
+ */
+const colar = async (pagina) => {
+  await pagina.evaluate(() => {
+    const campo = document.createElement("textarea");
+    campo.id = "colado";
+    document.body.append(campo);
+    campo.focus();
+  });
+  await pagina.keyboard.press("ControlOrMeta+V");
+  const campo = pagina.locator("#colado");
+  const texto = await campo.inputValue();
+  await campo.evaluate((no) => no.remove());
+  return texto;
+};
+
+/**
+ * Troca o que o navegador faz com um pedido de cópia.
+ *
+ * @param {Page} pagina A página, antes de abrir.
+ * @param {"recusa" | "não tem" | "demora"} comoReage Se ele a recusa, se nem tem a área de
+ *   transferência, como fora de um endereço seguro, ou se só responde quando o `responderCopia`
+ *   manda.
+ * @returns {Promise<unknown>} Quando estiver pronto.
+ */
+const trocarCopia = (pagina, comoReage) =>
+  pagina.addInitScript(
+    ({ reacao, onde }) => {
+      /** @returns {Promise<void>} A resposta. */
+      const writeText = () =>
+        reacao === "recusa"
+          ? Promise.reject(new DOMException("recusada", "NotAllowedError"))
+          : new Promise((resolver) => Reflect.set(globalThis, onde, resolver));
+      Object.defineProperty(navigator, "clipboard", {
+        value: reacao === "não tem" ? undefined : { writeText },
+      });
+    },
+    { reacao: comoReage, onde: COPIA },
+  );
+
+/**
+ * Faz o navegador recusar a cópia.
+ *
+ * @param {Page} pagina A página, antes de abrir.
+ * @returns {Promise<unknown>} Quando estiver pronto.
+ */
+const recusarCopia = (pagina) => trocarCopia(pagina, "recusa");
+
+/**
+ * Responde que a cópia deu certo, depois do `trocarCopia` com "demora".
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<void>} Quando a página já tratou a resposta.
+ */
+const responderCopia = (pagina) =>
+  pagina.evaluate(async (onde) => {
+    Reflect.get(globalThis, onde)();
+    await new Promise((resolver) => setTimeout(resolver));
+  }, COPIA);
 
 /**
  * Diz onde está o foco.
@@ -1257,6 +1339,109 @@ for (const { nome, motor } of NAVEGADORES) {
       );
     });
 
+    // --- O resumo ---
+
+    it("copia o resumo do que está na tela, e a página confirma", async (t) => {
+      // O Chrome deixa copiar na aba em uso; o Chromium do teste, só com a permissão.
+      const permissions = motor.name() === "chromium" ? ["clipboard-write"] : [];
+      const { pagina, erros } = await abrir(t, anotarCopia, { permissions });
+      pedidos = [];
+      const copiar = pagina.getByRole("button", { name: "Copiar resumo" });
+      const confirmacao = pagina.locator(".acoes .copia");
+      // No Windows, o WebKit do Playwright cola o que está na área de transferência do computador,
+      // que é da pessoa: ali vale o texto que o navegador aceitou.
+      const lerCopia = () =>
+        motor.name() === "webkit"
+          ? pagina.evaluate((onde) => String(Reflect.get(globalThis, onde)), COPIA)
+          : colar(pagina);
+
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.equal(await confirmacao.count(), 0);
+      // Duas vezes: a segunda confirmação toma o lugar da primeira.
+      for (let vez = 0; vez < 2; vez++) {
+        await pagina.getByRole("status").evaluate((no) => no.replaceChildren());
+        await copiar.click();
+        await pagina.getByRole("status").getByText("Resumo copiado").waitFor();
+        assert.deepEqual(await confirmacao.allInnerTexts(), ["Resumo copiado"]);
+      }
+      const esperado = [
+        "Rastrodado: resumo da análise",
+        "",
+        "3 pessoas, contadas pelos CPFs diferentes.",
+        "Outra linha tem dado pessoal, mas nenhum CPF. Pode haver mais gente nela.",
+        "",
+        "clientes.csv",
+        "- coluna B (Documento): 4 de CPF. Na coluna inteira.",
+        "- coluna C (E-mail): 5 de E-mail. Na coluna inteira.",
+        "",
+        "Procurados: CPF, CNPJ, e-mail e telefone.",
+        "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
+      ].join("\n");
+      assert.equal(await lerCopia(), esperado);
+
+      // O de vários é o do conjunto, com todos os arquivos.
+      await soltar(pagina, "footer", [OUTRA, VAZIA]);
+      await esperarTitulo(pagina, "Pelo menos 1 pessoa");
+      assert.equal(await confirmacao.count(), 0);
+      await copiar.click();
+      await confirmacao.waitFor();
+      const deVarios = (await lerCopia()).split("\n");
+      assert.equal(deVarios[2], "Pelo menos 1 pessoa, contada pelos CPFs diferentes.");
+      assert.ok(deVarios.includes("- 1 pessoa, contada pelos CPFs diferentes."));
+      assert.ok(deVarios.includes("outra.csv") && deVarios.includes("vazia.csv"));
+
+      assert.deepEqual(pedidos, []);
+      assert.deepEqual(erros, []);
+    });
+
+    for (const reacao of /** @type {const} */ (["recusa", "não tem"])) {
+      it(`mostra o resumo para copiar à mão se o navegador ${reacao} a cópia`, async (t) => {
+        const { pagina, erros } = await abrir(t, (nova) => trocarCopia(nova, reacao));
+        await soltar(pagina, "footer", CLIENTES);
+        await esperarTitulo(pagina, "3 pessoas");
+        const copiar = pagina.getByRole("button", { name: "Copiar resumo" });
+        const frase = "O navegador não deixou copiar. Selecione o texto e copie:";
+        const campo = pagina.getByRole("textbox", { name: frase });
+        for (let vez = 0; vez < 2; vez++) {
+          await copiar.click();
+          await campo.waitFor();
+          assert.equal(await campo.count(), 1);
+        }
+        assert.equal(await pagina.getByRole("status").innerText(), frase);
+        assert.equal(await pagina.getByText("Resumo copiado").count(), 0);
+
+        const texto = await campo.inputValue();
+        assert.ok(texto.startsWith("Rastrodado: resumo da análise\n\n3 pessoas, contadas pelos"));
+        assert.ok(texto.endsWith("outros dados não são procurados."));
+        // Só para copiar: escrever nele não muda nada.
+        await campo.focus();
+        await pagina.keyboard.type("x");
+        assert.equal(await campo.inputValue(), texto);
+        await conferirLarguras(pagina);
+        assert.deepEqual(erros, []);
+      });
+    }
+
+    it("a resposta de uma cópia que demorou não aparece em outra tela", async (t) => {
+      const { pagina } = await abrir(t, (nova) => trocarCopia(nova, "demora"));
+      const copiar = pagina.getByRole("button", { name: "Copiar resumo" });
+      const status = pagina.getByRole("status");
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+      await copiar.click();
+      await soltar(pagina, "footer", OUTRA);
+      await esperarTitulo(pagina, "1 pessoa");
+      await responderCopia(pagina);
+      assert.equal(await status.innerText(), "Análise terminada");
+      assert.equal(await pagina.locator(".copia").count(), 0);
+
+      // Controle: com a tela no lugar, a mesma resposta aparece.
+      await copiar.click();
+      await responderCopia(pagina);
+      assert.equal(await status.innerText(), "Resumo copiado");
+    });
+
     // --- Vários arquivos ---
 
     it("soma os arquivos, e quem se repete conta uma vez", async (t) => {
@@ -1562,6 +1747,7 @@ for (const { nome, motor } of NAVEGADORES) {
       ] of /** @type {[string, string, (pagina: Page) => Promise<unknown>, number, (Arquivo | Arquivo[])?][]} */ ([
         ["a espera", "Analisando 1 arquivo", segurarPedidos, 0],
         ["o resultado", "3 pessoas", async () => {}, 0],
+        ["o resumo para copiar à mão", "3 pessoas", recusarCopia, 0],
         ["a falha", "A análise não terminou", segurarPedidos, 1],
         ["o pedido para recarregar", "A análise não terminou", segurarPedidos, 2],
         ["a recusa", "vazia.csv não foi lido", async () => {}, 0, VAZIA],
@@ -1601,6 +1787,10 @@ for (const { nome, motor } of NAVEGADORES) {
           await esperarTitulo(pagina, titulo);
           const recarregar = pagina.getByRole("link", { name: "Recarregar a página" });
           assert.equal(await recarregar.count(), quedas === 2 ? 1 : 0);
+          if (preparar === recusarCopia) {
+            await pagina.getByRole("button", { name: "Copiar resumo" }).click();
+            await pagina.getByRole("textbox").waitFor();
+          }
           await pagina.locator("details").evaluateAll((listas) => {
             for (const lista of listas) lista.setAttribute("open", "");
           });
