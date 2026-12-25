@@ -919,6 +919,44 @@ div.copia {
   }
 }
 
+/* Uma tabela ou uma lista com mais de um bloco de linhas (`telas.js`). O navegador refaz a conta de
+   uma tabela inteira a cada bloco que entra, e com 16.384 colunas a página pararia: em grade, e com
+   cada bloco isolado do resto, só o novo é medido. O `content-visibility` seria mais rápido, mas no
+   Chrome as linhas fora da vista somem para o leitor de tela. */
+.longa tbody,
+.longa > li {
+  contain: content;
+}
+
+ul.longa {
+  display: block;
+}
+
+.longa > li + li {
+  margin-block-start: 0.375rem;
+}
+
+@media (min-width: 720px) {
+  .longa,
+  .longa thead,
+  .longa tbody {
+    display: block;
+  }
+
+  /* As mesmas proporções da tabela curta. */
+  .longa tr {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 23fr) minmax(0, 14fr) minmax(0, 11fr) minmax(0, 26fr)
+      minmax(0, 26fr);
+  }
+
+  /* Na grade, a porcentagem da tabela curta seria a da própria coluna. */
+  .pilha.longa th {
+    width: auto;
+  }
+}
+
 /* 11. Larguras menores */
 
 /* As seções de duas e de três colunas viram uma. */

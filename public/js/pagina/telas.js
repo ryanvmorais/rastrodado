@@ -154,6 +154,65 @@ const montarColuna = (coluna) => {
 };
 
 // ---------------------------------------------------------------------------
+// AOS POUCOS
+// ---------------------------------------------------------------------------
+
+// Uma aba pode ter 16.384 colunas. Montadas de uma vez, a página ficaria parada por segundos.
+const LINHAS_POR_BLOCO = 200;
+
+/**
+ * Um lugar que ainda recebe linhas.
+ *
+ * @typedef {object} Pendente
+ * @property {HTMLElement} lugar Onde elas entram.
+ * @property {() => boolean} montarBloco Põe ali o bloco seguinte e diz se ainda falta algum.
+ */
+
+/** @type {Pendente[]} */
+let pendentes = [];
+
+/**
+ * Monta um bloco e deixa o seguinte para o próximo quadro. É um por quadro na página inteira, e não
+ * um por tabela: com muitas abas, todas juntas a parariam de novo.
+ *
+ * @returns {void}
+ */
+const montarPendente = () => {
+  // O que saiu da página não é mais montado: a tela é outra.
+  pendentes = pendentes.filter(({ lugar }) => lugar.isConnected);
+  const [primeiro] = pendentes;
+  if (!primeiro) return;
+  if (!primeiro.montarBloco()) pendentes.shift();
+  if (pendentes.length > 0) requestAnimationFrame(montarPendente);
+};
+
+/**
+ * Enche uma tabela ou uma lista em blocos. O primeiro entra na hora, e os outros, um por quadro,
+ * enquanto ela estiver na página.
+ *
+ * @template Item
+ * @param {HTMLElement} lugar Onde as linhas entram.
+ * @param {Item[]} itens O que cada linha mostra.
+ * @param {(bloco: Item[]) => HTMLElement[]} montar Monta as linhas de um bloco deles.
+ * @returns {void}
+ */
+const encherAosPoucos = (lugar, itens, montar) => {
+  let proximo = 0;
+  /** @returns {boolean} Se ainda falta alguma linha. */
+  const montarBloco = () => {
+    lugar.append(...montar(itens.slice(proximo, proximo + LINHAS_POR_BLOCO)));
+    proximo += LINHAS_POR_BLOCO;
+    return proximo < itens.length;
+  };
+  if (!montarBloco()) return;
+  // O `site.css` dá a ela um leiaute que o navegador não refaz inteiro a cada bloco.
+  lugar.classList.add("longa");
+  pendentes.push({ lugar, montarBloco });
+  // Com outro na fila, o quadro seguinte já está pedido.
+  if (pendentes.length === 1) requestAnimationFrame(montarPendente);
+};
+
+// ---------------------------------------------------------------------------
 // UMA ABA
 // ---------------------------------------------------------------------------
 
@@ -209,12 +268,12 @@ const montarLinha = (achado, coluna, completa) => {
  * @returns {HTMLElement | null} A tabela; `null` se nenhuma coluna tem.
  */
 const montarAchados = (tabela) => {
-  const linhas = tabela.colunas.flatMap((coluna) =>
-    coluna.achados.map((achado) => montarLinha(achado, coluna, tabela.completa)),
+  const achados = tabela.colunas.flatMap((coluna) =>
+    coluna.achados.map((achado) => ({ achado, coluna })),
   );
-  if (linhas.length === 0) return null;
+  if (achados.length === 0) return null;
   const daAba = ehDeCsv(tabela) ? [] : [" na ", ...criarFrase(lugarDaTabela(tabela))];
-  return criar(
+  const pronta = criar(
     "table",
     { class: "pilha" },
     criar("caption", { class: "oculto-visual" }, "Colunas com dado pessoal", ...daAba),
@@ -231,12 +290,21 @@ const montarAchados = (tabela) => {
         criar("th", { scope: "col" }, "O que fazer"),
       ),
     ),
-    criar("tbody", {}, ...linhas),
   );
+  // Um `tbody` por bloco: o `site.css` isola cada um, e o que já está pronto não é medido de novo.
+  encherAosPoucos(pronta, achados, (bloco) => [
+    criar(
+      "tbody",
+      {},
+      ...bloco.map(({ achado, coluna }) => montarLinha(achado, coluna, tabela.completa)),
+    ),
+  ]);
+  return pronta;
 };
 
 /**
- * Monta a lista das colunas em que nada foi achado, recolhida.
+ * Monta a lista das colunas em que nada foi achado, recolhida. Ela só é preenchida quando a pessoa
+ * a abre: podem ser milhares, e a tela não espera por elas.
  *
  * @param {ColunaAnalisada[]} colunas As da aba.
  * @returns {HTMLElement | null} A lista; `null` se todas têm achado.
@@ -244,23 +312,30 @@ const montarAchados = (tabela) => {
 const montarSemAchado = (colunas) => {
   const vazias = colunas.filter(({ achados }) => achados.length === 0);
   if (vazias.length === 0) return null;
-  return criar(
+  const lista = criar("ul", {});
+  const recolhida = criar(
     "details",
     {},
     criar("summary", {}, fraseDasColunasSemAchado(vazias.length)),
-    criar(
-      "ul",
-      {},
-      ...vazias.map((coluna) =>
-        criar(
-          "li",
-          {},
-          montarColuna(coluna),
-          montarApoio(fraseDasCoincidencias(coluna.coincidencias)),
+    lista,
+  );
+  // Uma vez só: fechar e abrir de novo não a repete.
+  recolhida.addEventListener(
+    "toggle",
+    () =>
+      encherAosPoucos(lista, vazias, (bloco) =>
+        bloco.map((coluna) =>
+          criar(
+            "li",
+            {},
+            montarColuna(coluna),
+            montarApoio(fraseDasCoincidencias(coluna.coincidencias)),
+          ),
         ),
       ),
-    ),
+    { once: true },
   );
+  return recolhida;
 };
 
 /**
