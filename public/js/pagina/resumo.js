@@ -165,11 +165,13 @@ const escreverItem = (item, entreOutros) => {
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada um, na mesma ordem; pelo menos um foi
  *   lido.
  * @param {ItemConjunto} conjunto O total deles.
+ * @param {boolean} [exemplo=false] Se é a planilha de exemplo: longe da página, só o título diz que
+ *   ela não é de verdade.
  * @returns {string} O texto, com uma linha em branco entre as partes.
  */
-export const escreverResumo = (nomes, itens, conjunto) =>
+export const escreverResumo = (nomes, itens, conjunto, exemplo = false) =>
   [
-    "Rastrodado: resumo da análise",
+    `Rastrodado: resumo da análise${exemplo ? " de uma planilha de exemplo" : ""}`,
     "",
     ...escreverConta(itens, conjunto),
     ...itens.flatMap((item, i) => [

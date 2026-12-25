@@ -237,6 +237,15 @@ describe("escreverResumo: um arquivo", () => {
   }
 });
 
+describe("escreverResumo: a planilha de exemplo", () => {
+  it("diz no título que é um exemplo, e o resto não muda", async () => {
+    const { itens, conjunto } = await juntarAnalise([new Blob([`CPF\n${A}\n`])]);
+    const [titulo, ...resto] = escreverResumo(["a.csv"], itens, conjunto, true).split("\n");
+    assert.equal(titulo, "Rastrodado: resumo da análise de uma planilha de exemplo");
+    assert.deepEqual(resto, escreverResumo(["a.csv"], itens, conjunto).split("\n").slice(1));
+  });
+});
+
 describe("escreverResumo: vários arquivos", () => {
   it("traz o total do conjunto, cada arquivo e por que um não foi lido", async () => {
     const resumo = await resumir({

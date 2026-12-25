@@ -117,7 +117,7 @@ No resumo, o nome do arquivo passa antes pela mesma função do motor que decide
 
 ### Exemplo (`exemplo.js`)
 
-Monta na memória (RF-03, RNF-12) um XLSX com duas abas, uma delas oculta, uma coluna oculta e comentários: a mesma planilha do trecho da página inicial (ADR-5). O arquivo entra na análise como qualquer outro, e a tela e o resumo o marcam como exemplo.
+Monta na memória (RF-03, RNF-12) um XLSX com duas abas, uma delas oculta, uma coluna oculta e comentários: a mesma planilha do trecho da página inicial (ADR-5). O arquivo entra na análise como qualquer outro, e a tela e o resumo o marcam como exemplo. Os verificadores e a soma de cada parte do ZIP vêm do motor.
 
 ### Página de erro (`404.html`)
 
@@ -324,14 +324,14 @@ O `blob:` só vale para criar o worker. O `'self'` ao lado é preciso: sem ele, 
 
 ### Funções
 
-| Interface                               | Contrato                                                                                       |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `criarLeitura()`                        | `analisar(arquivos, ouvinte)` e `cancelar()`; o ouvinte recebe `item`, `fim` ou `falha`        |
-| `fraseDaRecusa(motivo)`                 | o que houve e o que fazer                                                                      |
-| `fraseDoAviso(aviso, tabela)`           | a frase, em pedaços, e se falta uma parte da planilha                                          |
-| `escreverResumo(itens, nomes, exemplo)` | o texto inteiro do resumo, sem tocar na tela                                                   |
-| `montarExemplo()`                       | um `File` com a planilha de exemplo                                                            |
-| `pnpm servir`                           | serve `public/` em `http://127.0.0.1:8000`, com a página de erro nos endereços que não existem |
+| Interface                                         | Contrato                                                                                       |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `criarLeitura()`                                  | `analisar(arquivos, ouvinte)` e `cancelar()`; o ouvinte recebe `item`, `fim` ou `falha`        |
+| `fraseDaRecusa(motivo)`                           | o que houve e o que fazer                                                                      |
+| `fraseDoAviso(aviso, tabela)`                     | a frase, em pedaços, e se falta uma parte da planilha                                          |
+| `escreverResumo(nomes, itens, conjunto, exemplo)` | o texto inteiro do resumo, sem tocar na tela                                                   |
+| `montarExemplo()`                                 | um `File` com a planilha de exemplo                                                            |
+| `pnpm servir`                                     | serve `public/` em `http://127.0.0.1:8000`, com a página de erro nos endereços que não existem |
 
 ## ADRs
 
@@ -490,7 +490,7 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 19. **O recado da pasta aparece também fora do começo (RF-04).** O desenho de referência só o mostra no cartão de envio. Com arquivos soltos junto, ele fica na faixa, acima dos botões, da espera ao resultado: a pasta não entrou na conta. Uma pasta solta sozinha com um resultado na tela não o tira dali.
 20. **O fim da análise de vários só leva o foco ao total se a página ainda está no alto (RNF-06).** Quem rolou até um resultado já o lê, mesmo com o foco no título. A faixa é trocada sozinha, e as seções dos arquivos ficam como estão, com as listas que a pessoa abriu.
 21. **A espera de vários vai até o rodapé enquanto nenhum arquivo foi lido (RF-05).** O desenho de referência só a mostra com o primeiro resultado abaixo. Sem isto, sobraria um vazio entre a faixa e o rodapé.
-22. **O `escreverResumo` recebe também o total do conjunto, `(nomes, itens, conjunto)` (RF-17).** A tabela de "Funções" previa os itens numa lista só. A página já guarda os dois separados, e as telas os recebem assim. O parâmetro do exemplo entra com ele.
+22. **O `escreverResumo` recebe também o total do conjunto, `(nomes, itens, conjunto, exemplo)` (RF-17).** A tabela de "Funções" previa os itens numa lista só. A página já guarda os dois separados, e as telas os recebem assim.
 23. **O resumo usa as frases da tela também onde o desenho de referência era mais curto (RF-17).** Ele traz o aviso do cabeçalho incerto, que explica os nomes omitidos, e "na parte lida", no arquivo sem achados que não foi lido inteiro. A aba de nome omitido aparece pela posição.
 24. **O nome com um caractere invisível no meio de um dado também é omitido (RF-18).** O motor procurava o dado no nome como ele veio, e a página tira depois os caracteres de controle e de inversão: um CPF dividido por um deles aparecia inteiro. O `nomes.js` do motor passou a procurar também no nome sem esses caracteres, nem os outros que não se veem, como o espaço sem largura. Vale para o arquivo, a aba e a coluna, na tela e no resumo.
 25. **O resumo diz também o total de cada arquivo e o que está oculto (RF-17).** O texto do desenho de referência só tinha o total do conjunto, e não marcava a aba nem a coluna oculta, que é o que mais passa despercebido a quem envia a planilha. Com vários arquivos, cada um traz a sua conta, e a frase "Quem aparece em mais de um arquivo conta uma vez." explica por que elas não somam o total. O desenho de referência mudou antes da página.
@@ -525,3 +525,4 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 - **Etapa 5, a pasta nos testes:** só o mouse de verdade solta uma. O teste entrega um arquivo e faz o navegador responder, no `webkitGetAsEntry`, que ele é uma pasta.
 - **PR 6a, a comparação com o desenho:** a cópia recusada, com 360, 390, 720, 900, 1024, 1280 e 1440 px, e a confirmação da cópia, com 390 e 1280 px, não têm nenhuma diferença em 18 comparações, nos dois temas. O texto do resumo é igual ao do desenho de referência em 8 das 10 telas que o oferecem, e as outras duas são as do desvio 23.
 - **PR 6a, a cópia nos testes:** o Chromium do Playwright só copia com a permissão dada pelo teste. O WebKit dele, no Windows, aceita a cópia, mas cola o que está na área de transferência do computador: ali, o teste compara o texto que o navegador aceitou, sem colar.
+- **PR 6b, a comparação com o desenho:** o resultado do exemplo não tem nenhuma diferença em 18 comparações, com 360, 390, 720, 900, 1024, 1280 e 1440 px, nos dois temas. As listas abertas, com 390 e 1280 px. O que o motor diz da planilha e o texto do resumo também são iguais aos do desenho de referência.

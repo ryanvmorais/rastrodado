@@ -9,6 +9,7 @@
 
 import { criar, criarFrase } from "./elementos.js";
 import { ligarArrasto, ligarCampo } from "./escolha.js";
+import { montarExemplo } from "./exemplo.js";
 import { fraseDaLeitura, SO_ARQUIVOS } from "./frases.js";
 import { criarLeitura } from "./leitura.js";
 import { escreverResumo } from "./resumo.js";
@@ -55,11 +56,9 @@ recarregar.hidden = false;
 const recado = criar("p", { class: "aviso" }, SO_ARQUIVOS);
 
 const leitura = criarLeitura();
-/** @type {File[]} */
-let escolhidos = [];
-// Se uma pasta veio junto com eles: o resultado não a inclui, e a tela diz isso até o fim.
-let veioPasta = false;
 let analisando = false;
+// O que "Tentar de novo" faz: a última análise, outra vez.
+let repetir = () => {};
 
 /**
  * Diz algo a quem usa leitor de tela, sem tirar o foco de onde está.
@@ -165,10 +164,12 @@ const copiar = async (texto) => {
  * Analisa os arquivos e mostra a espera e, depois, o que houve.
  *
  * @param {File[]} arquivos Os escolhidos, pelo menos um.
- * @param {boolean} temPasta Se uma pasta foi solta junto.
+ * @param {boolean} temPasta Se uma pasta foi solta junto: o resultado não a inclui, e a tela diz
+ *   isso até o fim.
+ * @param {boolean} [exemplo=false] Se é a planilha de exemplo: o resultado e o resumo dizem isso.
  * @returns {void}
  */
-const analisar = (arquivos, temPasta) => {
+const analisar = (arquivos, temPasta, exemplo = false) => {
   const nomes = arquivos.map(({ name }) => name);
   const [nome = ""] = nomes;
   const varios = nomes.length > 1 ? criarEsperaDeVarios(nomes, acoes) : null;
@@ -190,8 +191,7 @@ const analisar = (arquivos, temPasta) => {
     terminar(telaDaFalha(emLeitura, acoes, link), "Análise interrompida");
   };
 
-  escolhidos = arquivos;
-  veioPasta = temPasta;
+  repetir = () => analisar(arquivos, temPasta, exemplo);
   analisando = true;
   mostrar(varios ? [varios.faixa, varios.corpo] : telaDaEspera(nome, acoes));
   if (temPasta) mostrarRecado();
@@ -213,7 +213,7 @@ const analisar = (arquivos, temPasta) => {
       /** @type {AcoesDoResultado} */
       const doResultado = {
         ...acoes,
-        copiar: () => void copiar(escreverResumo(nomes, itens, total)),
+        copiar: () => void copiar(escreverResumo(nomes, itens, total, exemplo)),
       };
       if (varios) {
         terminarVarios(varios.faixa, faixaDeVarios(nomes, itens, total, doResultado));
@@ -222,7 +222,7 @@ const analisar = (arquivos, temPasta) => {
         const tela =
           unico.tipo === "recusa"
             ? telaDaRecusa(nome, unico.motivo, acoes)
-            : telaDoResultado(nome, unico, doResultado);
+            : telaDoResultado(nome, unico, doResultado, exemplo);
         terminar(tela, "Análise terminada");
       }
       if (temPasta) mostrarRecado();
@@ -260,8 +260,11 @@ const acoes = {
     mostrar([]);
     anunciar("Análise cancelada");
   },
-  repetir: () => analisar(escolhidos, veioPasta),
+  repetir: () => repetir(),
 };
 
 botaoDeEscolher.addEventListener("click", escolher);
+pegar("ver-exemplo", HTMLButtonElement).addEventListener("click", () =>
+  analisar([montarExemplo()], false, true),
+);
 ligarArrasto(destino);
