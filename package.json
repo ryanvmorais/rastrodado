@@ -12,6 +12,7 @@
   "scripts": {
     "prepare": "node scripts/ligar-hook.mjs",
     "servir": "node scripts/servir.mjs",
+    "hospedagem:conferir": "node scripts/conferir-hospedagem.mjs",
     "lint": "eslint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

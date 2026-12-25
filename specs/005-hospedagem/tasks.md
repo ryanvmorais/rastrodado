@@ -53,11 +53,11 @@ PR: 1 de 1.
 
 Entrega: um comando que compara um endereço com o repositório e diz o que difere, provado contra o `wrangler dev`.
 
-- [ ] `scripts/conferir-hospedagem.mjs` e o comando `hospedagem:conferir` do `package.json`: as verificações do design, a repetição com a espera por parâmetro e a tabela no terminal e no resumo do deploy. Só usa módulos do Node. — RF-09, RNF-01, ADR-6
-- [ ] `test/conferir-hospedagem.test.js`: passa com as respostas certas e falha com cada controle do design; ignora só o bloco da plataforma no `robots.txt`; repete sem relógio; aceita o `NEL` e o `Report-To`. — RF-09, RNF-01, RNF-05, ADR-6, ADR-9
-- [ ] A conferência contra o `wrangler dev`, com o tipo que a plataforma dá ao `.ico` e ao `.webmanifest`. O que não puder passar ali, como o `http://`, é anotado. — RF-01, RF-02, RF-04, RF-09
-- [ ] `CLAUDE.md`: o comando e quando usá-lo. — RF-12
-- [ ] Portão.
+- [x] `scripts/conferir-hospedagem.mjs` e o comando `hospedagem:conferir` do `package.json`: as verificações do design, a repetição com a espera por parâmetro e a tabela no terminal e no resumo do deploy. Só usa módulos do Node. — RF-09, RNF-01, ADR-6
+- [x] `test/conferir-hospedagem.test.js`: passa com as respostas certas e falha com cada controle do design; ignora só o bloco da plataforma no `robots.txt`; repete sem relógio; aceita o `NEL` e o `Report-To`. — RF-09, RNF-01, RNF-05, ADR-6, ADR-9
+- [x] A conferência contra o `wrangler dev`, com o tipo que a plataforma dá ao `.ico` e ao `.webmanifest`. O que não puder passar ali, como o `http://`, é anotado. — RF-01, RF-02, RF-04, RF-09
+- [x] `CLAUDE.md`: o comando e quando usá-lo. — RF-12
+- [x] Portão: verde em 2026-12-25, com 1912 testes no Node e 387 nos três navegadores. — RNF-04
 
 ## Etapa 4 — O deploy
 

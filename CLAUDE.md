@@ -38,6 +38,10 @@ pnpm servir
 pnpm exec playwright install chromium firefox webkit
 pnpm test:navegadores
 
+# Compara o endereço público com a `public/` deste clone (usa a rede), para rodar na `main` depois de
+# um deploy; enquanto a página não for publicada, falha
+pnpm hospedagem:conferir
+
 # Procura vulnerabilidade conhecida nas dependências, como o job `seguranca` (usa a rede)
 pnpm audit --audit-level high
 ```
@@ -62,6 +66,7 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 | a planilha de exemplo (`exemplo.js`)                | o ADR-5 do mesmo design: o trecho de resultado do `index.html` muda junto, e o `test/pagina/exemplo.test.js` compara                                 |
 | uma frase da página (`public/js/pagina/frases.js`)  | a seção "Textos" do mesmo design: a frase muda nos dois e no `test/pagina/frases.test.js`                                                            |
 | os cabeçalhos (`public/_headers`)                   | o [design da spec 005](specs/005-hospedagem/design.md): os ADR-2 e 3; `scripts/hospedagem.mjs` e `test/hospedagem.test.js`                           |
+| a conferência (`scripts/conferir-hospedagem.mjs`)   | os ADR-6 e 9 do mesmo design; um arquivo de extensão nova em `public/` pede o tipo dela no `TIPOS`, que o script não adivinha                        |
 | o endereço público (`wrangler.json`)                | o ADR-4 do mesmo design: `index.html`, `robots.txt` e `sitemap.xml` o repetem, e o `test/descoberta.test.js` e o `test/pagina/html.test.js` comparam |
 | o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs                                                    |
 | o reconhecimento (`public/js/motor/analise/`)       | o [design da spec 003](specs/003-reconhecimento-de-dados-pessoais/design.md): as formas, o veredito e os ADRs                                        |
