@@ -23,12 +23,13 @@ Seguimos a divulgação coordenada. A correção é preparada em privado, public
 
 ## Escopo
 
-O código do Rastrodado roda no computador de quem o usa. Não há servidor, banco de dados nem conta de usuário.
+O código do Rastrodado roda no computador de quem o usa. A hospedagem só entrega os arquivos da página: não há código no servidor, banco de dados nem conta de usuário. Ela é da Cloudflare, que recebe o que todo site recebe ao ser aberto, o pedido de cada arquivo com o endereço IP. Se um desses pedidos falha na rede ou volta com erro, o navegador pode avisá-la, com o endereço pedido e o tipo da falha.
 
 **Relate aqui** qualquer coisa que quebre uma das garantias do [README](README.md#o-que-ele-garante) ou que permita usar o projeto contra quem o usa. Por exemplo:
 
 - o conteúdo de uma planilha saindo do computador, ficando guardado no navegador ou aparecendo no console;
 - um texto da planilha que consiga executar código ou virar marcação;
+- um arquivo no endereço público diferente do que está na `main`, fora do intervalo entre um merge e o fim do deploy dele. Num clone atualizado, com o Node 26, `node scripts/conferir-hospedagem.mjs` compara os dois;
 - um workflow do repositório que exponha um token ou rode código de um pull request de fora com permissão de escrita.
 
 **Relate também em privado** um dado de pessoa real que você encontre neste repositório, num arquivo, no histórico ou numa issue. Diga onde ele está, sem copiar o dado.

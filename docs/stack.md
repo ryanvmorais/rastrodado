@@ -2,7 +2,7 @@
 
 Cada tecnologia que sustenta o Rastrodado: o que faz, por que foi escolhida no lugar da alternativa e os poucos conceitos que valem estudar primeiro.
 
-Este mapa cobre o que existe hoje no repositório: a página, o motor que ela usa (a leitura de CSV e de XLSX e o reconhecimento de dados pessoais nas colunas) e as ferramentas de desenvolvimento. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
+Este mapa cobre o que existe hoje no repositório: a página, o motor que ela usa (a leitura de CSV e de XLSX e o reconhecimento de dados pessoais nas colunas), as ferramentas de desenvolvimento e o que põe a página no ar. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
 
 O projeto é JavaScript sem build, mais ferramentas que rodam só na máquina de quem desenvolve e no CI:
 
@@ -25,6 +25,8 @@ test/navegadores/ (node:test + Playwright)  ──►  o motor e a página no Ch
         │
         ▼
 job `navegadores` do CI
+
+CI verde na `main`  ──►  `deploy.yml`: publica `public/` na Cloudflare, confere o que está no ar e mede
 ```
 
 ---
@@ -212,6 +214,28 @@ O CI tem o job `qualidade` (o mesmo portão do pre-commit), o job `seguranca` (`
 **Estudar:** `on: pull_request`, `permissions`, `persist-credentials: false`, `concurrency`.
 
 **Docs:** [GitHub Actions](https://docs.github.com/pt/actions).
+
+### Cloudflare Workers Static Assets e `wrangler`
+
+A hospedagem: a Cloudflare entrega a pasta `public/` como está, sem código de servidor. O `wrangler.json` diz o endereço, a pasta e a página de erro, e o `public/_headers`, os cabeçalhos. Quando o CI termina verde na `main`, o `deploy.yml` publica com o `wrangler`, a ferramenta de linha de comando da plataforma, e compara o que está no ar com o repositório. Os segredos `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` ficam no ambiente `producao` do GitHub, restrito à `main`, e entram só no passo que publica. A conferência e a medição rodam em outro job, numa máquina que não recebeu os segredos.
+
+A plataforma acrescenta os cabeçalhos `NEL` e `Report-To`: se um pedido à página falha na rede ou volta com erro, o navegador pode avisar a Cloudflare. O aviso não leva nada da planilha, e o porquê de deixá-lo ligado está no ADR-9 da [spec 005](../specs/005-hospedagem/design.md).
+
+**Por que esta:** é gratuita para arquivo estático, e os cabeçalhos e a página de erro ficam em arquivos do repositório. Alternativas descartadas: o GitHub Pages, que não deixa definir cabeçalhos, e a ação oficial do `wrangler`, mais um código de terceiros junto do segredo. Trade-off: o `wrangler` vem por `npx`, com versão fixa e espera de 7 dias, para a árvore dele não entrar nas dependências do projeto; o Dependabot não o vê, e a versão é revisada à mão.
+
+**Estudar:** `on: workflow_run`, ambientes e segredos do GitHub Actions, `concurrency` com `queue`, `npx` com versão fixa.
+
+**Docs:** [Workers Static Assets (em inglês)](https://developers.cloudflare.com/workers/static-assets/), [Wrangler (em inglês)](https://developers.cloudflare.com/workers/wrangler/), [ambientes do GitHub](https://docs.github.com/pt/actions/concepts/workflows-and-actions/deployment-environments).
+
+### Lighthouse CI
+
+Depois de cada deploy, mede a página inicial no endereço público, três vezes como celular e três como computador. O run reprova se a acessibilidade ficar abaixo de 100 ou se a abertura passar do limite de peso; desempenho, boas práticas e SEO abaixo de 90 só avisam. Os limites estão em `.github/lighthouse/`, e os relatórios ficam no run por 14 dias.
+
+**Por que este:** mede o que chega a quem abre a página, com a compressão e os cabeçalhos que a plataforma acrescenta, que o servidor local não reproduz. Alternativa descartada: medir em cada PR, num servidor local. Trade-off: um peso a mais só aparece depois do merge, e cada versão traz um Lighthouse diferente, que pede conferir os limites.
+
+**Estudar:** `median-run`, `total-byte-weight`, por que o peso inclui os cabeçalhos de cada resposta.
+
+**Docs:** [Lighthouse CI (em inglês)](https://github.com/GoogleChrome/lighthouse-ci).
 
 ### CodeQL e `dependency-review`
 

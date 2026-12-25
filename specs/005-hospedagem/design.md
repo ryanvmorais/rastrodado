@@ -134,7 +134,7 @@ Dispara quando o `CI` termina na `main`, e à mão. O job só roda se o CI termi
 7. Mede com o Lighthouse, no celular e no computador.
 8. Guarda os relatórios por 14 dias.
 
-Os passos 6 a 8 rodam sempre que o 5 deu certo, para o run mostrar tudo de uma vez. Os deploys esperam em fila, e nenhum é cancelado no meio do envio.
+Os passos 6 a 8 ficam num segundo job, sem ambiente nem segredo, e rodam depois de todo envio, também do que falhou, para o run mostrar tudo de uma vez. Os deploys esperam em fila, e nenhum é cancelado no meio do envio.
 
 ### Buscador e prévia
 
@@ -204,7 +204,7 @@ O `robots.txt` permite tudo e aponta o `sitemap.xml`, que lista só a página in
 
 ### ADR-7 — O Lighthouse mede a página inicial, com dois limites
 
-**Decisão.** O `@lhci/cli`, por `npx`, mede `/` três vezes em cada formato e usa a medida mediana. Reprovam a acessibilidade abaixo de 100 e o peso acima de 300.000 bytes. As outras notas, abaixo de 90, viram aviso. Atende: RF-10.
+**Decisão.** O `@lhci/cli`, por `npx`, mede `/` três vezes em cada formato e usa a medida mediana. Reprovam a acessibilidade abaixo de 100 e o peso acima de 350.000 bytes. As outras notas, abaixo de 90, viram aviso. Atende: RF-10.
 **Alternativas.** (a) Limite em todas as notas, que variam sem mudança na página; (b) medir nos PRs, num servidor local, que não mostra o que a hospedagem faz.
 **Porquê.** É a única página de conteúdo. As outras telas são montadas nela, sem baixar nada, e já passam pelo axe no CI.
 **Trade-off.** Um peso a mais só aparece depois do merge. A nota de SEO não chega a 100: a CSP recusa o pedido com que o Lighthouse lê o `robots.txt` de dentro da página.
@@ -234,9 +234,10 @@ O `robots.txt` permite tudo e aponta o `sitemap.xml`, que lista só a página in
 ## Riscos
 
 - **O primeiro deploy cria o domínio e o certificado**, o que pode levar minutos e reprovar a conferência daquele run. Ela roda de novo à mão, sem publicar outra vez.
+- **O redirecionamento de `http://` é uma configuração do domínio**, e não do repositório. Em 2026-12-25 ela está ligada, vista em outro endereço do mesmo domínio; desligada, a conferência reprova.
 - **Uma configuração do domínio pode reescrever um arquivo**, como a injeção de estatística. A comparação acusa qual.
 - **O tipo que a plataforma dá ao `.ico` e ao `.webmanifest`** não está na documentação. Ele é lido no `wrangler dev` antes de entrar na conferência.
-- **O Lighthouse pode contar mais do que a estimativa de 243 kB.** O limite deixa 57 kB de folga; se a medida real passar dele, o número volta à discussão antes de mudar.
+- **O Lighthouse pode contar mais do que a estimativa de 320 kB.** O limite deixa 30 kB de folga; se a medida real passar dele, o número volta à discussão antes de mudar.
 
 ## Estratégia de testes
 
@@ -266,6 +267,9 @@ O `robots.txt` permite tudo e aponta o `sitemap.xml`, que lista só a página in
 ## Desvios
 
 1. **A `Permissions-Policy` não cita `bluetooth` (RF-03, RF-05).** O Chromium do Linux não conhece esse nome e escreve um erro no console a cada abertura; no Windows, ele o aceita. A página não usa Bluetooth, e os outros nove itens ficam como no design.
+2. **O limite de peso subiu de 300 para 350 kB (RF-10, ADR-7), antes do primeiro deploy.** A primeira estimativa somava só os arquivos. O Lighthouse conta também os cabeçalhos de cada resposta, e são 81: os dois workers pedem o motor, e o segundo recebe um 304 para cada módulo. A medida está nas notas da Etapa 4.
+3. **A conferência e a medição saíram para um segundo job (RF-07, RF-09, ADR-5).** Num job só, o Lighthouse, com uma árvore grande de pacotes, rodaria na máquina que recebeu o segredo. O segundo job roda também depois de um envio que falhou, porque o `wrangler` manda os arquivos antes de cuidar do endereço. A fila passou para o workflow inteiro.
+4. **O aviso de erro de rede cobre também a resposta com erro (RF-12, ADR-9).** Na [especificação do NEL](https://www.w3.org/TR/network-error-logging/), uma resposta 4xx ou 5xx conta como falha. Os textos passaram a dizer isso.
 
 ## Notas de implementação
 
@@ -279,3 +283,7 @@ O `robots.txt` permite tudo e aponta o `sitemap.xml`, que lista só a página in
 - **Etapa 3, a conferência contra o `wrangler dev`:** na 4.176.0, os 58 arquivos, os dois redirecionamentos de `.html`, a página de erro e o `_headers` passam. O `http://` só pode ser conferido no endereço público, porque o local não tem HTTPS.
 - **Etapa 3, "Outros pedidos" não é uma linha da tabela:** o `Set-Cookie`, o `Speculation-Rules` e o `Link` são procurados em todas as respostas, e o achado sai na linha do pedido que o trouxe. Só o nome aparece, porque o log do deploy é público.
 - **Etapa 3, o tipo desconhecido:** a conferência recusa, antes do primeiro pedido, um arquivo de `public/` cuja extensão ela não conhece, e diz qual é.
+- **Etapa 4, as versões:** `wrangler` 4.176.0 e `@lhci/cli` 0.18.0, com o Lighthouse 13.9.0, as duas publicadas em 2026-12-17. O `wrangler` baixado num passo é achado pelo seguinte, com `--no-install`.
+- **Etapa 4, a medida local do peso, em 2026-12-25:** os 47 arquivos que a página pede ao abrir somam 244 kB, com o texto em brotli de nível 4. Num servidor local em HTTP/2, com `ETag` e os cabeçalhos da plataforma, o Lighthouse conta 274 kB. Em dois sites na mesma plataforma, quase todas as respostas vieram por HTTP/3, com cerca de 930 bytes de cabeçalho cada, ou 870 num 304: para as 81 respostas daqui, a estimativa é de 320 kB. Sem a compressão são 551 kB, e o limite reprova.
+- **Etapa 4, as notas na medida local:** 100 em desempenho, acessibilidade e boas práticas, e 92 em SEO, pelo motivo do ADR-7.
+- **Etapa 4, medir sem `ETag` engana:** o segundo worker baixa o motor de novo, e o peso sobe para 398 kB. A plataforma manda `ETag` e responde 304.

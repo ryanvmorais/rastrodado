@@ -34,7 +34,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é feito para quem cuida dessas planilhas e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo, antes de enviá-lo ou depois de um envio errado. Abrir a página pede os três comandos acima; usá-la não pede nenhum conhecimento técnico.
 
-> **Status:** a página funciona, e tudo o que está em "O que ele faz" tem teste. Ela roda a partir de uma cópia deste repositório e não tem versão numerada: a `main` é a versão atual. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** a página funciona, e tudo o que está em "O que ele faz" tem teste. Ela não tem versão numerada: a `main` é a versão atual, e vai ao ar a cada mudança. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -60,11 +60,13 @@ CPF e CNPJ passam pela conta dos dígitos verificadores. Ela não prova que o do
 
 ### O que ele garante
 
-- **Nada sai do computador.** A política de segurança da página (CSP) manda o navegador recusar qualquer conexão, envio de formulário e arquivo de outro endereço, também na parte que lê a planilha. Para conferir, abra a página, desligue a internet e analise um arquivo: funciona do mesmo jeito.
+- **A planilha e o resultado não saem do computador.** A política de segurança da página (CSP) manda o navegador recusar qualquer conexão, envio de formulário e arquivo de outro endereço, também na parte que lê a planilha. Para conferir, abra a página, desligue a internet e analise um arquivo: funciona do mesmo jeito.
 - **Nada fica guardado.** A página não usa cookies nem armazenamento do navegador. Fechou a aba, o resultado some.
 - **Nenhum valor aparece no resultado.** Ele traz posições e contagens. O nome de uma coluna ou aba que contém um dos dados é trocado pela posição.
 - **O arquivo do repositório é o que roda.** São módulos JavaScript sem biblioteca e sem build, que qualquer pessoa pode ler.
 - **Nenhuma planilha de verdade no repositório.** Um teste reprova planilha fora de `test/planilhas/` e qualquer CPF ou CNPJ válido que não seja um dos [fictícios do projeto](test/ajudas/ficticios.js).
+
+**O que a hospedagem recebe:** no endereço público, [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/), quem entrega a página é a Cloudflare. Como em todo site, ela recebe o pedido de cada arquivo da página, com o endereço IP de quem a abre. Se um desses pedidos falha na rede ou volta com erro, o navegador pode avisar a Cloudflare, com o endereço pedido e o tipo da falha. Nada disso traz a planilha, o nome dela ou o resultado.
 
 Cada garantia tem um teste ou uma regra de lint, que rodam no CI a cada mudança. A CSP não impede uma página de levar o navegador a outro endereço, e um endereço pode carregar um dado. Por isso, o lint recusa também essa navegação no código, e os links para fora são fixos no HTML. O lint vê o uso direto, não o disfarçado; os testes no Chromium, no Firefox e no WebKit, o motor do Safari, conferem que, depois de aberta, a página não pede nada nem sai do lugar.
 

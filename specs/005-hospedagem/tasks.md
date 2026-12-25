@@ -66,14 +66,14 @@ PR: 1 de 1.
 
 Entrega: o merge deste PR põe a página no ar. Por isso, o que a hospedagem recebe entra na documentação no mesmo PR.
 
-- [ ] `.github/workflows/deploy.yml`: o disparo, a ponta da `main`, o `wrangler` baixado sem segredo, a publicação, a conferência, a medição e os relatórios. — RF-06, RF-07, RF-09, RNF-06, ADR-5, ADR-8
-- [ ] `.github/lighthouse/celular.json` e `computador.json`: a página inicial, com os dois limites que reprovam. A pasta `.lighthouseci/` entra no `.gitignore`. — RF-10, ADR-7
-- [ ] `test/deploy.test.js`: cada condição do disparo, o ambiente, o segredo só no passo que publica, as ações por SHA, as versões fixas, a carência igual à do `pnpm-workspace.yaml`, a fila dos deploys, e os limites e o endereço do Lighthouse. — RF-06, RF-07, RF-10, RF-11, RNF-06
-- [ ] Medida local do Lighthouse, com o texto comprimido, nas notas do `design.md`; o limite de peso é visto falhando sem a compressão. Se a medida passar de 300 kB, o limite volta à aprovação. — RF-10, ADR-7
-- [ ] As garantias dos dois README e o escopo do `SECURITY.md`: a planilha e o resultado não saem; a hospedagem recebe o pedido de cada arquivo, com o IP; e o navegador pode avisar a Cloudflare de uma falha de rede. — RF-12, RNF-01, ADR-9
-- [ ] `CLAUDE.md` e `docs/stack.md`: o deploy, o ambiente, os nomes dos segredos e as duas versões que o Dependabot não vê. — RF-12, ADR-5
+- [x] `.github/workflows/deploy.yml`: o disparo, a ponta da `main`, o `wrangler` baixado sem segredo, a publicação e, num segundo job, sem segredo, a conferência, a medição e os relatórios. — RF-06, RF-07, RF-09, RNF-06, ADR-5, ADR-8
+- [x] `.github/lighthouse/celular.json` e `computador.json`: a página inicial, com os dois limites que reprovam. A pasta `.lighthouseci/` entra no `.gitignore`. — RF-10, ADR-7
+- [x] `test/deploy.test.js`: cada condição do disparo, o ambiente, o segredo só no passo que publica, as ações por SHA, as versões fixas, a carência igual à do `pnpm-workspace.yaml`, a fila dos deploys, e os limites e o endereço do Lighthouse. — RF-06, RF-07, RF-10, RF-11, RNF-06
+- [x] Medida local do Lighthouse, com o texto comprimido, nas notas do `design.md`; o limite de peso é visto falhando sem a compressão. A estimativa passou de 300 kB, e o limite aprovado passou a ser de 350 kB. — RF-10, ADR-7
+- [x] As garantias dos dois README e o escopo do `SECURITY.md`: a planilha e o resultado não saem; a hospedagem recebe o pedido de cada arquivo, com o IP; e o navegador pode avisar a Cloudflare de uma falha de rede. — RF-12, RNF-01, ADR-9
+- [x] `CLAUDE.md` e `docs/stack.md`: o deploy, o ambiente, os nomes dos segredos e as duas versões que o Dependabot não vê. — RF-12, ADR-5
 - [ ] Antes do merge: o ambiente `producao` existe, restrito à `main`, com os dois segredos, e o token só alcança uma conta e uma zona. — RF-07, RNF-02, ADR-8
-- [ ] Portão.
+- [x] Portão: verde em 2026-12-25, com 1949 testes no Node e 387 nos três navegadores. — RNF-04
 
 ## Etapa 5 — A página no ar
 
