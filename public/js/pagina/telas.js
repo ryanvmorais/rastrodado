@@ -18,18 +18,24 @@ import {
   fraseDasCoincidencias,
   fraseDasColunasSemAchado,
   fraseDasLinhas,
+  fraseDasLinhasCitadas,
   fraseDasLinhasFora,
   fraseDeOnde,
-  fraseDoAviso,
   fraseDoDetalhe,
+  fraseDoEfeitoDaFalta,
   fraseDoQueFazer,
   fraseDoTotal,
+  fraseForaDaTabela,
   fraseSemBase,
   fraseSemNome,
+  frasesDoQueFaltou,
+  frasesSemPerda,
   letraDaColuna,
   lugarDaTabela,
+  NOME_COM_DADO,
   nomeDoTipo,
   NUMEROS_DO_CSV,
+  tituloDaFalta,
 } from "./frases.js";
 import { prepararNome } from "./nomes-de-fora.js";
 
@@ -101,7 +107,7 @@ const montarAvisos = (frases) => {
 const montarApoio = (frase) => (frase === null ? null : criar("span", { class: "apoio" }, frase));
 
 /**
- * Mostra uma coluna da planilha: a letra, o nome e se ela está oculta.
+ * Mostra uma coluna da planilha: a letra, o nome ou por que ele não veio, e se ela está oculta.
  *
  * @param {ColunaAnalisada} coluna A coluna.
  * @returns {HTMLElement} A peça.
@@ -123,6 +129,7 @@ const montarColuna = (coluna) => {
       {},
       temNome ? criarNome(coluna.nome ?? "") : fraseSemNome(coluna),
       coluna.oculta ? criar("span", { class: "badge outline" }, "oculta") : null,
+      montarApoio(coluna.nomeOmitido === "contem-dado" ? NOME_COM_DADO : null),
     ),
   );
 };
@@ -130,6 +137,23 @@ const montarColuna = (coluna) => {
 // ---------------------------------------------------------------------------
 // UMA ABA
 // ---------------------------------------------------------------------------
+
+/**
+ * Monta a lista das linhas citadas que não couberam na frase, recolhida.
+ *
+ * @param {Achado} achado O achado.
+ * @returns {HTMLElement | null} A lista; `null` se a frase já traz todas.
+ */
+const montarLinhasCitadas = (achado) => {
+  const frase = fraseDasLinhasCitadas(achado);
+  if (frase === null) return null;
+  return criar(
+    "details",
+    { class: "linhas" },
+    criar("summary", {}, "Ver as linhas"),
+    criar("p", { class: "apoio" }, frase),
+  );
+};
 
 /**
  * Monta a linha de um achado. A coluna com dois tipos tem duas linhas.
@@ -153,6 +177,7 @@ const montarLinha = (achado, coluna, completa) => {
       {},
       fraseDeOnde(achado, coluna.preenchidas, completa),
       montarApoio(fraseDoDetalhe(achado)),
+      montarLinhasCitadas(achado),
     ),
     criar("td", {}, fraseDoQueFazer(achado)),
   );
@@ -223,10 +248,10 @@ const montarSemAchado = (colunas) => {
  * Monta o título de uma aba.
  *
  * @param {TabelaAnalisada} tabela A aba.
- * @returns {HTMLElement} O nome, se ela está oculta e quantas linhas tem.
+ * @returns {HTMLElement} O nome ou por que ele não veio, se ela está oculta e quantas linhas tem.
  */
 const montarTituloDaAba = (tabela) => {
-  const { nome, aba, oculta, totalDeLinhas } = tabela;
+  const { nome, nomeOmitido, aba, oculta, totalDeLinhas } = tabela;
   const temNome = nome !== null && prepararNome(nome) !== "";
   return criar(
     "header",
@@ -235,6 +260,7 @@ const montarTituloDaAba = (tabela) => {
     criar("h2", { class: "t-bloco" }, "Aba ", temNome ? criarNome(nome) : String(aba)),
     oculta ? criar("span", { class: "badge outline" }, "oculta") : null,
     montarApoio(fraseDasLinhas(totalDeLinhas)),
+    montarApoio(nomeOmitido === null ? null : NOME_COM_DADO),
   );
 };
 
@@ -242,12 +268,29 @@ const montarTituloDaAba = (tabela) => {
  * Monta o que vem depois dos achados de uma aba.
  *
  * @param {TabelaAnalisada} tabela A aba.
- * @returns {Filho[]} Os avisos dela e as colunas em que nada foi achado.
+ * @returns {Filho[]} Os avisos em que nada se perdeu e as colunas em que nada foi achado. O que
+ *   faltou ler fica na faixa, junto do total.
  */
 const montarOResto = (tabela) => [
-  montarAvisos(tabela.avisos.map((aviso) => fraseDoAviso(aviso, tabela))),
+  montarAvisos(frasesSemPerda(tabela.avisos, tabela)),
   montarSemAchado(tabela.colunas),
 ];
+
+/**
+ * Mostra o que há acima da tabela ou no próprio cabeçalho, que não é de nenhuma coluna.
+ *
+ * @param {Achado[]} achados O que há ali.
+ * @returns {HTMLElement | null} O aviso; `null` se não há nada.
+ */
+const montarForaDaTabela = (achados) =>
+  achados.length === 0
+    ? null
+    : criar(
+        "p",
+        { class: "aviso" },
+        criar("b", {}, "Fora das linhas da tabela: "),
+        fraseForaDaTabela(achados),
+      );
 
 /**
  * Monta o resultado de uma aba, ou da planilha inteira, num CSV.
@@ -256,13 +299,15 @@ const montarOResto = (tabela) => [
  * @returns {HTMLElement} O quadro dela.
  */
 const montarAba = (tabela) => {
-  const citaLinhas = tabela.colunas.some(({ achados }) =>
-    achados.some(({ linhas }) => linhas.length > 0),
+  const { foraDosDados, colunas } = tabela;
+  const citaLinhas = [...foraDosDados, ...colunas.flatMap(({ achados }) => achados)].some(
+    ({ linhas }) => linhas.length > 0,
   );
   return criar(
     "section",
     { class: "aba painel" },
     ehDeCsv(tabela) ? null : montarTituloDaAba(tabela),
+    montarForaDaTabela(foraDosDados),
     montarAchados(tabela),
     ehDeCsv(tabela) && citaLinhas ? criar("p", { class: "apoio" }, NUMEROS_DO_CSV) : null,
     ...montarOResto(tabela),
@@ -292,24 +337,37 @@ const NAO_PROCURADOS =
   "Nome, endereço, data de nascimento, RG, cartão, dado de saúde e outros não são procurados. Uma planilha sem achados ainda pode ter dado pessoal.";
 
 /**
- * Diz se uma parte do arquivo ficou sem ser lida ou contada.
+ * Monta a caixa do que faltou ler. Ela fica na faixa, junto do total que muda por causa disso.
  *
  * @param {ItemPlanilha} item O resultado.
- * @returns {boolean} `true` se falta alguma.
+ * @param {FraseDoAviso[]} faltas O que faltou.
+ * @param {boolean} achou Se há algum achado no arquivo.
+ * @returns {HTMLElement | null} A caixa; `null` se ele foi lido inteiro.
  */
-const faltaUmaParte = ({ tabelas, avisos }) =>
-  avisos.some((aviso) => fraseDoAviso(aviso, null).falta) ||
-  tabelas.some((tabela) => tabela.avisos.some((aviso) => fraseDoAviso(aviso, tabela).falta));
+const montarFalta = (item, faltas, achou) => {
+  const [primeira, ...outras] = faltas;
+  if (!primeira) return null;
+  const efeito = fraseDoEfeitoDaFalta(item, achou);
+  return criar(
+    "section",
+    { class: "falta" },
+    criar("h2", { class: "t-bloco" }, tituloDaFalta(item)),
+    outras.length === 0
+      ? criar("p", {}, ...criarFrase(primeira.trechos))
+      : criar("ul", {}, ...faltas.map(({ trechos }) => criar("li", {}, ...criarFrase(trechos)))),
+    efeito === null ? null : criar("p", {}, efeito),
+  );
+};
 
 /**
  * Monta a resposta: de quantas pessoas são os dados ou por que não há um número.
  *
  * @param {ItemPlanilha} item O resultado.
  * @param {Achado[]} achados Todos os do arquivo.
+ * @param {boolean} inteiro Se ele foi lido inteiro.
  * @returns {HTMLElement[]} O título e a frase que o explica.
  */
-const montarConta = (item, achados) => {
-  const { base, total } = item.pessoas;
+const montarConta = ({ pessoas: { base, total } }, achados, inteiro) => {
   if (base !== null && total !== null) {
     const comoFoi = fraseDaBase(base, total);
     return [
@@ -329,7 +387,7 @@ const montarConta = (item, achados) => {
       {},
       "Nenhum CPF, CNPJ, ",
       criar("span", { class: "junto" }, "e-mail"),
-      ` ou telefone ${faltaUmaParte(item) ? "na parte lida" : "encontrado"}`,
+      ` ou telefone ${inteiro ? "encontrado" : "na parte lida"}`,
     ),
     criar("p", { class: "abre" }, "São os quatro dados que a página procura."),
   ];
@@ -374,6 +432,7 @@ export const telaDoResultado = (nome, item, acoes) => {
   ]);
   const fora = fraseDasLinhasFora(item.pessoas);
   const nada = achados.length === 0;
+  const faltas = frasesDoQueFaltou(item);
   return [
     criar(
       "div",
@@ -382,8 +441,9 @@ export const telaDoResultado = (nome, item, acoes) => {
         "div",
         { class: `${nada ? "mensagem" : "resposta"} trilho` },
         criar("p", {}, criarNome(nome)),
-        ...montarConta(item, achados),
+        ...montarConta(item, achados, faltas.length === 0),
         fora === null ? null : criar("p", {}, fora),
+        montarFalta(item, faltas, !nada),
         montarBotoes(
           criarBotao("Copiar resumo", null),
           criarBotao("Analisar outros", acoes.recomecar, "outline"),
@@ -395,7 +455,7 @@ export const telaDoResultado = (nome, item, acoes) => {
       { class: "corpo trilho" },
       nada ? criar("p", { class: "aviso" }, NAO_PROCURADOS) : null,
       ...(nada ? montarAbasSemAchado(item.tabelas) : item.tabelas.map(montarAba)),
-      montarAvisos(item.avisos.map((aviso) => fraseDoAviso(aviso, null))),
+      montarAvisos(frasesSemPerda(item.avisos, null)),
     ),
   ];
 };

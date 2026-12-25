@@ -12,7 +12,7 @@ import { prepararNome } from "./nomes-de-fora.js";
 
 /** @import { AvisoDaTabela, AvisoDeLimite } from "../motor/analise/analisar-planilhas.js" */
 /** @import { ColunaAnalisada } from "../motor/analise/analisar-planilhas.js" */
-/** @import { TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
+/** @import { ItemPlanilha, TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Achado } from "../motor/analise/coluna.js" */
 /** @import { Contagem } from "../motor/analise/distintos.js" */
 /** @import { Tipo } from "../motor/analise/formas.js" */
@@ -169,6 +169,17 @@ const NOMES_DOS_TIPOS = {
 export const nomeDoTipo = (tipo) => NOMES_DOS_TIPOS[tipo];
 
 /**
+ * Cita as linhas de um achado.
+ *
+ * @param {readonly number[]} linhas Os números, pelo menos um.
+ * @returns {string} Os que cabem numa frase, e se há outros.
+ */
+const citarLinhas = (linhas) => {
+  const outras = linhas.length > LINHAS_A_VISTA ? ", entre outras" : "";
+  return `${linhas.length === 1 ? "na linha" : "nas linhas"} ${enumerar(linhas.slice(0, LINHAS_A_VISTA))}${outras}`;
+};
+
+/**
  * Diz em que parte da coluna um achado está.
  *
  * @param {Pick<Achado, "veredito" | "celulas" | "linhas">} achado O achado.
@@ -189,7 +200,20 @@ export const fraseDeOnde = ({ veredito, celulas, linhas }, preenchidas, completa
   // O motor para de citar aqui: pode haver mais.
   if (linhas.length === LINHAS_CITADAS) return `${lugar}, em ${LINHAS_CITADAS} linhas ou mais`;
   if (linhas.length > LINHAS_A_VISTA) return `${lugar}, em ${linhas.length} linhas`;
-  return `${lugar}, ${linhas.length === 1 ? "na linha" : "nas linhas"} ${enumerar(linhas)}`;
+  return `${lugar}, ${citarLinhas(linhas)}`;
+};
+
+/**
+ * Lista todas as linhas citadas de um achado, se elas não couberam na frase de onde ele está.
+ *
+ * @param {Pick<Achado, "linhas">} achado O achado.
+ * @returns {string | null} A lista, sem o ponto final; `null` se a frase já as traz.
+ */
+export const fraseDasLinhasCitadas = ({ linhas }) => {
+  if (linhas.length <= LINHAS_A_VISTA) return null;
+  const comeco =
+    linhas.length === LINHAS_CITADAS ? `As ${LINHAS_CITADAS} primeiras linhas:` : "Linhas";
+  return `${comeco} ${enumerar(linhas)}`;
 };
 
 /**
@@ -220,6 +244,9 @@ export const NUMEROS_DO_CSV =
  */
 export const fraseSemNome = ({ nomeOmitido }) =>
   nomeOmitido === null ? "sem nome" : "nome omitido";
+
+// Vale para a coluna e para a aba. O da coluna cujo cabeçalho é incerto é dito uma vez por aba.
+export const NOME_COM_DADO = "O nome contém um dos dados procurados.";
 
 /**
  * Diz quantas linhas de dados uma aba tem.
@@ -270,6 +297,14 @@ const O_QUE_FAZER_COM_A_COLUNA = {
 };
 
 /**
+ * Manda revisar as linhas citadas.
+ *
+ * @param {number} quantas Quantas são, pelo menos uma.
+ * @returns {string} A orientação, sem o ponto final.
+ */
+const mandarRevisar = (quantas) => (quantas === 1 ? "Revise essa linha" : "Revise essas linhas");
+
+/**
  * Diz o próximo passo para um achado de uma coluna.
  *
  * @param {Pick<Achado, "tipo" | "veredito" | "linhas">} achado O achado.
@@ -279,7 +314,23 @@ export const fraseDoQueFazer = ({ tipo, veredito, linhas }) => {
   if (veredito === "coluna") return O_QUE_FAZER_COM_A_COLUNA[tipo];
   // Sem nenhuma linha, a segunda leitura do arquivo parou antes de chegar ao achado.
   if (linhas.length === 0) return "Revise essa coluna";
-  return linhas.length === 1 ? "Revise essa linha" : "Revise essas linhas";
+  return mandarRevisar(linhas.length);
+};
+
+/**
+ * Diz o que há acima da tabela ou no próprio cabeçalho, e o que fazer.
+ *
+ * @param {readonly Pick<Achado, "tipo" | "linhas">[]} achados O que há ali, pelo menos um.
+ * @returns {string} Cada tipo com as linhas dele, e a orientação.
+ */
+export const fraseForaDaTabela = (achados) => {
+  const lugares = achados.map(({ tipo, linhas }) =>
+    // Sem nenhuma linha, a segunda leitura do arquivo parou antes de chegar ao achado.
+    linhas.length === 0 ? nomeDoTipo(tipo) : `${nomeDoTipo(tipo)}, ${citarLinhas(linhas)}`,
+  );
+  // Dois tipos podem estar na mesma linha.
+  const { size: quantas } = new Set(achados.flatMap(({ linhas }) => linhas));
+  return `${lugares.join("; ")}.${quantas === 0 ? "" : ` ${mandarRevisar(quantas)}.`}`;
 };
 
 // ---------------------------------------------------------------------------
@@ -549,4 +600,70 @@ export const fraseDoAviso = (aviso, tabela) => {
     AVISOS[aviso.codigo]
   );
   return escrever(aviso, lugarDaTabela(tabela));
+};
+
+// ---------------------------------------------------------------------------
+// OS AVISOS DE UM ARQUIVO
+// ---------------------------------------------------------------------------
+
+// O motor não o dá como aviso: ele está em cada coluna, e uma frase por aba basta.
+const CABECALHO_INCERTO = nadaSePerdeu(
+  "Não dá para saber se a primeira linha é um cabeçalho. Os nomes das colunas foram omitidos, porque podem ser os dados de alguém.",
+);
+
+/**
+ * Explica os avisos em que nada se perdeu.
+ *
+ * @param {readonly AvisoDoMotor[]} avisos Os avisos, com ou sem perda.
+ * @param {TabelaAnalisada | null} tabela A tabela deles; `null` se são do arquivo.
+ * @returns {FraseDoAviso[]} As frases. A do cabeçalho incerto é a primeira, porque explica os nomes
+ *   que faltam na tabela.
+ */
+export const frasesSemPerda = (avisos, tabela) => {
+  const incerto = tabela?.colunas.some(({ nomeOmitido }) => nomeOmitido === "cabecalho-incerto");
+  const frases = avisos.map((aviso) => fraseDoAviso(aviso, tabela)).filter(({ falta }) => !falta);
+  return incerto ? [CABECALHO_INCERTO, ...frases] : frases;
+};
+
+/**
+ * Explica o que faltou ler num arquivo.
+ *
+ * @param {Pick<ItemPlanilha, "tabelas" | "avisos">} item O resultado.
+ * @returns {FraseDoAviso[]} As frases, as das abas primeiro; vazia se ele foi lido inteiro.
+ */
+export const frasesDoQueFaltou = ({ tabelas, avisos }) =>
+  [
+    ...tabelas.flatMap((tabela) => tabela.avisos.map((aviso) => fraseDoAviso(aviso, tabela))),
+    ...avisos.map((aviso) => fraseDoAviso(aviso, null)),
+  ].filter(({ falta }) => falta);
+
+/**
+ * Dá o título da caixa do que faltou ler.
+ *
+ * @param {Pick<ItemPlanilha, "tabelas">} item O resultado.
+ * @returns {string} O título, que no CSV não fala em arquivo com abas.
+ */
+export const tituloDaFalta = ({ tabelas: [primeira] }) =>
+  `Faltou ler uma parte ${primeira && ehDeCsv(primeira) ? "da planilha" : "do arquivo"}`;
+
+/**
+ * Diz o que muda por ter faltado uma parte e, se ela está danificada, o que fazer.
+ *
+ * @param {Pick<ItemPlanilha, "tabelas" | "avisos" | "pessoas">} item O resultado.
+ * @param {boolean} achou Se há algum achado nele.
+ * @returns {string | null} A frase; `null` se não há o que dizer.
+ */
+export const fraseDoEfeitoDaFalta = ({ tabelas, avisos, pessoas }, achou) => {
+  const frases = [];
+  if (pessoas.base !== null) frases.push("Por isso, pode haver mais gente.");
+  else if (!achou) frases.push("Pode haver dados nela.");
+  const danificado = [...tabelas.flatMap((tabela) => tabela.avisos), ...avisos].some(
+    (aviso) =>
+      aviso.codigo === "parte-corrompida" ||
+      (aviso.codigo === "aba-nao-lida" && aviso.motivo === "parte-corrompida"),
+  );
+  if (danificado) {
+    frases.push("Abra o arquivo no Excel ou no LibreOffice, salve uma cópia e analise a cópia.");
+  }
+  return frases.join(" ") || null;
 };

@@ -349,6 +349,12 @@ tbody tr:hover {
   align-items: center;
 }
 
+/* Por que o nome não veio, numa linha própria. */
+.coluna .apoio {
+  flex-basis: 100%;
+  font-weight: 400;
+}
+
 .letra {
   flex: none;
   display: grid;
@@ -426,6 +432,37 @@ details li {
   gap: 0.125rem 0.75rem;
   align-items: flex-start;
   margin: 0;
+}
+
+/* "Ver as linhas", dentro da célula: sem a caixa das outras listas que abrem. */
+.linhas {
+  margin: 0.25rem 0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.linhas summary {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0;
+  font-size: var(--text-7);
+}
+
+.linhas[open] summary {
+  border: 0;
+}
+
+.linhas summary:hover {
+  text-decoration: underline;
+  background: none;
+}
+
+.linhas > .apoio {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
 }
 
 /* Um ou mais avisos numa caixa só. */
@@ -759,6 +796,27 @@ progress:indeterminate::-moz-progress-bar {
 
 .resposta .acoes {
   margin-top: 0.75rem;
+}
+
+/* O que faltou ler, junto do total que muda por causa disso. */
+.falta {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 48rem;
+  margin-top: 0.5rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-medium);
+  background: var(--muted);
+}
+
+.falta ul {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.falta li {
+  margin: 0;
 }
 
 .corpo {

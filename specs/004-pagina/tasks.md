@@ -78,13 +78,13 @@ PR: 2 (4a: recusa, nada encontrado e sem como contar; 4b: total parcial, avisos 
 Entrega: qualquer resultado do motor para um arquivo aparece explicado.
 
 - [x] `telas.js`: o arquivo recusado, nada encontrado e a planilha sem base para contar. — RF-08, RF-12, RF-14
-- [ ] `telas.js`: o total parcial com a caixa do que faltou ler, os avisos em que nada se perdeu e nada encontrado com uma parte não lida. — RF-08, RF-12, RF-15
-- [ ] `telas.js`: as linhas citadas e "Ver as linhas", o dado fora da tabela, o nome omitido, o cabeçalho incerto, as coincidências e os zeros recuperados. — RF-09, RF-11
+- [x] `telas.js`: o total parcial com a caixa do que faltou ler, os avisos em que nada se perdeu e nada encontrado com uma parte não lida. — RF-08, RF-12, RF-15
+- [x] `telas.js`: as linhas citadas e "Ver as linhas", o dado fora da tabela, o nome omitido, o cabeçalho incerto, as coincidências e os zeros recuperados. — RF-09, RF-11
 - [x] `test/navegadores/pagina-analise.navegador.js`: um caso para cada tela da 4a; nomes com marcação, com 5 mil caracteres e com inversão de texto; nenhuma frase chama a planilha de segura. — RF-12, RF-18
-- [ ] `test/navegadores/pagina-analise.navegador.js`: um caso para cada tela da 4b, com a mesma conferência das frases. — RF-12, RF-15
+- [x] `test/navegadores/pagina-analise.navegador.js`: um caso para cada tela da 4b, com a mesma conferência das frases. — RF-12, RF-15
 - [x] Arquivo recusado, nada encontrado, só CNPJ e só CPF mascarado iguais ao desenho de referência. — RNF-06, RNF-11
-- [ ] Nada encontrado com parte não lida, total parcial, muitas linhas citadas e cabeçalho incerto iguais ao desenho de referência. — RNF-06, RNF-11
-- [ ] Portão.
+- [x] Nada encontrado com parte não lida, total parcial, muitas linhas citadas e cabeçalho incerto iguais ao desenho de referência. — RNF-06, RNF-11
+- [x] Portão: verde em 2026-12-25, com 1780 testes no Node e 288 nos três navegadores.
 
 ## Etapa 5 — Vários arquivos
 
