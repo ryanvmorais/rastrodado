@@ -136,6 +136,84 @@ const PLANTADA = arquivo(
   ),
 );
 
+// As que a página explica, em vez de contar pessoas.
+const VAZIA = arquivo("vazia.csv", "");
+const EMPRESAS = arquivo("empresas.csv", `Empresa;CNPJ\r\nUma;${montarCnpjs(1)[0]}\r\n`);
+const SERVIDORES = arquivo(
+  "servidores.csv",
+  "Matrícula;CPF\r\n7001;***.201.301-**\r\n7002;***.202.302-**\r\n",
+);
+const ESTOQUE = arquivo("estoque.csv", "Produto;Preço\r\nLápis;3,90\r\n");
+
+const DADOS_DO_ESTOQUE = montarFolha(linha(1, ["Produto", "Marca"]) + linha(2, ["Lápis", "Boa"]));
+const ESTOQUE_COMENTADO = arquivo(
+  "comentado.xlsx",
+  montarZip(
+    partesComAbas([
+      {
+        nome: "Loja",
+        conteudo: DADOS_DO_ESTOQUE,
+        relacoes: [{ tipo: "comments", alvo: "../comments1.xml" }],
+      },
+    ]),
+  ),
+);
+const ESTOQUE_EM_ABAS = arquivo(
+  "abas.xlsx",
+  montarZip(
+    partesComAbas([
+      { nome: "Loja", conteudo: DADOS_DO_ESTOQUE },
+      { nome: "Depósito", conteudo: DADOS_DO_ESTOQUE },
+    ]),
+  ),
+);
+const ESTOQUE_OCULTO = arquivo(
+  "oculto.xlsx",
+  montarZip(
+    partesComAbas([
+      {
+        nome: "Painel",
+        conteudo: "<chartsheet/>",
+        tipo: "chartsheet",
+        parte: "xl/chartsheets/sheet1.xml",
+      },
+      { nome: "Depósito", conteudo: DADOS_DO_ESTOQUE, estado: "hidden" },
+    ]),
+  ),
+);
+
+// Nomes feitos para virar marcação, quebrar o leiaute ou trocar de lugar o texto em volta. O
+// arquivo do computador não chega a tanto: o nome dele tem menos de 300 caracteres.
+const MARCACAO = "<img src=x onerror=alert(1)>";
+const MARCACAO_NO_XML = "&lt;img src=x onerror=alert(1)&gt;";
+const INVERTIDO = "Ven\u{202E}das";
+const ENORME = "x".repeat(5_000);
+const NOME_HOSTIL = `${MARCACAO}${INVERTIDO}${"x".repeat(250)}`;
+const HOSTIL = arquivo(
+  `${NOME_HOSTIL}.xlsx`,
+  montarZip(
+    partesComAbas(
+      [MARCACAO_NO_XML, INVERTIDO, ENORME].map((nome) => ({
+        nome,
+        conteudo: montarFolha(
+          linha(1, [MARCACAO_NO_XML, INVERTIDO, ENORME, `${ENORME}2`]) +
+            linha(2, ["ok", "ok", pontuarCpf(CPFS[0] ?? ""), "ok"]),
+        ),
+      })),
+    ),
+  ),
+);
+
+// O que a tela diz quando nada foi achado, escrito aqui de novo.
+const NADA = "Nenhum CPF, CNPJ, e-mail ou telefone encontrado";
+const PROCURADOS = [
+  "São os quatro dados que a página procura.",
+  "Nome, endereço, data de nascimento, RG, cartão, dado de saúde e outros não são procurados. Uma planilha sem achados ainda pode ter dado pessoal.",
+];
+
+// Nenhuma tela pode dizer isto da planilha.
+const CHAMA_DE_SEGURA = /segur[ao]|limp[ao]|livre|sem dados? pessoa/i;
+
 // ---------------------------------------------------------------------------
 // O QUE RODA DENTRO DA PÁGINA
 // ---------------------------------------------------------------------------
@@ -341,6 +419,26 @@ const avisarFalha = (pagina, qual) =>
  */
 const lerFoco = (pagina) =>
   pagina.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).innerText);
+
+/**
+ * Confere, em cada largura, que nada passa da borda direita da página.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<void>} Quando todas foram conferidas.
+ */
+const conferirLarguras = async (pagina) => {
+  for (const width of LARGURAS) {
+    await pagina.setViewportSize({ width, height: 800 });
+    // O `overflow-x: clip` do corpo esconderia a sobra: cada elemento é medido.
+    const sobras = await pagina.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((no) => !no.closest(".oculto-visual"))
+        .filter((no) => no.getBoundingClientRect().right > document.documentElement.clientWidth)
+        .map((no) => no.outerHTML.slice(0, 80)),
+    );
+    assert.deepEqual(sobras, [], `a ${width} px`);
+  }
+};
 
 /**
  * Espera um título e confere que é o único à vista.
@@ -747,43 +845,98 @@ for (const { nome, motor } of NAVEGADORES) {
       }
     });
 
-    for (const [
-      caso,
-      planilha,
-      titulo,
-      frase,
-      dados,
-    ] of /** @type {[string, Arquivo, string, string, string[]][]} */ ([
-      [
-        "um arquivo recusado",
-        arquivo("vazia.csv", ""),
-        "vazia.csv não foi lido",
-        "O arquivo está vazio.",
-        [],
-      ],
-      [
-        "só CNPJ",
-        arquivo("empresas.csv", `Empresa;CNPJ\r\nUma;${montarCnpjs(1)[0]}\r\n`),
-        "Não há como contar as pessoas",
-        "Só foram encontrados CNPJs, que identificam empresas.",
-        ["CNPJ"],
-      ],
-      [
-        "nada encontrado",
-        arquivo("estoque.csv", "Produto;Preço\r\nLápis;3,90\r\n"),
-        "Nenhum CPF, CNPJ, e-mail ou telefone encontrado",
-        "São os quatro dados que a página procura.",
-        [],
-      ],
-    ])) {
+    for (const { caso, planilha, titulo, textos, abas = [], listas = [], dados = [], botoes } of [
+      {
+        caso: "um arquivo recusado",
+        planilha: VAZIA,
+        titulo: "vazia.csv não foi lido",
+        textos: ["O arquivo está vazio.", "Confira se é o arquivo certo."],
+        botoes: ["Escolher outra planilha"],
+      },
+      {
+        caso: "só CNPJ",
+        planilha: EMPRESAS,
+        titulo: "Não há como contar as pessoas",
+        textos: ["empresas.csv", "Só foram encontrados CNPJs, que identificam empresas."],
+        listas: ["1 coluna sem os dados procurados"],
+        dados: ["CNPJ"],
+      },
+      {
+        caso: "só CPF mascarado",
+        planilha: SERVIDORES,
+        titulo: "Não há como contar as pessoas",
+        textos: [
+          "servidores.csv",
+          "Os CPFs estão com uma parte escondida, e a parte visível não basta para saber se dois são da mesma pessoa.",
+        ],
+        listas: ["1 coluna sem os dados procurados"],
+        dados: ["CPF mascarado"],
+      },
+      {
+        caso: "nada encontrado",
+        planilha: ESTOQUE,
+        titulo: NADA,
+        textos: ["estoque.csv", ...PROCURADOS],
+        listas: ["2 colunas sem os dados procurados"],
+      },
+      {
+        // Sem o quadro da aba: a faixa já respondeu por ela.
+        caso: "nada encontrado numa aba só, com um aviso",
+        planilha: ESTOQUE_COMENTADO,
+        titulo: NADA,
+        textos: [
+          "comentado.xlsx",
+          ...PROCURADOS,
+          "Esta aba tem comentários, que não são lidos. Só as células são.",
+        ],
+        listas: ["2 colunas sem os dados procurados"],
+      },
+      {
+        caso: "nada encontrado em duas abas",
+        planilha: ESTOQUE_EM_ABAS,
+        titulo: NADA,
+        textos: ["abas.xlsx", ...PROCURADOS],
+        abas: ["Aba Loja", "Aba Depósito"],
+        listas: ["2 colunas sem os dados procurados", "2 colunas sem os dados procurados"],
+      },
+      {
+        caso: "nada encontrado na única aba com células, que está oculta",
+        planilha: ESTOQUE_OCULTO,
+        titulo: NADA,
+        textos: [
+          "oculto.xlsx",
+          ...PROCURADOS,
+          "A aba 1 é só um gráfico e não tem células para ler.",
+        ],
+        abas: ["Aba Depósito"],
+        listas: ["2 colunas sem os dados procurados"],
+      },
+    ]) {
       it(`explica: ${caso}`, async (t) => {
-        const { pagina } = await abrir(t);
+        const { pagina, erros } = await abrir(t);
         await soltar(pagina, "footer", planilha);
         await esperarTitulo(pagina, titulo);
-        assert.ok(await pagina.getByText(frase, { exact: true }).isVisible());
-        assert.deepEqual(await pagina.locator("#tela .dado").allInnerTexts(), dados);
+        const tela = pagina.locator("#tela");
+        assert.deepEqual(await tela.locator("p").allInnerTexts(), textos);
+        assert.deepEqual(await tela.locator("h2").allInnerTexts(), abas);
+        assert.deepEqual(await tela.locator("summary").allInnerTexts(), listas);
+        assert.deepEqual(await tela.locator(".dado").allInnerTexts(), dados);
+        assert.deepEqual(
+          await tela.locator("button, a").allInnerTexts(),
+          botoes ?? ["Copiar resumo", "Analisar outros"],
+        );
+        assert.doesNotMatch((await tela.textContent()) ?? "", CHAMA_DE_SEGURA);
+        assert.deepEqual(erros, []);
       });
     }
+
+    it("de uma recusa, a pessoa escolhe outra planilha", async (t) => {
+      const { pagina } = await abrir(t);
+      await soltar(pagina, "footer", VAZIA);
+      await esperarTitulo(pagina, "vazia.csv não foi lido");
+      await escolher(pagina, "Escolher outra planilha", OUTRA);
+      await esperarTitulo(pagina, "1 pessoa");
+    });
 
     it("nenhum valor da planilha aparece na página, no título nem no endereço", async (t) => {
       // Controle: o leitor entrega todos eles.
@@ -866,11 +1019,15 @@ for (const { nome, motor } of NAVEGADORES) {
         titulo,
         preparar,
         quedas,
-      ] of /** @type {[string, string, (pagina: Page) => Promise<unknown>, number][]} */ ([
+        planilha = CLIENTES,
+      ] of /** @type {[string, string, (pagina: Page) => Promise<unknown>, number, Arquivo?][]} */ ([
         ["a espera", "Analisando 1 arquivo", segurarPedidos, 0],
         ["o resultado", "3 pessoas", async () => {}, 0],
         ["a falha", "A análise não terminou", segurarPedidos, 1],
         ["o pedido para recarregar", "A análise não terminou", segurarPedidos, 2],
+        ["a recusa", "vazia.csv não foi lido", async () => {}, 0, VAZIA],
+        ["nada encontrado", NADA, async () => {}, 0, ESTOQUE],
+        ["sem como contar", "Não há como contar as pessoas", async () => {}, 0, SERVIDORES],
       ])) {
         it(`o axe não acha falha: ${tela} (${colorScheme})`, async (t) => {
           const { pagina } = await abrir(
@@ -882,7 +1039,7 @@ for (const { nome, motor } of NAVEGADORES) {
             // Parado: no meio da animação de abrir a lista, o texto ainda está transparente.
             { colorScheme, reducedMotion: "reduce" },
           );
-          await soltar(pagina, "footer", CLIENTES);
+          await soltar(pagina, "footer", planilha);
           for (let queda = 0; queda < quedas; queda++) {
             // Depois da primeira falha, a segunda análise vai para o worker de reserva.
             if (queda > 0) await pagina.getByRole("button", { name: "Tentar de novo" }).click();
@@ -915,24 +1072,35 @@ for (const { nome, motor } of NAVEGADORES) {
       }
     }
 
-    it("um nome enorme não faz a página rolar para o lado", async (t) => {
-      const enorme = "x".repeat(300);
-      const { pagina } = await abrir(t);
-      const { buffer } = arquivo("", `${enorme};${enorme}2\r\n${pontuarCpf(CPFS[0] ?? "")};ok\r\n`);
-      await soltar(pagina, "footer", { ...OUTRA, name: `${enorme}.csv`, buffer });
+    it("um nome hostil aparece como texto comum, sem quebrar o leiaute", async (t) => {
+      const { pagina, erros } = await abrir(t);
+      const tela = pagina.locator("#tela");
+      const cortado = `${ENORME.slice(0, 120)}…`;
+
+      await soltar(pagina, "footer", HOSTIL);
       await esperarTitulo(pagina, "1 pessoa");
-      await pagina.locator("summary").click();
-      for (const width of LARGURAS) {
-        await pagina.setViewportSize({ width, height: 800 });
-        // O `overflow-x: clip` do corpo esconderia a sobra: cada elemento é medido.
-        const sobras = await pagina.evaluate(() =>
-          [...document.querySelectorAll("body *")]
-            .filter((no) => !no.closest(".oculto-visual"))
-            .filter((no) => no.getBoundingClientRect().right > document.documentElement.clientWidth)
-            .map((no) => no.outerHTML.slice(0, 80)),
-        );
-        assert.deepEqual(sobras, [], `a ${width} px`);
-      }
+      assert.deepEqual(await tela.locator("h2").allInnerTexts(), [
+        `Aba ${MARCACAO}`,
+        "Aba Vendas",
+        `Aba ${cortado}`,
+      ]);
+      await tela.locator("summary").first().click();
+      assert.deepEqual(await tela.locator(".aba").first().locator(".coluna bdi").allInnerTexts(), [
+        cortado,
+        MARCACAO,
+        "Vendas",
+        cortado,
+      ]);
+      await conferirLarguras(pagina);
+
+      // O nome do arquivo também é o título da recusa.
+      await soltar(pagina, "footer", { ...VAZIA, name: HOSTIL.name });
+      const naRecusa = `${`${MARCACAO}Vendas${ENORME}`.slice(0, 120)}…`;
+      await esperarTitulo(pagina, `${naRecusa} não foi lido`);
+      await conferirLarguras(pagina);
+
+      assert.equal(await tela.locator("img").count(), 0);
+      assert.deepEqual(erros, []);
     });
   });
 }
