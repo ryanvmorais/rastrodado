@@ -46,6 +46,8 @@ import { prepararNome } from "./nomes-de-fora.js";
  * @typedef {object} Acoes
  * @property {() => void} escolher Abre a janela de escolha de arquivos.
  * @property {() => void} recomecar Volta ao começo da página.
+ * @property {() => void} cancelar Para a análise em curso e volta ao começo.
+ * @property {() => void} repetir Analisa de novo os mesmos arquivos.
  */
 
 // ---------------------------------------------------------------------------
@@ -68,7 +70,7 @@ const montarFaixaInteira = (...conteudo) =>
 /**
  * Monta a fileira de botões do fim da faixa.
  *
- * @param {HTMLButtonElement[]} botoes Os botões.
+ * @param {HTMLElement[]} botoes Os botões ou o link que tem a forma de um.
  * @returns {HTMLElement} A fileira.
  */
 const montarBotoes = (...botoes) => criar("div", { class: "acoes" }, ...botoes);
@@ -317,18 +319,19 @@ const montarConta = (item, achados) => {
  * Monta a tela de um arquivo em análise. Não há medida do andamento: a barra só se move.
  *
  * @param {string} nome O nome do arquivo.
+ * @param {Acoes} acoes O que os botões fazem.
  * @returns {HTMLElement[]} A tela.
  */
-export const telaDaEspera = (nome) => [
+export const telaDaEspera = (nome, acoes) => [
   montarFaixaInteira(
     criar("h1", {}, "Analisando 1 arquivo"),
     criar(
       "div",
-      { class: "espera", role: "status" },
+      { class: "espera" },
       criar("p", { class: "abre" }, "Lendo ", criarNome(nome)),
       criar("progress", { "aria-label": "Análise em andamento" }),
     ),
-    montarBotoes(criarBotao("Cancelar", null, "outline")),
+    montarBotoes(criarBotao("Cancelar", acoes.cancelar, "outline")),
   ),
 ];
 
@@ -398,9 +401,11 @@ export const telaDaRecusa = (nome, motivo, acoes) => {
  *
  * @param {string} nome O nome do arquivo.
  * @param {Acoes} acoes O que os botões fazem.
+ * @param {HTMLElement | null} recarregar O link que recarrega a página, se não há como tentar de
+ *   novo; `null` se há. Ele vem pronto do HTML, porque nenhum link nasce no código (ADR-6).
  * @returns {HTMLElement[]} A tela, sem nada do que já tinha sido lido.
  */
-export const telaDaFalha = (nome, acoes) => [
+export const telaDaFalha = (nome, acoes, recarregar) => [
   montarFaixaInteira(
     criar("h1", {}, "A análise não terminou"),
     criar(
@@ -413,8 +418,15 @@ export const telaDaFalha = (nome, acoes) => [
     criar(
       "p",
       {},
-      "Feche outras abas e tente de novo. Numa planilha muito grande, use o computador.",
+      recarregar
+        ? "Recarregue a página para analisar outra planilha."
+        : "Feche outras abas e tente de novo. Numa planilha muito grande, use o computador.",
     ),
-    montarBotoes(criarBotao("Escolher outra planilha", acoes.escolher)),
+    recarregar
+      ? montarBotoes(recarregar)
+      : montarBotoes(
+          criarBotao("Tentar de novo", acoes.repetir),
+          criarBotao("Escolher outra planilha", acoes.escolher, "outline"),
+        ),
   ),
 ];

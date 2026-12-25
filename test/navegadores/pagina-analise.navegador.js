@@ -1,5 +1,6 @@
 /**
- * @file A página analisando uma planilha no Chromium, no Firefox e no WebKit: da escolha ao total.
+ * @file A página analisando uma planilha no Chromium, no Firefox e no WebKit: da escolha ao total,
+ * o cancelamento e a falha.
  *
  * Confere o que a pessoa vê e, principalmente, o que não pode acontecer: um pedido depois de a
  * página abrir, um envio feito de dentro do worker, um valor da planilha na tela.
@@ -25,7 +26,7 @@ import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/
 /** @import { RequestListener, Server } from "node:http" */
 /** @import { AddressInfo } from "node:net" */
 /** @import { TestContext } from "node:test" */
-/** @import { Browser, BrowserContextOptions, Page } from "playwright" */
+/** @import { Browser, BrowserContextOptions, Page, Worker as WorkerAberto } from "playwright" */
 
 /** @typedef {{ name: string, mimeType: string, buffer: Buffer }} Arquivo */
 
@@ -42,6 +43,17 @@ const SEGURADAS = "mensagensSeguradas";
 
 // Onde ela guarda os workers que criou.
 const WORKERS = "workersCriados";
+
+// Onde um worker, depois do `prenderLeitura`, anota os arquivos que começou a ler e se ainda prende
+// os dois que não acabam.
+const LIDOS = "arquivosLidos";
+const PRENDE = "prendeALeitura";
+
+// Uma tela que não vem falha logo: nenhuma destas planilhas leva um segundo.
+const PRAZO_DA_TELA = 10_000;
+
+// Mais do que o segundo que a página dá à leitura cancelada para parar.
+const DEPOIS_DO_PRAZO = 1_500;
 
 // ---------------------------------------------------------------------------
 // AS PLANILHAS
@@ -79,6 +91,11 @@ const CLIENTES = arquivo(
 
 // Uma pessoa só, para o total não se confundir com o da primeira.
 const OUTRA = arquivo("outra.csv", `Documento\r\n${pontuarCpf(CPFS[3] ?? "")}\r\n`);
+
+// As mesmas três pessoas, em arquivos cuja leitura não acaba: o `prenderLeitura` os reconhece pelo
+// nome.
+const SEM_FIM = { ...CLIENTES, name: "sem-fim.csv" };
+const PRESA = { ...CLIENTES, name: "presa.csv" };
 
 /**
  * Escreve uma linha de uma aba.
@@ -215,6 +232,117 @@ const entregarPedidos = (pagina) =>
   }, SEGURADAS);
 
 /**
+ * Faz um worker nunca acabar de ler dois arquivos, e anotar o nome de cada um que começa a ler.
+ *
+ * O `sem-fim.csv` entrega uma linha atrás da outra, sem nenhuma pausa: o worker só ouve a página se
+ * a leitura ceder a vez. O `presa.csv` nunca entrega nada, e a leitura dele não tem como parar.
+ *
+ * @param {WorkerAberto} worker O worker, já carregado.
+ * @returns {Promise<void>} Quando estiver pronto.
+ */
+const prenderLeitura = (worker) =>
+  worker.evaluate(
+    ({ onde, prende }) => {
+      /** @type {string[]} */
+      const lidos = [];
+      Reflect.set(globalThis, onde, lidos);
+      Reflect.set(globalThis, prende, true);
+      const ler = Blob.prototype.stream;
+      // Uma `function`, e não uma seta: o `this` é o arquivo que está sendo lido.
+      Blob.prototype.stream = function () {
+        const nome = this instanceof File ? this.name : "";
+        if (nome && lidos.at(-1) !== nome) lidos.push(nome);
+        const presa = Reflect.get(globalThis, prende) && nome;
+        if (presa === "presa.csv") return new ReadableStream();
+        if (presa !== "sem-fim.csv") return ler.call(this);
+        const linha = new TextEncoder().encode("um;dois\r\n");
+        return new ReadableStream({ pull: (controle) => controle.enqueue(linha.slice()) });
+      };
+    },
+    { onde: LIDOS, prende: PRENDE },
+  );
+
+/**
+ * Prepara os dois workers com o `prenderLeitura` e descobre qual deles trabalha: o Firefox não os
+ * lista na ordem em que a página os criou.
+ *
+ * @param {Page} pagina A página, com os dois já carregados; no fim, mostra o resultado de `OUTRA`.
+ * @returns {Promise<{ emUso: WorkerAberto, reserva: WorkerAberto }>} O que trabalha e o de reserva.
+ */
+const separarWorkers = async (pagina) => {
+  const [um, outro, ...demais] = pagina.workers();
+  assert.ok(um && outro && demais.length === 0);
+  await prenderLeitura(um);
+  await prenderLeitura(outro);
+  await soltar(pagina, "footer", OUTRA);
+  await esperarTitulo(pagina, "1 pessoa");
+  return (await lerNomes(um)).length > 0
+    ? { emUso: um, reserva: outro }
+    : { emUso: outro, reserva: um };
+};
+
+/**
+ * Espera o worker começar a ler um arquivo.
+ *
+ * @param {WorkerAberto} worker O worker, depois do `prenderLeitura`.
+ * @param {string} nome O nome do arquivo.
+ * @returns {Promise<void>} Quando a leitura começou.
+ */
+const esperarLeitura = async (worker, nome) => {
+  const prazo = Date.now() + PRAZO_DA_TELA;
+  while ((await lerNomes(worker)).at(-1) !== nome) {
+    assert.ok(Date.now() < prazo, `o worker não começou a ler ${nome}`);
+  }
+};
+
+/**
+ * Lista os arquivos que o worker começou a ler. O motor abre o mesmo arquivo várias vezes seguidas,
+ * e elas contam como uma.
+ *
+ * @param {WorkerAberto} worker O worker, depois do `prenderLeitura`.
+ * @returns {Promise<string[]>} Os nomes, na ordem.
+ */
+const lerNomes = (worker) => worker.evaluate((onde) => Reflect.get(globalThis, onde), LIDOS);
+
+/**
+ * Provoca, dentro do worker, um erro que ninguém trata.
+ *
+ * @param {WorkerAberto} worker O worker.
+ * @returns {Promise<void>} Quando o erro foi marcado para acontecer.
+ */
+const derrubar = (worker) =>
+  worker.evaluate(() => {
+    setTimeout(() => {
+      throw new Error("falha provocada");
+    });
+  });
+
+/**
+ * Avisa a página de que um worker falhou, como o navegador avisaria.
+ *
+ * @param {Page} pagina A página, aberta com o `segurarPedidos`.
+ * @param {number} qual O worker, na ordem em que a página os criou.
+ * @returns {Promise<void>} Quando ela foi avisada.
+ */
+const avisarFalha = (pagina, qual) =>
+  pagina.evaluate(
+    ({ onde, posicao }) => {
+      const workers = /** @type {Worker[]} */ (Reflect.get(globalThis, onde));
+      workers[posicao]?.dispatchEvent(new ErrorEvent("error", { cancelable: true }));
+    },
+    { onde: WORKERS, posicao: qual },
+  );
+
+/**
+ * Diz onde está o foco.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<string>} O texto do elemento.
+ */
+const lerFoco = (pagina) =>
+  pagina.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).innerText);
+
+/**
  * Espera um título e confere que é o único à vista.
  *
  * @param {Page} pagina A página.
@@ -276,22 +404,29 @@ for (const { nome, motor } of NAVEGADORES) {
      * @param {(pagina: Page) => Promise<unknown>} [preparar] O que fazer antes de abrir.
      * @param {BrowserContextOptions} [opcoes] O tema e a largura.
      * @param {string} [onde=endereco] O endereço, se não é o da página como ela é.
+     * @param {"networkidle" | "load"} [ate="networkidle"] Quando ela conta como aberta; com `load`,
+     *   os workers ainda podem estar carregando.
      * @returns {Promise<{ pagina: Page, erros: string[] }>} A página e o que ela escreveu no
      *   console.
      */
-    const abrir = async (t, preparar = async () => {}, opcoes = {}, onde = endereco) => {
+    const abrir = async (
+      t,
+      preparar = async () => {},
+      opcoes = {},
+      onde = endereco,
+      ate = "networkidle",
+    ) => {
       pedidos = [];
       const sessao = await navegador.newContext(opcoes);
       t.after(() => sessao.close());
-      // Uma tela que não vem falha logo: nenhuma destas planilhas leva um segundo.
-      sessao.setDefaultTimeout(10_000);
+      sessao.setDefaultTimeout(PRAZO_DA_TELA);
       const pagina = await sessao.newPage();
       /** @type {string[]} */
       const erros = [];
       pagina.on("console", (msg) => erros.push(msg.text()));
       pagina.on("pageerror", (erro) => erros.push(erro.message));
       await preparar(pagina);
-      await pagina.goto(onde, { waitUntil: "networkidle" });
+      await pagina.goto(onde, { waitUntil: ate });
       return { pagina, erros };
     };
 
@@ -404,18 +539,212 @@ for (const { nome, motor } of NAVEGADORES) {
     it("um worker que falha dá lugar ao outro, sem mostrar um resultado", async (t) => {
       const { pagina } = await abrir(t, segurarPedidos);
       await soltar(pagina, "footer", CLIENTES);
-      await pagina.evaluate((onde) => {
-        const [worker] = /** @type {Worker[]} */ (Reflect.get(globalThis, onde));
-        // Duas vezes: o segundo aviso do mesmo worker não pode levar embora o de reserva.
-        for (let i = 0; i < 2; i++)
-          worker?.dispatchEvent(new ErrorEvent("error", { cancelable: true }));
-      }, WORKERS);
+      // Duas vezes: o segundo aviso do mesmo worker não pode levar embora o de reserva.
+      await avisarFalha(pagina, 0);
+      await avisarFalha(pagina, 0);
       await esperarTitulo(pagina, "A análise não terminou");
       await entregarPedidos(pagina);
 
       await escolher(pagina, "Escolher outra planilha", OUTRA);
       assert.equal(await entregarPedidos(pagina), 1);
       await esperarTitulo(pagina, "1 pessoa");
+    });
+
+    it("cancelar para a leitura na hora, com e sem internet, e o worker continua", async (t) => {
+      // Com o relógio do teste, o prazo do worker passa sem ninguém esperar por ele.
+      const { pagina, erros } = await abrir(t, (nova) => nova.clock.install());
+      const { emUso } = await separarWorkers(pagina);
+      pedidos = [];
+
+      for (const semInternet of [false, true]) {
+        await pagina.context().setOffline(semInternet);
+        await soltar(pagina, "footer", SEM_FIM);
+        await esperarTitulo(pagina, "Analisando 1 arquivo");
+        await esperarLeitura(emUso, SEM_FIM.name);
+        await pagina.getByRole("button", { name: "Cancelar" }).click();
+        await esperarTitulo(pagina, COMECO);
+        assert.equal(await pagina.locator("#tela").innerHTML(), "");
+
+        await soltar(pagina, "footer", CLIENTES);
+        await esperarTitulo(pagina, "3 pessoas");
+        // Vencido o prazo, os dois continuam: a leitura parou sozinha.
+        await pagina.clock.fastForward(DEPOIS_DO_PRAZO);
+        assert.equal(pagina.workers().length, 2);
+        assert.deepEqual((await lerNomes(emUso)).slice(-2), [SEM_FIM.name, CLIENTES.name]);
+      }
+      assert.deepEqual(pedidos, []);
+      assert.deepEqual(erros, []);
+    });
+
+    it("a leitura que não para é encerrada em 1 segundo, e o de reserva assume", async (t) => {
+      const { pagina } = await abrir(t, (nova) => nova.clock.install());
+      const { emUso, reserva } = await separarWorkers(pagina);
+      const cancelar = pagina.getByRole("button", { name: "Cancelar" });
+
+      await soltar(pagina, "footer", PRESA);
+      await esperarLeitura(emUso, PRESA.name);
+      await cancelar.click();
+      // A tela volta sem esperar o worker.
+      await esperarTitulo(pagina, COMECO);
+      // A que é pedida antes do prazo espera por ele; cancelada, não chega a worker nenhum.
+      await soltar(pagina, "footer", CLIENTES);
+      await cancelar.click();
+      assert.equal(pagina.workers().length, 2);
+      await pagina.clock.fastForward(DEPOIS_DO_PRAZO);
+      await soltar(pagina, "footer", OUTRA);
+      await esperarTitulo(pagina, "1 pessoa");
+      assert.equal(pagina.workers().length, 1);
+      assert.deepEqual(await lerNomes(reserva), [OUTRA.name]);
+
+      // Agora no de reserva, e a que espera não é cancelada: vencido o prazo, não há quem a leia.
+      await soltar(pagina, "footer", PRESA);
+      await esperarLeitura(reserva, PRESA.name);
+      await cancelar.click();
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "Analisando 1 arquivo");
+      await pagina.clock.fastForward(DEPOIS_DO_PRAZO);
+      await esperarTitulo(pagina, "A análise não terminou");
+      assert.ok(await pagina.getByRole("link", { name: "Recarregar a página" }).isVisible());
+    });
+
+    it("cancelar antes de o worker carregar não o encerra", async (t) => {
+      /** @type {(() => void)[]} */
+      const retidos = [];
+      let demora = true;
+      // A mesma página, numa conexão em que os módulos do worker demoram.
+      const lenta = await abrirServidor(t, (pedido, resposta) => {
+        const entregar = () => servidor.emit("request", pedido, resposta);
+        if (demora && pedido.url === "/js/pagina/trabalhador.js") retidos.push(entregar);
+        else entregar();
+      });
+      const { pagina } = await abrir(t, (nova) => nova.clock.install(), {}, lenta, "load");
+      await soltar(pagina, "footer", CLIENTES);
+      await pagina.getByRole("button", { name: "Cancelar" }).click();
+      await pagina.clock.fastForward(DEPOIS_DO_PRAZO);
+      await soltar(pagina, "footer", OUTRA);
+      await esperarTitulo(pagina, "Analisando 1 arquivo");
+
+      // Pelo menos um: o navegador pode segurar o segundo pedido até o primeiro ser respondido.
+      assert.ok(retidos.length > 0);
+      demora = false;
+      for (const entregar of retidos) entregar();
+      await esperarTitulo(pagina, "1 pessoa");
+      await pagina.clock.fastForward(DEPOIS_DO_PRAZO);
+      assert.equal(pagina.workers().length, 2);
+    });
+
+    it("a falha deixa tentar de novo e, sem nenhum worker, pede para recarregar", async (t) => {
+      const { pagina, erros } = await abrir(t);
+      const { emUso, reserva } = await separarWorkers(pagina);
+      /**
+       * @param {boolean} prende Se a leitura do `presa.csv` não acaba no de reserva.
+       * @returns {Promise<unknown>} Quando estiver trocado.
+       */
+      const prenderNaReserva = (prende) =>
+        reserva.evaluate(({ onde, valor }) => Reflect.set(globalThis, onde, valor), {
+          onde: PRENDE,
+          valor: prende,
+        });
+      await prenderNaReserva(false);
+      // Quem assume já tinha carregado: a troca também funciona sem internet.
+      await pagina.context().setOffline(true);
+
+      await soltar(pagina, "footer", PRESA);
+      await esperarLeitura(emUso, PRESA.name);
+      await derrubar(emUso);
+      await esperarTitulo(pagina, "A análise não terminou");
+      const tela = pagina.locator("#tela");
+      assert.deepEqual(await tela.locator("p").allInnerTexts(), [
+        "O navegador parou a leitura de presa.csv antes do fim. O que já tinha sido lido não é mostrado, porque estaria incompleto.",
+        "Feche outras abas e tente de novo. Numa planilha muito grande, use o computador.",
+      ]);
+      assert.deepEqual(await tela.locator("button, a").allInnerTexts(), [
+        "Tentar de novo",
+        "Escolher outra planilha",
+      ]);
+
+      // O mesmo arquivo, agora no de reserva, que o lê até o fim.
+      await pagina.getByRole("button", { name: "Tentar de novo" }).click();
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.equal(await tela.locator(".faixa bdi").innerText(), "presa.csv");
+
+      await prenderNaReserva(true);
+      await soltar(pagina, "footer", PRESA);
+      await esperarTitulo(pagina, "Analisando 1 arquivo");
+      await derrubar(reserva);
+      await esperarTitulo(pagina, "A análise não terminou");
+      assert.equal(
+        await tela.locator("p").last().innerText(),
+        "Recarregue a página para analisar outra planilha.",
+      );
+      assert.deepEqual(await tela.locator("button, a").allInnerTexts(), ["Recarregar a página"]);
+      assert.deepEqual(erros, []);
+
+      // Um arquivo solto agora não tem quem o leia, e a mesma tela o diz.
+      await soltar(pagina, "footer", OUTRA);
+      await tela.getByText("a leitura de outra.csv").waitFor();
+
+      await pagina.context().setOffline(false);
+      await pagina.getByRole("link", { name: "Recarregar a página" }).click();
+      await esperarTitulo(pagina, COMECO);
+      await pagina.waitForLoadState("networkidle");
+      await soltar(pagina, "footer", OUTRA);
+      await esperarTitulo(pagina, "1 pessoa");
+    });
+
+    it("leva o foco à tela nova e diz ao leitor de tela o que houve", async (t) => {
+      const { pagina } = await abrir(t, segurarPedidos);
+      const anuncio = pagina.getByRole("status");
+      // A região já existe, vazia: uma criada com o texto dentro nem sempre é lida.
+      assert.equal(await anuncio.innerText(), "");
+
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "Analisando 1 arquivo");
+      assert.equal(await lerFoco(pagina), "Analisando 1 arquivo");
+      assert.equal(await anuncio.innerText(), "Lendo clientes.csv");
+      const contorno = await pagina
+        .locator("h1:visible")
+        .evaluate((no) => getComputedStyle(no).outlineStyle);
+      assert.equal(contorno, "none");
+
+      // O Tab sai do título para o primeiro botão da tela.
+      await pagina.keyboard.press("Tab");
+      assert.equal(await lerFoco(pagina), "Cancelar");
+      await pagina.keyboard.press("Enter");
+      await esperarTitulo(pagina, COMECO);
+      assert.equal(await lerFoco(pagina), "Escolher planilhas");
+      assert.equal(await anuncio.innerText(), "Análise cancelada");
+      // A análise e o cancelamento dela.
+      assert.equal(await entregarPedidos(pagina), 2);
+
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "Analisando 1 arquivo");
+      // O pedido só sai depois de o worker dizer que parou.
+      const prazo = Date.now() + PRAZO_DA_TELA;
+      while ((await entregarPedidos(pagina)) === 0) assert.ok(Date.now() < prazo);
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.equal(await lerFoco(pagina), "3 pessoas");
+      assert.equal(await anuncio.innerText(), "Análise terminada");
+
+      await pagina.getByRole("button", { name: "Analisar outros" }).click();
+      assert.equal(await lerFoco(pagina), "Escolher planilhas");
+      assert.equal(await anuncio.innerText(), "");
+    });
+
+    it("o fim da análise não tira o foco de quem já foi para outro lugar", async (t) => {
+      const { pagina } = await abrir(t, segurarPedidos);
+      for (const [titulo, frase, acabar] of /** @type {const} */ ([
+        ["3 pessoas", "Análise terminada", () => entregarPedidos(pagina)],
+        ["A análise não terminou", "Análise interrompida", () => avisarFalha(pagina, 0)],
+      ])) {
+        await soltar(pagina, "footer", CLIENTES);
+        await esperarTitulo(pagina, "Analisando 1 arquivo");
+        await pagina.locator("header a").first().focus();
+        await acabar();
+        await esperarTitulo(pagina, titulo);
+        assert.equal(await lerFoco(pagina), "Rastrodado");
+        assert.equal(await pagina.getByRole("status").innerText(), frase);
+      }
     });
 
     for (const [
@@ -532,9 +861,16 @@ for (const { nome, motor } of NAVEGADORES) {
     });
 
     for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
-      for (const [tela, titulo, preparar] of /** @type {const} */ ([
-        ["a espera", "Analisando 1 arquivo", segurarPedidos],
-        ["o resultado", "3 pessoas", async () => {}],
+      for (const [
+        tela,
+        titulo,
+        preparar,
+        quedas,
+      ] of /** @type {[string, string, (pagina: Page) => Promise<unknown>, number][]} */ ([
+        ["a espera", "Analisando 1 arquivo", segurarPedidos, 0],
+        ["o resultado", "3 pessoas", async () => {}, 0],
+        ["a falha", "A análise não terminou", segurarPedidos, 1],
+        ["o pedido para recarregar", "A análise não terminou", segurarPedidos, 2],
       ])) {
         it(`o axe não acha falha: ${tela} (${colorScheme})`, async (t) => {
           const { pagina } = await abrir(
@@ -547,7 +883,15 @@ for (const { nome, motor } of NAVEGADORES) {
             { colorScheme, reducedMotion: "reduce" },
           );
           await soltar(pagina, "footer", CLIENTES);
+          for (let queda = 0; queda < quedas; queda++) {
+            // Depois da primeira falha, a segunda análise vai para o worker de reserva.
+            if (queda > 0) await pagina.getByRole("button", { name: "Tentar de novo" }).click();
+            await avisarFalha(pagina, queda);
+            await esperarTitulo(pagina, titulo);
+          }
           await esperarTitulo(pagina, titulo);
+          const recarregar = pagina.getByRole("link", { name: "Recarregar a página" });
+          assert.equal(await recarregar.count(), quedas === 2 ? 1 : 0);
           await pagina.locator("details").evaluateAll((listas) => {
             for (const lista of listas) lista.setAttribute("open", "");
           });

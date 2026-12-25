@@ -253,6 +253,14 @@
            some enquanto há uma tela aqui. -->
       <div id="tela"></div>
 
+      <!-- O que o leitor de tela ouve do andamento. Está aqui desde o começo porque uma região que
+           já nasce com o texto nem sempre é lida. -->
+      <p id="anuncio" class="oculto-visual" role="status"></p>
+
+      <!-- A tela da falha o usa quando a página já não tem como analisar. Espera aqui porque nenhum
+           link nasce no código (ADR-6 da spec 004). -->
+      <a id="recarregar" class="button" href="./" hidden>Recarregar a página</a>
+
       <!-- Quem abre a janela de escolha são os botões. Sem `accept`: quem tem um formato que a
            página não lê consegue escolhê-lo e descobre o que fazer (ADR-8 da spec 004). -->
       <input type="file" id="campo" hidden />
