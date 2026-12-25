@@ -8,7 +8,7 @@ O propósito do **Rastrodado** é dizer em quais colunas de uma planilha (CSV ou
 
 Stack: JavaScript puro (módulos ES, sem build e sem dependência em `public/`); Node 26 e pnpm 12 só para as ferramentas de desenvolvimento. Público, Apache-2.0, sem versão numerada.
 
-O que existe hoje é a fundação ([specs/001-fundacao/](specs/001-fundacao/)), com o portão de qualidade, as guardas de privacidade e o CI, e três partes do motor: `public/js/motor/digitos.js`, que confere os dígitos verificadores de CPF e de CNPJ; `public/js/motor/planilha/`, que lê CSV (também TSV e TXT) e XLSX (também XLSM) e entrega tabelas ([specs/002-leitor-de-planilhas/](specs/002-leitor-de-planilhas/)); e `public/js/motor/analise/`, que diz quais colunas são de CPF, de CNPJ, de e-mail ou de telefone, quais só os trazem no meio de outros valores e de quantas pessoas são os dados, pelos CPFs distintos ou, sem nenhum, pelos e-mails e, sem eles, pelos telefones, também com o CPF mascarado e o documento que perdeu os zeros à esquerda ([specs/003-reconhecimento-de-dados-pessoais/](specs/003-reconhecimento-de-dados-pessoais/)). Vários arquivos são analisados juntos, com o total do conjunto, e o total de pessoas ou de valores distintos a que pode faltar algo sai marcado como parcial. XLS antigo, XLSB, ODS, arquivo com senha e HTML são recusados, cada um com o seu motivo. No XLSX, só as células são lidas, também as ocultas: comentários, caixas de texto, imagens e gráficos não são lidos, e geram um aviso. Não há página nem linha de comando no repositório.
+O que existe hoje é a fundação ([specs/001-fundacao/](specs/001-fundacao/)), com o portão de qualidade, as guardas de privacidade e o CI, e três partes do motor: `public/js/motor/digitos.js`, que confere os dígitos verificadores de CPF e de CNPJ; `public/js/motor/planilha/`, que lê CSV (também TSV e TXT) e XLSX (também XLSM) e entrega tabelas ([specs/002-leitor-de-planilhas/](specs/002-leitor-de-planilhas/)); e `public/js/motor/analise/`, que diz quais colunas são de CPF, de CNPJ, de e-mail ou de telefone, quais só os trazem no meio de outros valores e de quantas pessoas são os dados, pelos CPFs distintos ou, sem nenhum, pelos e-mails e, sem eles, pelos telefones, também com o CPF mascarado e o documento que perdeu os zeros à esquerda ([specs/003-reconhecimento-de-dados-pessoais/](specs/003-reconhecimento-de-dados-pessoais/)). Vários arquivos são analisados juntos, com o total do conjunto, e o total de pessoas ou de valores distintos a que pode faltar algo sai marcado como parcial. XLS antigo, XLSB, ODS, arquivo com senha e HTML são recusados, cada um com o seu motivo. No XLSX, só as células são lidas, também as ocultas: comentários, caixas de texto, imagens e gráficos não são lidos, e geram um aviso. A página ([specs/004-pagina/](specs/004-pagina/)) está no começo: `public/index.html` explica o que ela faz, e os botões ainda não têm efeito. Não há linha de comando.
 
 ## Comandos comuns
 
@@ -31,7 +31,10 @@ node --test test/digitos.test.js
 # Roda só os testes cujo nome casa com o padrão
 node --test --test-name-pattern="CNPJ" test/digitos.test.js
 
-# Lê e analisa as mesmas planilhas no Chromium, no Firefox e no WebKit; na primeira vez, baixe-os antes
+# Abre a página em http://127.0.0.1:8000, só neste computador
+pnpm servir
+
+# Confere a página e lê as mesmas planilhas no Chromium, no Firefox e no WebKit; na primeira vez, baixe-os antes
 pnpm exec playwright install chromium firefox webkit
 pnpm test:navegadores
 
@@ -47,19 +50,20 @@ As guardas são de dois tipos. As do **código** são regras do ESLint sobre `pu
 
 A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, nos ADRs do [design da fundação](specs/001-fundacao/design.md).
 
-| Vai mexer em…                                       | Leia antes                                                                                                    |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                                    |
-| o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                                        |
-| o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs             |
-| o reconhecimento (`public/js/motor/analise/`)       | o [design da spec 003](specs/003-reconhecimento-de-dados-pessoais/design.md): as formas, o veredito e os ADRs |
-| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor                         |
-| planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                                   |
-| texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                               |
-| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas                                                       |
-| um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                                        |
-| o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação"            |
-| uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada                        |
+| Vai mexer em…                                       | Leia antes                                                                                                            |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                                            |
+| o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                                                |
+| a página (`public/index.html`, `public/css/`)       | o [design da spec 004](specs/004-pagina/design.md): o desenho, os textos, a CSP e os ADRs; `test/pagina/html.test.js` |
+| o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs                     |
+| o reconhecimento (`public/js/motor/analise/`)       | o [design da spec 003](specs/003-reconhecimento-de-dados-pessoais/design.md): as formas, o veredito e os ADRs         |
+| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor                                 |
+| planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                                           |
+| texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                                       |
+| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas                                                               |
+| um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                                                |
+| o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação"                    |
+| uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada                                |
 
 ## Armadilhas que não podem regredir
 
@@ -70,6 +74,9 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 - ⚠️ **No ESLint, o bloco mais específico substitui as opções de uma regra, não as soma.** Um global proibido no site entra na lista `GLOBAIS_DO_SITE`, que o bloco do motor repete, e não direto no bloco do site, senão o motor perde a proibição.
 - ⚠️ **Nenhum dado de pessoa real no repositório.** Planilha só em `test/planilhas/`, inventada, em UTF-8 ou UTF-16 com BOM; CPF e CNPJ válidos, só os de `test/ajudas/ficticios.js`.
 - ⚠️ **A falha da guarda de dado pessoal nunca mostra o número:** o log do CI é público.
+- ⚠️ **A CSP está no `index.html` e no `test/pagina/html.test.js`, de propósito.** Afrouxar uma diretiva exige mudar os dois. Por causa dela, nada de `style=`, de script escrito no HTML nem de `data:` no CSS.
+- ⚠️ **Sem a classe `serve` no `<html>`, a página só mostra a mensagem de navegador sem suporte.** Quem a põe é o `conferir-navegador.js`, em sintaxe antiga. As cores dessa mensagem estão repetidas no `site.css`, sem `light-dark()`: quem muda uma cor da página muda também ali.
+- ⚠️ **O `public/css/oat.css` fica como veio.** O que a página muda nele vai no `site.css`.
 - ⚠️ **O `pnpm-lock.yaml` é gerado:** muda só pelo `pnpm`, nunca à mão.
 
 > Cuidado: as guardas de conteúdo leem o índice do Git. Um arquivo novo só é conferido depois do `git add`; antes disso, o teste verde não diz nada sobre ele.
@@ -91,7 +98,7 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 
   > Cuidado: o check exigido na `main` é preso ao nome do job. Renomear o `qualidade` ou o `seguranca` trava todo PR até o ruleset ser atualizado.
 
-- **Teste nos navegadores** (`test/navegadores/`): fica fora do `pnpm test` e do pre-commit, porque pede os navegadores do Playwright. Rode-o depois de mudar como o motor lê os bytes, o texto ou a compactação, ou uma expressão do `formas.js`.
+- **Teste nos navegadores** (`test/navegadores/`): fica fora do `pnpm test` e do pre-commit, porque pede os navegadores do Playwright. Rode-o depois de mudar a página, como o motor lê os bytes, o texto ou a compactação, ou uma expressão do `formas.js`.
 
   > Cuidado: o tamanho dos pedaços em que um navegador entrega um arquivo muda de uma leitura para a outra. Um teste que precise de um corte o faz com o `ArquivoAosPoucos`, de `test/ajudas/blob-controlado.js`.
 

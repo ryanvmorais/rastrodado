@@ -12,7 +12,7 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is meant for people who look after these spreadsheets and do not write code, and for the data protection officer (DPO) who needs to know what was in a file. It is also for people who write code and want the same answer in a script: there is a single engine, in JavaScript, for the browser and for Node.
 
-> **Status:** under construction. There is no page or command line to use yet. What exists is the foundation (the guarantees below, with tests) and three parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number), the reading of CSV and XLSX spreadsheets and the recognition of CPFs, CNPJs, email addresses and phone numbers in the columns, with a count of people. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** under construction. The page already opens and explains what it will do, but it does not analyze anything yet: its buttons have no effect. There is no command line either. What exists is the start of that page, the foundation (the guarantees below, with tests) and three parts of the engine: the check-digit validation of CPF and CNPJ (the Brazilian company number), the reading of CSV and XLSX spreadsheets and the recognition of CPFs, CNPJs, email addresses and phone numbers in the columns, with a count of people. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 
@@ -56,6 +56,9 @@ cd rastrodado
 
 # Install the development tools (also turns on the clone's pre-commit hook)
 pnpm install
+
+# Open the page at http://127.0.0.1:8000, on this computer only
+pnpm servir
 ```
 
 The quality gate is the same in the hook and in CI:
@@ -82,4 +85,4 @@ The code, the commits and the technical documentation are in Portuguese; this fi
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE). The page includes three pieces by other authors, each with its license next to it: the CSS from [Oat](public/css/OAT-LICENSE.txt) (MIT) and the [Literata](public/fontes/literata-OFL.txt) and [Source Sans 3](public/fontes/source-sans-3-OFL.txt) fonts (SIL OFL 1.1).

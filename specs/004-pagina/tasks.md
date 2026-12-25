@@ -1,6 +1,6 @@
 ---
 feature: Página que analisa planilhas no navegador e mostra onde há dado pessoal e de quantas pessoas
-status: aprovado
+status: em andamento
 date: 2026-12-24
 related:
   - 004-pagina/requirements.md
@@ -24,15 +24,15 @@ PR: 2 (1a: o servidor local e a página inicial; 1b: a página de erro, os ícon
 Entrega: quem abre a página entende o que ela faz, com ou sem JavaScript. Ela ainda não analisa, e os README dizem isso.
 
 - [ ] `scripts/servir.mjs` e o script `servir` do `package.json`: `public/` em `127.0.0.1`, com a página de erro nos endereços que não existem e sem sair da pasta. — RNF-09, ADR-9
-- [ ] `public/css/oat.css`, com a licença ao lado, `public/css/site.css` e `public/fontes/`: as cores, a escala, as duas fontes com as licenças e a seta como arquivo. O `oat.css` entra no `.prettierignore`. — RNF-07, RNF-11, ADR-7
-- [ ] `public/index.html`: a CSP, os textos na ordem do design, o cartão de envio e a mensagem para quem está sem JavaScript. — RF-01, RF-02, RF-16, RNF-01, RNF-10, ADR-3
-- [ ] `public/js/conferir-navegador.js`: a mesma mensagem no navegador que não tem o que a página precisa. — RF-16, RNF-08
+- [x] `public/css/oat.css`, com a licença ao lado, `public/css/site.css` e `public/fontes/`: as cores, a escala, as duas fontes com as licenças e a seta como arquivo. O `oat.css` entra no `.prettierignore`. — RNF-07, RNF-11, ADR-7
+- [x] `public/index.html`: a CSP, os textos na ordem do design, o cartão de envio e a mensagem para quem está sem JavaScript. — RF-01, RF-02, RF-16, RNF-01, RNF-10, ADR-3
+- [x] `public/js/conferir-navegador.js`: a mesma mensagem no navegador que não tem o que a página precisa. — RF-16, RNF-08
 - [ ] `public/404.html`: a página de erro, sem script e com os caminhos a partir da raiz. — RF-21
 - [ ] `public/favicon.svg`, `favicon.ico`, `apple-touch-icon.png`, `site.webmanifest` e `public/img/`: os ícones, a imagem social e os dados do link compartilhado. — RF-19, ADR-10
 - [ ] `test/pagina/html.test.js`: a CSP diretiva por diretiva nas duas páginas, nenhum recurso de outra origem, nenhum script ou estilo no HTML, e cada ícone citado, com o tamanho lido no próprio arquivo. — RF-19, RNF-01
 - [ ] `test/navegadores/pagina.navegador.js`: as duas páginas nos três navegadores, com e sem JavaScript, sem nenhum erro da CSP. O `axe-core` entra em `devDependencies`. — RF-01, RF-16, RF-21, ADR-11
 - [ ] Começo, navegador sem suporte e página de erro iguais ao desenho de referência. — RNF-06, RNF-08, RNF-11
-- [ ] `CLAUDE.md` e os dois README: a página existe e ainda não analisa. — RF-20
+- [x] `CLAUDE.md` e os dois README: a página existe e ainda não analisa. — RF-20
 - [ ] Portão.
 
 ## Etapa 2 — Uma planilha, do arquivo ao total

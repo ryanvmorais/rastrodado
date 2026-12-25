@@ -12,7 +12,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é pensado para quem cuida dessas planilhas e não programa, e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo. Também é para quem programa e quer a mesma resposta num script: o motor é um só, em JavaScript, para o navegador e para o Node.
 
-> **Status:** em construção. Ainda não há página nem linha de comando para usar. O que existe é a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento de CPF, de CNPJ, de e-mail e de telefone nas colunas, com a contagem de pessoas. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** em construção. A página já abre e explica o que vai fazer, mas ainda não analisa: os botões dela não têm efeito. Também não há linha de comando. O que existe é o começo dessa página, a fundação (as garantias abaixo, com teste) e três partes do motor: a conferência dos dígitos verificadores de CPF e de CNPJ, a leitura de planilhas CSV e XLSX e o reconhecimento de CPF, de CNPJ, de e-mail e de telefone nas colunas, com a contagem de pessoas. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -56,6 +56,9 @@ cd rastrodado
 
 # Instale as ferramentas de desenvolvimento (liga também o hook de pre-commit do clone)
 pnpm install
+
+# Abra a página em http://127.0.0.1:8000, só neste computador
+pnpm servir
 ```
 
 O portão de qualidade é o mesmo no hook e no CI:
@@ -82,4 +85,4 @@ O código, os commits e a documentação técnica são em português; este READM
 
 ## Licença
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE). A página leva três peças de outros autores, cada uma com a licença ao lado: o CSS do [Oat](public/css/OAT-LICENSE.txt) (MIT) e as fontes [Literata](public/fontes/literata-OFL.txt) e [Source Sans 3](public/fontes/source-sans-3-OFL.txt) (SIL OFL 1.1).
