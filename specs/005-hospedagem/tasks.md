@@ -1,6 +1,6 @@
 ---
 feature: Hospedagem da página num endereço público, com cabeçalhos de segurança, deploy da main e conferência do que foi publicado
-status: aprovado
+status: em andamento
 date: 2026-12-25
 related:
   - 005-hospedagem/requirements.md
@@ -21,14 +21,14 @@ PR: 1 de 1.
 
 Entrega: `pnpm servir` manda os cabeçalhos que irão ao ar, e a página funciona com eles nos três navegadores.
 
-- [ ] `scripts/hospedagem.mjs`: `arquivosServidos`, `enderecoDe` e `lerCabecalhos`, que recusa com erro a linha que não entende. — RF-05, ADR-3
-- [ ] `public/_headers`: a regra `/*` do design. — RF-04, RF-05, ADR-2
-- [ ] `test/hospedagem.test.js`: o que o leitor aceita e o que recusa (outra regra, cabeçalho repetido ou fora da regra, linha solta); a CSP do cabeçalho igual à da `<meta>` das duas páginas mais `frame-ancestors 'none'`; o HSTS sem `includeSubDomains` e sem `preload`; nenhum `Cache-Control`, `Cross-Origin-Opener-Policy` nem `clipboard-write`. — RF-04, RF-05, RNF-05, ADR-2, ADR-3
-- [ ] `scripts/servir.mjs` e `test/servir.test.js`: os cabeçalhos nas respostas 200 e 404, e 404 para `/_headers`. — RF-02, RF-05, ADR-3
-- [ ] `test/navegadores/pagina.navegador.js` e `pagina-analise.navegador.js`: todos os testes com os cabeçalhos, com cada recusa da CSP avisada duas vezes; o controle do envio pelo worker continua sem política nenhuma. Vistos falhando: a análise, sem o `blob:` no cabeçalho, e a cópia, com `clipboard-write=()`. — RF-03, RNF-01, ADR-2
-- [ ] `test/navegadores/pagina.navegador.js`: uma página de outra origem não consegue mostrar o Rastrodado dentro dela e, sem o `frame-ancestors`, consegue. — RF-05, ADR-2
-- [ ] `CLAUDE.md` e `docs/stack.md`: o `_headers`, e a CSP em quatro lugares. — RF-12
-- [ ] Portão. — RNF-04
+- [x] `scripts/hospedagem.mjs`: `arquivosServidos`, `enderecoDe` e `lerCabecalhos`, que recusa com erro a linha que não entende. — RF-05, ADR-3
+- [x] `public/_headers`: a regra `/*` do design. — RF-04, RF-05, ADR-2
+- [x] `test/hospedagem.test.js`: o que o leitor aceita e o que recusa (outra regra, cabeçalho repetido ou fora da regra, linha solta); a CSP do cabeçalho igual à da `<meta>` das duas páginas mais `frame-ancestors 'none'`; o HSTS sem `includeSubDomains` e sem `preload`; nenhum `Cache-Control`, `Cross-Origin-Opener-Policy` nem `clipboard-write`. — RF-04, RF-05, RNF-05, ADR-2, ADR-3
+- [x] `scripts/servir.mjs` e `test/servir.test.js`: os cabeçalhos nas respostas 200 e 404, e 404 para `/_headers`. — RF-02, RF-05, ADR-3
+- [x] `test/navegadores/pagina.navegador.js` e `pagina-analise.navegador.js`: todos os testes com os cabeçalhos, com cada recusa da CSP avisada duas vezes; o controle do envio pelo worker continua sem política nenhuma. Vistos falhando: a análise, sem o `blob:` no cabeçalho, e a cópia, com `clipboard-write=()`. — RF-03, RNF-01, ADR-2
+- [x] `test/navegadores/pagina.navegador.js`: uma página de outra origem não consegue mostrar o Rastrodado dentro dela e, sem o `frame-ancestors`, consegue. — RF-05, ADR-2
+- [x] `CLAUDE.md` e `docs/stack.md`: o `_headers`, e a CSP em quatro lugares. — RF-12
+- [x] Portão: verde em 2026-12-25, com 1856 testes no Node e 387 nos três navegadores. — RNF-04
 
 ## Etapa 2 — O endereço, a prévia e o buscador
 

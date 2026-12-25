@@ -1,6 +1,6 @@
 ---
 feature: Hospedagem da página num endereço público, com cabeçalhos de segurança, deploy da main e conferência do que foi publicado
-status: aprovado
+status: em andamento
 date: 2026-12-25
 related:
   - 001-fundacao/requirements.md

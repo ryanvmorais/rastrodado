@@ -12,15 +12,17 @@ import { readFileSync } from "node:fs";
 import { get } from "node:http";
 import { after, before, describe, it } from "node:test";
 
+import { lerCabecalhos } from "../scripts/hospedagem.mjs";
 import { servir } from "../scripts/servir.mjs";
 
-/** @import { Server } from "node:http" */
+/** @import { IncomingHttpHeaders, Server } from "node:http" */
 /** @import { AddressInfo } from "node:net" */
 
 /**
  * @typedef {object} Resposta
  * @property {number | undefined} codigo O código HTTP.
  * @property {string | undefined} tipo O `Content-Type`.
+ * @property {IncomingHttpHeaders} cabecalhos Todos os cabeçalhos, com o nome em minúsculas.
  * @property {string} corpo O conteúdo.
  */
 
@@ -53,6 +55,7 @@ describe("servir", () => {
           resolve({
             codigo: resposta.statusCode,
             tipo: resposta.headers["content-type"],
+            cabecalhos: resposta.headers,
             corpo,
           }),
         );
@@ -85,11 +88,37 @@ describe("servir", () => {
     });
   }
 
-  for (const caminho of ["/nao-existe", "/css", "/css/", "/%", "/index.html%00.js"]) {
+  for (const caminho of [
+    "/nao-existe",
+    "/css",
+    "/css/",
+    "/%",
+    "/index.html%00.js",
+    // Este existe, e a hospedagem também não o serve.
+    "/_headers",
+    "/%5fheaders",
+  ]) {
     it(`responde 404 em ${caminho}, com a página de erro`, async () => {
       const { codigo, tipo, corpo } = await pedir(caminho);
       assert.deepEqual([codigo, tipo], [404, "text/html; charset=utf-8"]);
       assert.equal(corpo, readFileSync(new URL("../public/404.html", import.meta.url), "utf8"));
+    });
+  }
+
+  for (const [caminho, codigo] of /** @type {const} */ ([
+    ["/", 200],
+    ["/js/motor/digitos.js", 200],
+    ["/nao-existe", 404],
+  ])) {
+    it(`manda os cabeçalhos da hospedagem em ${caminho}, com ${codigo}`, async () => {
+      const resposta = await pedir(caminho);
+      assert.equal(resposta.codigo, codigo);
+      const texto = readFileSync(new URL("../public/_headers", import.meta.url), "utf8");
+      const esperados = [...lerCabecalhos(texto)];
+      assert.deepEqual(
+        esperados.map(([nome]) => [nome, resposta.cabecalhos[nome.toLowerCase()]]),
+        esperados,
+      );
     });
   }
 

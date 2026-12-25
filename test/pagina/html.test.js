@@ -19,7 +19,8 @@ const SITE = "http://pagina.test";
 
 const css = readFileSync(new URL("css/site.css", PUBLIC), "utf8");
 
-// Escrita aqui à mão, e não lida das páginas: afrouxar uma diretiva exige mudar os três lugares.
+// Escrita aqui à mão, e não lida das páginas: afrouxar uma diretiva exige mudar os quatro lugares.
+// O outro é o `public/_headers`, que o `test/hospedagem.test.js` compara com as páginas.
 const CSP = {
   "default-src": "'none'",
   "script-src": "'self'",

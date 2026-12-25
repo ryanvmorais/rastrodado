@@ -46,28 +46,31 @@ pnpm audit --audit-level high
 
 O navegador carrega os arquivos de `public/` como estão no repositório. O motor mora em `public/js/motor/` e usa só o que existe no navegador e no Node: quem o chama cuida da tela e dos arquivos e lhe entrega os bytes. Os testes (`node:test`) importam os mesmos módulos que o navegador carregaria.
 
+Os cabeçalhos da hospedagem estão em `public/_headers`, no formato do Workers Static Assets, da Cloudflare. O `pnpm servir` manda os mesmos, e com eles rodam os testes da página nos navegadores.
+
 As guardas são de dois tipos. As do **código** são regras do ESLint sobre `public/**`. As do **conteúdo do repositório** são testes que leem o índice do Git, isto é, o que o próximo commit vai levar.
 
 A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, nos ADRs do [design da fundação](specs/001-fundacao/design.md).
 
-| Vai mexer em…                                       | Leia antes                                                                                                            |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                                            |
-| o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                                                |
-| a página (`public/*.html`, `public/css/`)           | o [design da spec 004](specs/004-pagina/design.md): o desenho, os textos, a CSP e os ADRs; `test/pagina/html.test.js` |
-| uma tela (`public/js/pagina/telas.js`)              | as seções "Desenho" e "Textos" do mesmo design; `test/navegadores/pagina-analise.navegador.js`                        |
-| o worker (`leitura.js`, `trabalhador.js`)           | as mensagens, no mesmo design, e os ADR-1 e 2 dele; o `interrompivel.js`, para o cancelamento                         |
-| a planilha de exemplo (`exemplo.js`)                | o ADR-5 do mesmo design: o trecho de resultado do `index.html` muda junto, e o `test/pagina/exemplo.test.js` compara  |
-| uma frase da página (`public/js/pagina/frases.js`)  | a seção "Textos" do mesmo design: a frase muda nos dois e no `test/pagina/frases.test.js`                             |
-| o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs                     |
-| o reconhecimento (`public/js/motor/analise/`)       | o [design da spec 003](specs/003-reconhecimento-de-dados-pessoais/design.md): as formas, o veredito e os ADRs         |
-| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor                                 |
-| planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                                           |
-| texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                                       |
-| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas. Sem teste: as imagens de `docs/imagens/` acompanham as telas |
-| um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                                                |
-| o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação"                    |
-| uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada                                |
+| Vai mexer em…                                       | Leia antes                                                                                                                 |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| o que `public/**` pode usar (rede, console, HTML)   | `eslint.config.mjs`, `test/guardas-lint.test.js` e o ADR-4                                                                 |
+| o motor (`public/js/motor/`)                        | o bloco do motor em `eslint.config.mjs` e os ADR-2 e 5                                                                     |
+| a página (`public/*.html`, `public/css/`)           | o [design da spec 004](specs/004-pagina/design.md): o desenho, os textos, a CSP e os ADRs; `test/pagina/html.test.js`      |
+| os cabeçalhos (`public/_headers`)                   | o [design da spec 005](specs/005-hospedagem/design.md): os ADR-2 e 3; `scripts/hospedagem.mjs` e `test/hospedagem.test.js` |
+| uma tela (`public/js/pagina/telas.js`)              | as seções "Desenho" e "Textos" do mesmo design; `test/navegadores/pagina-analise.navegador.js`                             |
+| o worker (`leitura.js`, `trabalhador.js`)           | as mensagens, no mesmo design, e os ADR-1 e 2 dele; o `interrompivel.js`, para o cancelamento                              |
+| a planilha de exemplo (`exemplo.js`)                | o ADR-5 do mesmo design: o trecho de resultado do `index.html` muda junto, e o `test/pagina/exemplo.test.js` compara       |
+| uma frase da página (`public/js/pagina/frases.js`)  | a seção "Textos" do mesmo design: a frase muda nos dois e no `test/pagina/frases.test.js`                                  |
+| o leitor de planilhas (`public/js/motor/planilha/`) | o [design da spec 002](specs/002-leitor-de-planilhas/design.md): os eventos, os limites e os ADRs                          |
+| o reconhecimento (`public/js/motor/analise/`)       | o [design da spec 003](specs/003-reconhecimento-de-dados-pessoais/design.md): as formas, o veredito e os ADRs              |
+| um teste de XLSX                                    | `test/ajudas/ler-xlsx.js`: o `lerPartes` compara a leitura com a de um segundo leitor                                      |
+| planilha de teste, CPF ou CNPJ em qualquer arquivo  | `test/ajudas/ficticios.js`, `test/dados-pessoais.test.js` e os ADR-6, 7 e 8                                                |
+| texto versionado (documentação, comentário, spec)   | `test/impessoalidade.test.js`: o que ele recusa                                                                            |
+| um dos dois README                                  | `test/readmes.test.js`: as seções dos dois mudam juntas. Sem teste: as imagens de `docs/imagens/` acompanham as telas      |
+| um hook do Claude Code                              | `.claude/hooks/ferramentas.mjs` e `test/hooks.test.js`                                                                     |
+| o CI                                                | `.github/workflows/ci.yml`, os ADR-10 e 11 e a armadilha do nome do job em "Qualidade e automação"                         |
+| uma spec                                            | [specs/README.md](specs/README.md): numeração, status, fases e como uma spec é testada                                     |
 
 ## Armadilhas que não podem regredir
 
@@ -82,7 +85,8 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 - ⚠️ **No ESLint, o bloco mais específico substitui as opções de uma regra, não as soma.** Um global proibido no site entra na lista `GLOBAIS_DA_LEITURA`, de que saem a do site e a do motor, e não direto num bloco, senão os outros perdem a proibição.
 - ⚠️ **Nenhum dado de pessoa real no repositório.** Planilha só em `test/planilhas/`, inventada, em UTF-8 ou UTF-16 com BOM; CPF e CNPJ válidos, só os de `test/ajudas/ficticios.js`.
 - ⚠️ **A falha da guarda de dado pessoal nunca mostra o número:** o log do CI é público.
-- ⚠️ **A CSP está no `index.html`, na `404.html` e no `test/pagina/html.test.js`, de propósito.** Afrouxar uma diretiva exige mudar os três. Por causa dela, nada de `style=`, de script escrito no HTML nem de `data:` no CSS.
+- ⚠️ **A CSP está no `index.html`, na `404.html`, no `public/_headers` e no `test/pagina/html.test.js`, de propósito.** Afrouxar uma diretiva exige mudar os quatro. O navegador aplica a da `<meta>` e a do cabeçalho juntas, e avisa duas vezes de cada recusa. Por causa delas, nada de `style=`, de script escrito no HTML nem de `data:` no CSS.
+- ⚠️ **O `public/_headers` só aceita comentários e uma regra `/*`.** A plataforma ignora a linha que não entende; aqui, o `lerCabecalhos` a recusa, e o servidor local para. Desligar o `clipboard-write` ali quebra "Copiar resumo".
 - ⚠️ **Sem a classe `serve` no `<html>`, a página só mostra a mensagem de navegador sem suporte.** Quem a põe é o `conferir-navegador.js`, em sintaxe antiga. As cores dessa mensagem estão repetidas no `site.css`, sem `light-dark()`: quem muda uma cor da página muda também ali. A `404.html`, que não tem script, usa as mesmas regras.
 - ⚠️ **Os caminhos da `404.html` começam pela raiz (`/css/site.css`):** ela aparece em qualquer endereço, e um caminho relativo não acharia nada.
 - ⚠️ **O desenho do ícone é um só, o `favicon.svg`.** Mudou nele, os PNG, o `favicon.ico` e a imagem social mudam juntos; os tamanhos e o recorte de cada um estão no [design da spec 004](specs/004-pagina/design.md).
