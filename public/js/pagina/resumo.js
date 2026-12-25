@@ -28,6 +28,7 @@ import {
   listarForaDaTabela,
   lugarDaTabela,
   nomeDoTipo,
+  QUEM_SE_REPETE,
   SEM_COMO_CONTAR,
 } from "./frases.js";
 import { prepararNome } from "./nomes-de-fora.js";
@@ -69,9 +70,11 @@ const juntarTrechos = (trechos) =>
  * Escreve o nome de uma coluna.
  *
  * @param {ColunaAnalisada} coluna A coluna.
- * @returns {string} O nome ou por que ele não veio.
+ * @returns {string} O nome ou por que ele não veio, e se ela está oculta: é a que passa
+ *   despercebida a quem envia a planilha.
  */
-const escreverColuna = (coluna) => prepararNome(coluna.nome ?? "") || fraseSemNome(coluna);
+const escreverColuna = (coluna) =>
+  `${prepararNome(coluna.nome ?? "") || fraseSemNome(coluna)}${coluna.oculta ? ", oculta" : ""}`;
 
 // ---------------------------------------------------------------------------
 // AS PARTES DO TEXTO
@@ -87,9 +90,11 @@ const escreverColuna = (coluna) => prepararNome(coluna.nome ?? "") || fraseSemNo
 const escreverConta = (itens, { pessoas }) => {
   const { base, total } = pessoas;
   if (base !== null && total !== null) {
-    const conta = `${fraseDoTotal(total)}, ${fraseDaBase(base, total)}.`;
+    const linhas = [`${fraseDoTotal(total)}, ${fraseDaBase(base, total)}.`];
     const fora = fraseDasLinhasFora(pessoas);
-    return fora === null ? [conta] : [conta, fora];
+    if (fora !== null) linhas.push(fora);
+    if (itens.length > 1) linhas.push(QUEM_SE_REPETE);
+    return linhas;
   }
   const tipos = itens
     .flatMap((item) => (item.tipo === "planilha" ? juntarAchados(item) : []))
@@ -106,8 +111,10 @@ const escreverConta = (itens, { pessoas }) => {
  * @returns {string[]} As linhas. Cada uma diz a aba, porque pode ser copiada dali sozinha.
  */
 const escreverAba = (tabela) => {
-  const { foraDosDados, colunas, avisos, completa } = tabela;
-  const aba = ehDeCsv(tabela) ? null : juntarTrechos(lugarDaTabela(tabela));
+  const { foraDosDados, colunas, avisos, completa, oculta } = tabela;
+  const aba = ehDeCsv(tabela)
+    ? null
+    : `${juntarTrechos(lugarDaTabela(tabela))}${oculta ? " (oculta)" : ""}`;
   const antes = aba === null ? "" : `${aba}, `;
   const depois = aba === null ? "" : `, ${aba}`;
   const linhas = colunas.flatMap((coluna) => {
@@ -131,16 +138,17 @@ const escreverAba = (tabela) => {
  * Escreve o que há num arquivo.
  *
  * @param {ItemDeArquivo} item O resultado dele.
+ * @param {boolean} entreOutros Se há mais arquivos: com um só, a conta dele já é a do começo.
  * @returns {string[]} As linhas, sem a do nome.
  */
-const escreverItem = (item) => {
+const escreverItem = (item, entreOutros) => {
   if (item.tipo === "recusa") {
     const { motivo, oQueFazer } = fraseDaRecusa(item.motivo);
     return [`Não foi lido. ${motivo} ${oQueFazer}`];
   }
   return [
     ...frasesDoQueFaltou(item).map(({ trechos }) => `- Faltou ler: ${juntarTrechos(trechos)}`),
-    ...(juntarAchados(item).length === 0 ? [`- ${fraseDoArquivo(item)}`] : []),
+    ...(entreOutros || juntarAchados(item).length === 0 ? [`- ${fraseDoArquivo(item)}`] : []),
     ...item.tabelas.flatMap(escreverAba),
     ...frasesSemPerda(item.avisos, null).map(({ trechos }) => `- Aviso: ${juntarTrechos(trechos)}`),
   ];
@@ -167,7 +175,7 @@ export const escreverResumo = (nomes, itens, conjunto) =>
     ...itens.flatMap((item, i) => [
       "",
       escreverArquivo(nomes[i] ?? "", i + 1),
-      ...escreverItem(item),
+      ...escreverItem(item, itens.length > 1),
     ]),
     "",
     "Procurados: CPF, CNPJ, e-mail e telefone.",

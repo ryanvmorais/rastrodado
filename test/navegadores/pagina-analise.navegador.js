@@ -1388,6 +1388,7 @@ for (const { nome, motor } of NAVEGADORES) {
       await confirmacao.waitFor();
       const deVarios = (await lerCopia()).split("\n");
       assert.equal(deVarios[2], "Pelo menos 1 pessoa, contada pelos CPFs diferentes.");
+      assert.ok(deVarios.includes("- 1 pessoa, contada pelos CPFs diferentes."));
       assert.ok(deVarios.includes("outra.csv") && deVarios.includes("vazia.csv"));
 
       assert.deepEqual(pedidos, []);

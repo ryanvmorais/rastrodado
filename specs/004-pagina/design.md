@@ -493,6 +493,7 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 22. **O `escreverResumo` recebe também o total do conjunto, `(nomes, itens, conjunto)` (RF-17).** A tabela de "Funções" previa os itens numa lista só. A página já guarda os dois separados, e as telas os recebem assim. O parâmetro do exemplo entra com ele.
 23. **O resumo usa as frases da tela também onde o desenho de referência era mais curto (RF-17).** Ele traz o aviso do cabeçalho incerto, que explica os nomes omitidos, e "na parte lida", no arquivo sem achados que não foi lido inteiro. A aba de nome omitido aparece pela posição.
 24. **O nome com um caractere invisível no meio de um dado também é omitido (RF-18).** O motor procurava o dado no nome como ele veio, e a página tira depois os caracteres de controle e de inversão: um CPF dividido por um deles aparecia inteiro. O `nomes.js` do motor passou a procurar também no nome sem esses caracteres, nem os outros que não se veem, como o espaço sem largura. Vale para o arquivo, a aba e a coluna, na tela e no resumo.
+25. **O resumo diz também o total de cada arquivo e o que está oculto (RF-17).** O texto do desenho de referência só tinha o total do conjunto, e não marcava a aba nem a coluna oculta, que é o que mais passa despercebido a quem envia a planilha. Com vários arquivos, cada um traz a sua conta, e a frase "Quem aparece em mais de um arquivo conta uma vez." explica por que elas não somam o total. O desenho de referência mudou antes da página.
 
 ## Notas de implementação
 

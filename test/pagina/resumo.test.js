@@ -45,9 +45,10 @@ const resumir = async (arquivos) => {
  * Monta o conteúdo de uma aba.
  *
  * @param {string[][]} linhas As células de cada linha, a partir da A1.
+ * @param {string} [descricao=""] A descrição das colunas, para esconder uma.
  * @returns {string} A folha.
  */
-const montarConteudo = (linhas) =>
+const montarConteudo = (linhas, descricao = "") =>
   montarFolha(
     linhas
       .map((valores, i) => {
@@ -57,6 +58,8 @@ const montarConteudo = (linhas) =>
         return `<row r="${i + 1}">${celulas.join("")}</row>`;
       })
       .join(""),
+    "",
+    descricao,
   );
 
 /**
@@ -101,7 +104,7 @@ describe("escreverResumo: um arquivo", () => {
       ],
     },
     {
-      caso: "um XLSX, com o nome da aba em cada linha",
+      caso: "um XLSX, com a aba em cada linha e o que está oculto",
       nome: "clientes.xlsx",
       conteudo: montarZip(
         partesComAbas([
@@ -116,18 +119,26 @@ describe("escreverResumo: um arquivo", () => {
             relacoes: [{ tipo: "comments", alvo: "../comments1.xml" }],
           },
           { nome: `Loja ${CNPJ}`, conteudo: montarConteudo([["CNPJ"], [CNPJ]]), estado: "hidden" },
+          {
+            nome: "Avisos",
+            conteudo: montarConteudo(
+              [["E-mail"], ["bia@exemplo.com.br"]],
+              '<cols><col min="1" max="1" hidden="1"/></cols>',
+            ),
+          },
         ]),
       ),
       linhas: [
         "3 pessoas, contadas pelos CPFs diferentes.",
-        "Outra linha tem dado pessoal, mas nenhum CPF. Pode haver mais gente nela.",
+        "Outras 2 linhas têm dado pessoal, mas nenhum CPF. Pode haver mais gente nelas.",
         "",
         "clientes.xlsx",
         "- Fora das linhas da tabela, aba Clientes: E-mail, na linha 1.",
         "- aba Clientes, coluna A (Documento): 2 de CPF. Na coluna inteira.",
         "- aba Clientes, coluna B (Recado): 1 de CPF. No meio de outros valores, na linha 4.",
         "- Aviso, aba Clientes: Esta aba tem comentários, que não são lidos. Só as células são.",
-        "- aba 2, coluna A (CNPJ): 1 de CNPJ. Na coluna inteira.",
+        "- aba 2 (oculta), coluna A (CNPJ): 1 de CNPJ. Na coluna inteira.",
+        "- aba Avisos, coluna A (E-mail, oculta): 1 de E-mail. Na coluna inteira.",
       ],
     },
     {
@@ -237,14 +248,17 @@ describe("escreverResumo: vários arquivos", () => {
       resumo,
       esperar(
         "Pelo menos 3 pessoas, contadas pelos CPFs diferentes.",
+        "Quem aparece em mais de um arquivo conta uma vez.",
         "",
         "primeira.csv",
+        "- 2 pessoas, contadas pelos CPFs diferentes.",
         "- coluna A (CPF): 2 de CPF. Na coluna inteira.",
         "",
         "vazia.csv",
         "Não foi lido. O arquivo está vazio. Confira se é o arquivo certo.",
         "",
         "segunda.csv",
+        "- 2 pessoas, contadas pelos CPFs diferentes.",
         "- coluna A (CPF): 2 de CPF. Na coluna inteira.",
       ),
     );
@@ -294,7 +308,7 @@ describe("escreverResumo: os nomes que vêm de fora", () => {
       const resumo = await resumir({ "um.csv": `CPF\n${B}\n`, [nome]: `CPF\n${C}\n` });
       // A linha do nome do segundo: depois do total, do primeiro e das linhas em branco. A falha
       // não mostra o nome, que pode trazer um documento.
-      assert.ok(resumo.split("\n")[7] === escrito, "o nome não saiu como devia");
+      assert.ok(resumo.split("\n")[9] === escrito, "o nome não saiu como devia");
     });
   }
 

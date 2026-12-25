@@ -704,6 +704,9 @@ export const fraseDoEfeitoDaFalta = ({ tabelas, avisos, pessoas }, achou, entreO
 // Para quem solta uma pasta: o navegador não a entrega como um arquivo.
 export const SO_ARQUIVOS = "A página só analisa arquivos. Abra a pasta e escolha as planilhas.";
 
+// Os totais de cada arquivo podem somar mais do que o do conjunto.
+export const QUEM_SE_REPETE = "Quem aparece em mais de um arquivo conta uma vez.";
+
 /**
  * Junta os achados de um arquivo.
  *
@@ -781,7 +784,7 @@ export const fraseDoConjunto = (nomes, itens, temTotal) => {
 
   /** @type {Trecho[][]} */
   const frases = [];
-  if (temTotal) frases.push(["Quem aparece em mais de um arquivo conta uma vez."]);
+  if (temTotal) frases.push([QUEM_SE_REPETE]);
   if (recusados.length > 0) {
     const um = recusados.length === 1;
     const naoLido = um ? "não foi lido" : "não foram lidos";
