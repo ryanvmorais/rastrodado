@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { cnpjValido, cpfValido } from "../public/js/motor/digitos.js";
+import { cnpjValido, completarCnpj, completarCpf, cpfValido } from "../public/js/motor/digitos.js";
 
 /**
  * @typedef {object} Exemplo
@@ -89,6 +89,19 @@ const testarExemplos = (valido, exemplos) => {
     });
   }
 };
+
+describe("completarCpf e completarCnpj", () => {
+  for (const { completar, exemplos } of [
+    { completar: completarCpf, exemplos: CPFS },
+    { completar: completarCnpj, exemplos: CNPJS },
+  ]) {
+    for (const { caso, base, certos } of exemplos) {
+      it(`${completar.name} acrescenta os dois verificadores: ${caso}`, () => {
+        assert.equal(completar(base), base + certos);
+      });
+    }
+  }
+});
 
 describe("cpfValido", () => {
   testarExemplos(cpfValido, CPFS);

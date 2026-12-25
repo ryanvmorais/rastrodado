@@ -1,6 +1,6 @@
 /**
  * @file A página analisando planilhas no Chromium, no Firefox e no WebKit: da escolha ao total, uma
- * só ou várias juntas, o cancelamento e a falha.
+ * só ou várias juntas, a de exemplo, o cancelamento e a falha.
  *
  * Confere o que a pessoa vê e, principalmente, o que não pode acontecer: um pedido depois de a
  * página abrir, um envio feito de dentro do worker, um valor da planilha na tela.
@@ -1442,6 +1442,50 @@ for (const { nome, motor } of NAVEGADORES) {
       assert.equal(await status.innerText(), "Resumo copiado");
     });
 
+    // --- A planilha de exemplo ---
+
+    it("o exemplo sai marcado na tela e no resumo, sem internet, e o arquivo seguinte não", async (t) => {
+      const { pagina, erros } = await abrir(t, recusarCopia);
+      pedidos = [];
+      await pagina.context().setOffline(true);
+      const origem = pagina.locator("#tela .faixa p").first();
+      const lerResumo = async () => {
+        await pagina.getByRole("button", { name: "Copiar resumo" }).click();
+        return (await pagina.getByRole("textbox").inputValue()).split("\n");
+      };
+
+      await pagina.getByRole("button", { name: "Ver com uma planilha de exemplo" }).click();
+      await esperarTitulo(pagina, "391 pessoas");
+      assert.equal(await origem.innerText(), "Planilha de exemplo, com dados fictícios");
+      assert.equal(await lerFoco(pagina), "391 pessoas");
+      const resumo = await lerResumo();
+      assert.equal(resumo[0], "Rastrodado: resumo da análise de uma planilha de exemplo");
+      assert.equal(resumo[2], "391 pessoas, contadas pelos CPFs diferentes.");
+      await conferirLarguras(pagina);
+
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.equal(await origem.innerText(), "clientes.csv");
+      assert.equal((await lerResumo())[0], "Rastrodado: resumo da análise");
+      assert.deepEqual(pedidos, []);
+      assert.deepEqual(erros, []);
+    });
+
+    it("o exemplo que falhou continua marcado quando a pessoa tenta de novo", async (t) => {
+      const { pagina } = await abrir(t, segurarPedidos);
+      await pagina.getByRole("button", { name: "Ver com uma planilha de exemplo" }).click();
+      await avisarFalha(pagina, 0);
+      await esperarTitulo(pagina, "A análise não terminou");
+      await pagina.getByRole("button", { name: "Tentar de novo" }).click();
+      await esperarTitulo(pagina, "Analisando 1 arquivo");
+      await entregarPedidos(pagina);
+      await esperarTitulo(pagina, "391 pessoas");
+      assert.equal(
+        await pagina.locator("#tela .faixa p").first().innerText(),
+        "Planilha de exemplo, com dados fictícios",
+      );
+    });
+
     // --- Vários arquivos ---
 
     it("soma os arquivos, e quem se repete conta uma vez", async (t) => {
@@ -1744,7 +1788,9 @@ for (const { nome, motor } of NAVEGADORES) {
         preparar,
         quedas,
         planilha = CLIENTES,
-      ] of /** @type {[string, string, (pagina: Page) => Promise<unknown>, number, (Arquivo | Arquivo[])?][]} */ ([
+      ] of /** @type {[string, string, (pagina: Page) => Promise<unknown>, number, (Arquivo | Arquivo[] | null)?][]} */ ([
+        // Sem planilha: a de exemplo.
+        ["o exemplo", "391 pessoas", async () => {}, 0, null],
         ["a espera", "Analisando 1 arquivo", segurarPedidos, 0],
         ["o resultado", "3 pessoas", async () => {}, 0],
         ["o resumo para copiar à mão", "3 pessoas", recusarCopia, 0],
@@ -1777,7 +1823,8 @@ for (const { nome, motor } of NAVEGADORES) {
             // Parado: no meio da animação de abrir a lista, o texto ainda está transparente.
             { colorScheme, reducedMotion: "reduce" },
           );
-          await soltar(pagina, "footer", planilha);
+          if (planilha === null) await pagina.locator("#ver-exemplo").click();
+          else await soltar(pagina, "footer", planilha);
           for (let queda = 0; queda < quedas; queda++) {
             // Depois da primeira falha, a segunda análise vai para o worker de reserva.
             if (queda > 0) await pagina.getByRole("button", { name: "Tentar de novo" }).click();

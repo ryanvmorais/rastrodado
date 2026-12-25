@@ -1,7 +1,8 @@
 /**
  * @file Dígitos verificadores de CPF e de CNPJ.
  *
- * Diz se um documento, já sem pontuação, tem os dois últimos dígitos que o cálculo oficial dá.
+ * Diz se um documento, já sem pontuação, tem os dois últimos dígitos que o cálculo oficial dá, e
+ * os acrescenta a um número que ainda não os tem.
  * Verificador correto não prova que o documento existe, só que ele não é uma sequência qualquer.
  * Procurar documento em texto e ler planilha ficam fora deste módulo.
  */
@@ -77,3 +78,31 @@ export const cnpjValido = (texto) =>
   FORMATO_CNPJ.test(texto) &&
   !CARACTERE_REPETIDO.test(texto) &&
   verificadoresConferem(texto, PESOS_CNPJ);
+
+/**
+ * Acrescenta a um número os dois dígitos verificadores.
+ *
+ * @param {string} base O documento sem eles e sem pontuação.
+ * @param {number[]} pesos Os pesos do segundo dígito.
+ * @returns {string} O documento inteiro, sem pontuação.
+ */
+const acrescentarVerificadores = (base, pesos) => {
+  const comPrimeiro = `${base}${calcularDigito(base, pesos.slice(1))}`;
+  return `${comPrimeiro}${calcularDigito(comPrimeiro, pesos)}`;
+};
+
+/**
+ * Completa um CPF fictício.
+ *
+ * @param {string} base Os 9 primeiros dígitos.
+ * @returns {string} O CPF, sem pontuação.
+ */
+export const completarCpf = (base) => acrescentarVerificadores(base, PESOS_CPF);
+
+/**
+ * Completa um CNPJ fictício.
+ *
+ * @param {string} base Os 12 primeiros dígitos ou letras maiúsculas.
+ * @returns {string} O CNPJ, sem pontuação.
+ */
+export const completarCnpj = (base) => acrescentarVerificadores(base, PESOS_CNPJ);

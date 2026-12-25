@@ -478,9 +478,10 @@ export const telaDaEspera = (nome, acoes) => [
  * @param {string} nome O nome do arquivo.
  * @param {ItemPlanilha} item O que o motor disse dele.
  * @param {AcoesDoResultado} acoes O que os botões fazem.
+ * @param {boolean} [exemplo=false] Se é a planilha de exemplo, que a tela diz no lugar do nome.
  * @returns {HTMLElement[]} A tela: a resposta na faixa e, abaixo, cada aba.
  */
-export const telaDoResultado = (nome, item, acoes) => {
+export const telaDoResultado = (nome, item, acoes, exemplo = false) => {
   const achados = juntarAchados(item);
   const fora = fraseDasLinhasFora(item.pessoas);
   const nada = achados.length === 0;
@@ -491,7 +492,7 @@ export const telaDoResultado = (nome, item, acoes) => {
       criar(
         "div",
         { class: `${nada ? "mensagem" : "resposta"} trilho` },
-        criar("p", {}, criarNome(nome)),
+        criar("p", {}, exemplo ? "Planilha de exemplo, com dados fictícios" : criarNome(nome)),
         ...montarConta(item, achados, foiTudoLido([item])),
         fora === null ? null : criar("p", {}, fora),
         montarFalta(item, "h2"),
