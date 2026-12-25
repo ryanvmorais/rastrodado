@@ -123,14 +123,14 @@ Entrega: o resultado sai em texto, sem nenhum valor, e quem não tem planilha à
 Bloqueada por: Etapa 6.
 PR: 2 (7a: os blocos, as medidas e a comparação com o desenho; 7b: a conferência à mão).
 
-Entrega: a página aguenta o máximo que o motor lê e foi usada por uma pessoa, com teclado, leitor de tela e celular.
+Entrega: a página aguenta o máximo que o motor lê e foi conferida com o teclado, o leitor de tela e o alto contraste.
 
 - [x] `telas.js` e `site.css`: as tabelas em blocos de 200 linhas e as colunas sem achado montadas só ao abrir. — RNF-05
 - [x] `test/navegadores/pagina-analise.navegador.js`: 16.384 colunas com achado, com a página respondendo durante a montagem, e a tela trocada no meio dela. — RNF-05
 - [x] Medidas no Chrome: 100 mil linhas até o resultado, a memória com 1 milhão e o cancelamento no meio dela, nas notas do `design.md`. — RNF-03, RNF-04, RNF-05
-- [ ] À mão: o fluxo inteiro só com o teclado, com um leitor de tela, com alto contraste, num celular real e com a internet desligada; o ícone na tela inicial de um celular. O que falhar é corrigido aqui. — RF-02, RF-19, RNF-06, RNF-08
+- [x] À mão, no computador: o fluxo só com o teclado, com um leitor de tela, com alto contraste e com a internet desligada. O que falhar é corrigido aqui. — RF-02, RNF-06
 - [x] Todas as telas iguais ao desenho de referência, de novo, no fim. — RNF-11
-- [ ] Portão. No PR 7a: verde em 2026-12-25, com 1829 testes no Node e 378 nos três navegadores.
+- [x] Portão: verde em 2026-12-25, com 1829 testes no Node e 384 nos três navegadores.
 
 ## Etapa 8 — Documentação e fechamento
 

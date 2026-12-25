@@ -952,8 +952,8 @@ for (const { nome, motor } of NAVEGADORES) {
           nos.map((no) => [...no.children].map((celula) => celula.textContent)),
         );
       assert.deepEqual(linhas, [
-        ["Coluna BDocumento", "CPF", "4", "Na coluna inteira", "Veja se precisa ir junto"],
-        ["Coluna CE-mail", "E-mail", "5", "Na coluna inteira", "Veja se precisa ir junto"],
+        ["Coluna\xa0B,\xa0Documento", "CPF", "4", "Na coluna inteira", "Veja se precisa ir junto"],
+        ["Coluna\xa0C,\xa0E-mail", "E-mail", "5", "Na coluna inteira", "Veja se precisa ir junto"],
       ]);
 
       // As colunas sem achado ficam recolhidas, com a quantidade à vista.
@@ -1445,18 +1445,29 @@ for (const { nome, motor } of NAVEGADORES) {
       await soltar(pagina, "footer", COM_TITULO);
       await esperarTitulo(pagina, "2 pessoas");
       const coluna = tela.locator("tbody .coluna");
-      assert.equal(await coluna.textContent(), `Coluna Cnome omitido${NOME_COM_DADO}`);
+      assert.equal(await coluna.textContent(), `Coluna\xa0C,\xa0nome omitido.\xa0${NOME_COM_DADO}`);
 
       // Aqui o motivo é outro, e está no aviso da aba.
       await soltar(pagina, "footer", SEM_CERTEZA);
       await esperarTitulo(pagina, "1 pessoa");
-      assert.equal(await coluna.textContent(), "Coluna Bnome omitido");
+      assert.equal(await coluna.textContent(), "Coluna\xa0B,\xa0nome omitido");
 
       // O nome da aba também.
       await soltar(pagina, "footer", PLANTADA);
       await esperarTitulo(pagina, "3 pessoas");
       const titulo = tela.locator(".aba > header");
-      assert.equal(await titulo.textContent(), `Aba 12 linhas${NOME_COM_DADO}`);
+      assert.equal(await titulo.textContent(), `Aba 12 linhas.\xa0${NOME_COM_DADO}`);
+    });
+
+    it("nada chega colado a quem usa leitor de tela, nem a etiqueta 'oculta'", async (t) => {
+      const { pagina } = await abrir(t);
+      await pagina.getByRole("button", { name: "Ver com uma planilha de exemplo" }).click();
+      await esperarTitulo(pagina, "391 pessoas");
+      const oculta = pagina.locator("#tela tbody .coluna", { hasText: "Cadastro antigo" });
+      assert.equal(await oculta.textContent(), "Coluna\xa0H,\xa0Cadastro antigo,\xa0oculta");
+      // O título da aba já é lido à parte; o que vem depois dele, não.
+      const cabecalho = pagina.locator("#tela .aba > header", { hasText: "Fornecedores" });
+      assert.equal(await cabecalho.textContent(), "Aba Fornecedoresoculta.\xa038 linhas");
     });
 
     it("diz quantos tinham perdido os zeros e quantos passam por acaso", async (t) => {
@@ -1464,13 +1475,13 @@ for (const { nome, motor } of NAVEGADORES) {
       await soltar(pagina, "footer", SEM_ZEROS);
       await esperarTitulo(pagina, "5 pessoas");
       const tela = pagina.locator("#tela");
-      assert.deepEqual(await tela.locator("td .apoio").allInnerTexts(), [
-        "2 tinham perdido os zeros do começo",
+      assert.deepEqual(await tela.locator("td .apoio").allTextContents(), [
+        ".\xa02 tinham perdido os zeros do começo",
       ]);
       await tela.locator("summary").click();
       await tela.locator("details li").last().waitFor();
-      assert.deepEqual(await tela.locator("details .apoio").allInnerTexts(), [
-        "1 número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
+      assert.deepEqual(await tela.locator("details .apoio").allTextContents(), [
+        ".\xa01 número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
       ]);
     });
 

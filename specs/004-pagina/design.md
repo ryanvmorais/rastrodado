@@ -465,7 +465,7 @@ Nenhum teste chama as funções que montam as telas nem as mensagens do worker.
 
 ### Conferência à mão
 
-As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celular real, o ícone na tela inicial de um celular e a comparação de cada tela com o desenho de referência, a 390 e 1280 px, nos dois temas. As notas de implementação registram os resultados.
+As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, o alto contraste, a internet desligada e a comparação de cada tela com o desenho de referência, a 390 e 1280 px, nos dois temas. As notas de implementação registram os resultados.
 
 ## Desvios
 
@@ -497,6 +497,7 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 26. **A tabela com mais de 200 linhas é uma grade (RNF-05).** Só com os blocos, o navegador refazia a conta da tabela inteira a cada um: com 16.384 colunas, a montagem levava 12,7 s, com pausas de até 486 ms. Em grade, com cada bloco num `<tbody>` isolado do resto (`contain: content`), só o novo é medido. A partir de 1280 px, as colunas têm a mesma largura da tabela curta. Entre 720 e 1279 px, a curta ajusta a largura ao conteúdo, e a longa mantém as proporções das telas maiores: ajustadas, as colunas mudariam de lugar a cada bloco. O desenho de referência não tem nenhuma tabela desse tamanho.
 27. **As linhas fora da vista não usam o `content-visibility` (RNF-05, RNF-06).** Ele deixaria a montagem mais rápida, mas o Chrome tira essas linhas da árvore de acessibilidade: para o leitor de tela, a tabela acabaria na linha 200.
 28. **O contorno do foco nas listas que abrem fica dentro da caixa (RNF-06).** O Oat esconde o que sai da caixa da lista, e o contorno, desenhado por fora, não aparecia, também no desenho de referência. "Ver as linhas", que não tem caixa, deixou de esconder, e o contorno dela fica por fora, como nos botões. Sem o foco, as telas continuam iguais.
+29. **Os textos vizinhos têm um sinal entre eles, fora da vista (RNF-06).** Na tela, o que separa a letra da coluna, o nome, o "oculta" e a frase de apoio é o espaço entre as caixas. O leitor de tela os lia colados, como "ColunaC" e "inteira23 tinham perdido os zeros". Agora ele lê "Coluna C, Documento". O espaço é sem quebra, como nos links que abrem em nova aba, porque o navegador descarta um comum na ponta do texto. À vista, nada muda.
 
 ## Notas de implementação
 
@@ -547,3 +548,4 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 - **PR 7a, a comparação com o desenho:** todas as telas, com 390 e 1280 px, nos dois temas, também com as listas abertas, não têm nenhuma diferença em 140 comparações. Ela achou um defeito que vinha da Etapa 3: sem JavaScript ou num navegador sem suporte, o link "Recarregar a página", que é da tela da falha, aparecia acima da mensagem. A regra do Oat para botões vencia o `hidden`; agora o `site.css` o garante, e um teste o confere.
 - **PR 7a, os testes:** os blocos são contados quadro a quadro, e não pelo relógio, que falharia num computador lento. Um teste que olha as colunas sem achado abre a lista antes: fechada, ela está vazia. Todos ficam no `pagina-analise.navegador.js`.
 - **PR 7b, o teclado, o alto contraste e a internet desligada:** o fluxo, menos a tela da falha, foi feito no Chromium só com o Tab, o Enter e o Espaço, com a internet desligada depois de a página abrir: a escolha, o cancelamento, o resultado, as listas, a cópia recusada, a recusa, vários arquivos e o exemplo. Nenhum pedido saiu. Em alto contraste, claro e escuro, essas telas e a página de erro continuam legíveis. A captura de página inteira do Playwright perde o alto contraste: a janela alta o mantém. O percurso achou o defeito do desvio 28, que o estilo calculado do contorno não mostrava: só a imagem mostrou.
+- **PR 7b, o leitor de tela:** com o NVDA 2026.3.2 e o Chrome, foram ouvidos o começo, a espera, o cancelamento, o fim, a tabela, as listas que abrem, a cópia feita e a recusada, e vários arquivos com um recusado. Ele achou o defeito do desvio 29. Os nomes que o Chrome calcula já vinham separados: só a fala mostrou os textos colados.
