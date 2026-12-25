@@ -193,6 +193,9 @@ for (const { nome, motor } of NAVEGADORES) {
       const { pagina } = await abrir(t, { javaScriptEnabled: false });
       await conferirTitulo(pagina, SEM_SUPORTE);
       assert.ok(await pagina.getByText("Funciona no Chrome 123").isVisible());
+      // O link da tela da falha espera escondido no HTML, e aqui nenhum script o tira dali.
+      assert.equal(await pagina.locator("#recarregar").count(), 1);
+      assert.equal(await pagina.locator("#recarregar").isVisible(), false);
     });
 
     it("sem um recurso de que precisa, mostra a mesma mensagem", async (t) => {
