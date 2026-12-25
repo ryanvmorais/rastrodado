@@ -17,18 +17,25 @@ import {
   fraseDasCoincidencias,
   fraseDasColunasSemAchado,
   fraseDasLinhas,
+  fraseDasLinhasCitadas,
   fraseDasLinhasFora,
   fraseDeOnde,
   fraseDoAviso,
   fraseDoDetalhe,
+  fraseDoEfeitoDaFalta,
   fraseDoQueFazer,
   fraseDoTotal,
+  fraseForaDaTabela,
   fraseSemBase,
   fraseSemNome,
+  frasesDoQueFaltou,
+  frasesSemPerda,
   letraDaColuna,
   nomeDoTipo,
+  tituloDaFalta,
 } from "../../public/js/pagina/frases.js";
 
+/** @import { TabelaAnalisada } from "../../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { Tipo } from "../../public/js/motor/analise/formas.js" */
 /** @import { Base } from "../../public/js/motor/analise/pessoas.js" */
 /** @import { MotivoDeRecusa } from "../../public/js/motor/planilha/avisos.js" */
@@ -160,6 +167,59 @@ describe("fraseDeOnde", () => {
     it(`com ${linhas.length} linhas citadas, diz "${frase}"`, () => {
       // Tantas células quantas as preenchidas: o veredito é que manda.
       assert.equal(fraseDeOnde({ veredito: "no-meio", celulas: 3, linhas }, 3, true), frase);
+    });
+  }
+});
+
+describe("fraseDasLinhasCitadas", () => {
+  it("não repete as linhas que a frase de onde está já traz", () => {
+    assert.equal(fraseDasLinhasCitadas({ linhas: [] }), null);
+    assert.equal(fraseDasLinhasCitadas({ linhas: numerar(10) }), null);
+  });
+
+  it("lista todas as que não couberam", () => {
+    assert.equal(
+      fraseDasLinhasCitadas({ linhas: numerar(11) }),
+      "Linhas 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 e 22",
+    );
+    assert.match(fraseDasLinhasCitadas({ linhas: numerar(99) }) ?? "", /^Linhas 2, .* 196 e 198$/);
+  });
+
+  it("diz que são as primeiras quando o motor parou de citar", () => {
+    assert.match(
+      fraseDasLinhasCitadas({ linhas: numerar(100) }) ?? "",
+      /^As 100 primeiras linhas: 2, 4, .* 198 e 200$/,
+    );
+  });
+});
+
+describe("fraseForaDaTabela", () => {
+  for (const [achados, frase] of /** @type {[{ tipo: Tipo, linhas: number[] }[], string][]} */ ([
+    [[{ tipo: "email", linhas: [1, 2] }], "E-mail, nas linhas 1 e 2. Revise essas linhas."],
+    [[{ tipo: "cpf", linhas: [1_700] }], "CPF, na linha 1700. Revise essa linha."],
+    // Dois tipos na mesma linha, e cada um na sua.
+    [
+      [
+        { tipo: "cpf", linhas: [1] },
+        { tipo: "email", linhas: [1] },
+      ],
+      "CPF, na linha 1; E-mail, na linha 1. Revise essa linha.",
+    ],
+    [
+      [
+        { tipo: "cpf", linhas: [1] },
+        { tipo: "email", linhas: [3] },
+      ],
+      "CPF, na linha 1; E-mail, na linha 3. Revise essas linhas.",
+    ],
+    [
+      [{ tipo: "telefone", linhas: numerar(11) }],
+      "Telefone, nas linhas 2, 4, 6, 8, 10, 12, 14, 16, 18 e 20, entre outras. Revise essas linhas.",
+    ],
+    [[{ tipo: "cnpj", linhas: [] }], "CNPJ."],
+  ])) {
+    it(`diz "${frase}"`, () => {
+      assert.equal(fraseForaDaTabela(achados), frase);
     });
   }
 });
@@ -562,6 +622,141 @@ describe("fraseDoAviso: o nome da aba", () => {
         juntar(fraseDoAviso(aviso, tabela)).texto,
         "Uma parte da aba 2 está danificada e não foi lida.",
       );
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// OS AVISOS DE UM ARQUIVO
+// ---------------------------------------------------------------------------
+
+/**
+ * Monta o resultado de uma aba com uma coluna só.
+ *
+ * @param {string | null} nome O nome da aba; `null` para a tabela de um CSV.
+ * @param {TabelaAnalisada["avisos"]} [avisos=[]] Os avisos dela.
+ * @param {"contem-dado" | "cabecalho-incerto" | null} [nomeOmitido=null] O da coluna.
+ * @returns {TabelaAnalisada} A tabela.
+ */
+const montarTabela = (nome, avisos = [], nomeOmitido = null) => ({
+  aba: 1,
+  nome,
+  nomeOmitido: null,
+  oculta: false,
+  cabecalho: "achado",
+  completa: true,
+  totalDeLinhas: 1,
+  colunas: [
+    {
+      posicao: 1,
+      nome: null,
+      nomeOmitido,
+      oculta: false,
+      preenchidas: 1,
+      achados: [],
+      coincidencias: 0,
+    },
+  ],
+  foraDosDados: [],
+  avisos,
+});
+
+const DANIFICADA = /** @type {const} */ ({ codigo: "parte-corrompida", aba: 1 });
+const TORTAS = /** @type {const} */ ({ codigo: "linhas-tortas", aba: 1, quantidade: 8 });
+const GRAFICO = /** @type {const} */ ({ codigo: "aba-nao-lida", aba: 3, motivo: "grafico" });
+const ILEGIVEL = /** @type {const} */ ({
+  codigo: "aba-nao-lida",
+  aba: 4,
+  motivo: "parte-corrompida",
+});
+
+describe("frasesSemPerda", () => {
+  const DAS_TORTAS =
+    "8 linhas têm mais ou menos colunas do que o cabeçalho. Nelas, um dado pode aparecer na coluna ao lado.";
+
+  it("deixa de fora o que faltou ler", () => {
+    const avisos = [DANIFICADA, TORTAS];
+    assert.deepEqual(frasesSemPerda(avisos, montarTabela("Vendas", avisos)).map(juntar), [
+      { texto: DAS_TORTAS, falta: false },
+    ]);
+    assert.deepEqual(frasesSemPerda([ILEGIVEL, GRAFICO], null).map(juntar), [
+      { texto: "A aba 3 é só um gráfico e não tem células para ler.", falta: false },
+    ]);
+  });
+
+  it("começa pelo cabeçalho incerto, uma vez por aba", () => {
+    const tabela = montarTabela("Vendas", [TORTAS], "cabecalho-incerto");
+    tabela.colunas.push(...tabela.colunas);
+    assert.deepEqual(
+      frasesSemPerda(tabela.avisos, tabela).map((frase) => juntar(frase).texto),
+      [
+        "Não dá para saber se a primeira linha é um cabeçalho. Os nomes das colunas foram omitidos, porque podem ser os dados de alguém.",
+        DAS_TORTAS,
+      ],
+    );
+  });
+
+  it("não o confunde com o nome que tem um dado", () => {
+    assert.deepEqual(frasesSemPerda([], montarTabela("Vendas", [], "contem-dado")), []);
+  });
+});
+
+describe("o que faltou ler", () => {
+  it("junta o das abas e o do arquivo, sem os avisos em que nada se perdeu", () => {
+    const item = {
+      tabelas: [montarTabela("Vendas", [TORTAS, DANIFICADA]), montarTabela("Metas")],
+      avisos: [GRAFICO, ILEGIVEL],
+    };
+    assert.deepEqual(
+      frasesDoQueFaltou(item).map((frase) => juntar(frase).texto),
+      [
+        "Uma parte da aba Vendas está danificada e não foi lida.",
+        "A aba 4 não foi lida, porque está danificada.",
+      ],
+    );
+  });
+
+  it("no título, só o CSV é chamado de planilha", () => {
+    const doArquivo = "Faltou ler uma parte do arquivo";
+    assert.equal(tituloDaFalta({ tabelas: [montarTabela("Vendas")] }), doArquivo);
+    assert.equal(tituloDaFalta({ tabelas: [] }), doArquivo);
+    assert.equal(
+      tituloDaFalta({ tabelas: [montarTabela(null)] }),
+      "Faltou ler uma parte da planilha",
+    );
+  });
+
+  const GENTE = "Por isso, pode haver mais gente.";
+  const DADOS = "Pode haver dados nela.";
+  const COPIA = "Abra o arquivo no Excel ou no LibreOffice, salve uma cópia e analise a cópia.";
+  const LIMITE = /** @type {const} */ ({ codigo: "limite", aba: 1, limite: "colunas" });
+
+  for (const [caso, base, achou, daTabela, doArquivo, frase] of /**
+   * @type {[string, Base | null, boolean, TabelaAnalisada["avisos"], AvisoDoMotor[], string | null][]}
+   */ ([
+    ["com um total, fala das pessoas", "cpf", true, [LIMITE], [], GENTE],
+    ["sem nenhum achado, fala dos dados", null, false, [LIMITE], [], DADOS],
+    ["com achados e sem total, não promete nada", null, true, [LIMITE], [], null],
+    [
+      "com uma parte danificada, diz o que fazer",
+      "cpf",
+      true,
+      [DANIFICADA],
+      [],
+      `${GENTE} ${COPIA}`,
+    ],
+    ["com uma aba danificada, também", null, false, [], [ILEGIVEL], `${DADOS} ${COPIA}`],
+    ["e mesmo sem total", null, true, [], [ILEGIVEL], COPIA],
+  ])) {
+    it(caso, () => {
+      const pessoas = {
+        base,
+        total: base === null ? null : { total: 2, parcial: true },
+        linhasForaDaBase: 0,
+      };
+      const tabelas = [montarTabela("Vendas", daTabela)];
+      const avisos = /** @type {typeof ILEGIVEL[]} */ (doArquivo);
+      assert.equal(fraseDoEfeitoDaFalta({ tabelas, avisos, pessoas }, achou), frase);
     });
   }
 });

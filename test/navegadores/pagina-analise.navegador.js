@@ -20,8 +20,21 @@ import { after, before, describe, it } from "node:test";
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { servir } from "../../scripts/servir.mjs";
 import { NAVEGADORES } from "../ajudas/abrir-navegador.js";
-import { montarCnpjs, montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
-import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
+import {
+  comVerificadorErrado,
+  montarCnpjs,
+  montarCpfs,
+  pontuarCpf,
+  semZeros,
+} from "../ajudas/montar-documentos.js";
+import {
+  celulaDeTexto,
+  cortarNoMeio,
+  estragarParte,
+  montarFolha,
+  montarZip,
+  partesComAbas,
+} from "../ajudas/montar-xlsx.js";
 
 /** @import { RequestListener, Server } from "node:http" */
 /** @import { AddressInfo } from "node:net" */
@@ -145,7 +158,7 @@ const SERVIDORES = arquivo(
 );
 const ESTOQUE = arquivo("estoque.csv", "Produto;Preço\r\nLápis;3,90\r\n");
 
-const DADOS_DO_ESTOQUE = montarFolha(linha(1, ["Produto", "Marca"]) + linha(2, ["Lápis", "Boa"]));
+const DADOS_DO_ESTOQUE = montarFolha(linha(1, ["Produto", "Preço"]) + linha(2, ["Lápis", "3,90"]));
 const ESTOQUE_COMENTADO = arquivo(
   "comentado.xlsx",
   montarZip(
@@ -182,6 +195,79 @@ const ESTOQUE_OCULTO = arquivo(
   ),
 );
 
+// As que não foram lidas inteiras. A aba cortada no meio entrega o começo; a que não é XML, nada.
+const ILEGIVEL = { nome: "Metas", conteudo: "isto não é XML" };
+const FORMULA = `<row r="2"><c r="A2"><f>SUM(A3:A4)</f></c>${celulaDeTexto("B2", pontuarCpf(CPFS[0] ?? ""))}</row>`;
+const ANTIGAS = Array.from({ length: 2_000 }, (_, i) =>
+  linha(i + 2, [`Cliente ${i * 7_919}`, pontuarCpf(CPFS[i % 3] ?? "")]),
+);
+const PELA_METADE = arquivo(
+  "metade.xlsx",
+  montarZip(
+    partesComAbas([
+      { nome: "Vendas", conteudo: montarFolha(linha(1, ["Total", "Documento"]) + FORMULA) },
+      {
+        nome: "Antigas",
+        conteudo: montarFolha(linha(1, ["Cliente", "Documento"]) + ANTIGAS.join("")),
+      },
+      ILEGIVEL,
+    ]).map((parte) =>
+      parte.nome === "xl/worksheets/sheet2.xml" ? estragarParte(parte, cortarNoMeio) : parte,
+    ),
+  ),
+);
+// A última linha tem mais colunas do que o motor lê.
+const LARGA = arquivo(
+  "larga.csv",
+  `Documento;Recado\r\n${pontuarCpf(CPFS[0] ?? "")};ok\r\nx${";y".repeat(16_500)}\r\n`,
+);
+const ESTOQUE_ILEGIVEL = arquivo(
+  "ilegivel.xlsx",
+  montarZip(partesComAbas([{ nome: "Loja", conteudo: DADOS_DO_ESTOQUE }, ILEGIVEL])),
+);
+
+// Um e-mail no título acima da tabela e outro no nome de uma coluna, que por isso é omitido.
+const COM_TITULO = arquivo(
+  "titulo.csv",
+  [
+    "Relação enviada por ana@exemplo.com.br",
+    "Recado;Turma;contato de bia@exemplo.com.br",
+    `ok;A;${pontuarCpf(CPFS[0] ?? "")}`,
+    `ok;B;${pontuarCpf(CPFS[1] ?? "")}`,
+    "",
+  ].join("\r\n"),
+);
+// Nenhuma coluna tem só dado: a primeira linha pode ser um cabeçalho ou uma pessoa.
+const SEM_CERTEZA = arquivo(
+  "incerto.csv",
+  "Ana;Recife\r\nBia;Olinda\r\nCarla;avisar em carla@exemplo.com.br\r\n",
+);
+// Um CPF a cada 20 linhas e um e-mail a cada duas: 12 e 120.
+const CITADAS = arquivo(
+  "citadas.csv",
+  [
+    "Preço;Recado;Nota",
+    ...Array.from(
+      { length: 240 },
+      (_, i) =>
+        `3,90;${i % 20 === 0 ? `CPF ${pontuarCpf(CPFS[0] ?? "")}` : "nenhum"};${i % 2 === 0 ? "avisar ana@exemplo.com.br" : "nenhuma"}`,
+    ),
+    "",
+  ].join("\r\n"),
+);
+// Dois CPFs sem o zero do começo e, no protocolo, um número que só por acaso passa no cálculo.
+const [POR_ACASO = "", ...PROTOCOLOS] = montarCpfs(5, "5");
+const SEM_ZEROS = arquivo(
+  "zeros.csv",
+  [
+    "CPF;Protocolo",
+    ...[...montarCpfs(2, "01").map(semZeros), ...CPFS.slice(0, 3)].map(
+      (cpf, i) => `${cpf};${i === 0 ? POR_ACASO : comVerificadorErrado(PROTOCOLOS[i - 1] ?? "")}`,
+    ),
+    "",
+  ].join("\r\n"),
+);
+
 // Nomes feitos para virar marcação, quebrar o leiaute ou trocar de lugar o texto em volta. O
 // arquivo do computador não chega a tanto: o nome dele tem menos de 300 caracteres.
 const MARCACAO = "<img src=x onerror=alert(1)>";
@@ -210,6 +296,13 @@ const PROCURADOS = [
   "São os quatro dados que a página procura.",
   "Nome, endereço, data de nascimento, RG, cartão, dado de saúde e outros não são procurados. Uma planilha sem achados ainda pode ter dado pessoal.",
 ];
+
+const NADA_NA_PARTE_LIDA = "Nenhum CPF, CNPJ, e-mail ou telefone na parte lida";
+const SALVAR_COPIA =
+  "Abra o arquivo no Excel ou no LibreOffice, salve uma cópia e analise a cópia.";
+const LINHAS_DO_CSV =
+  "Os números são das linhas do arquivo. No Excel, podem ser outros se alguma célula tiver quebra de linha.";
+const NOME_COM_DADO = "O nome contém um dos dados procurados.";
 
 // Nenhuma tela pode dizer isto da planilha.
 const CHAMA_DE_SEGURA = /segur[ao]|limp[ao]|livre|sem dados? pessoa/i;
@@ -845,7 +938,17 @@ for (const { nome, motor } of NAVEGADORES) {
       }
     });
 
-    for (const { caso, planilha, titulo, textos, abas = [], listas = [], dados = [], botoes } of [
+    for (const {
+      caso,
+      planilha,
+      titulo,
+      textos,
+      falta = [],
+      abas = [],
+      listas = [],
+      dados = [],
+      botoes,
+    } of [
       {
         caso: "um arquivo recusado",
         planilha: VAZIA,
@@ -911,14 +1014,88 @@ for (const { nome, motor } of NAVEGADORES) {
         abas: ["Aba Depósito"],
         listas: ["2 colunas sem os dados procurados"],
       },
+      {
+        caso: "o total parcial, com o que faltou longe do aviso em que nada se perdeu",
+        planilha: PELA_METADE,
+        titulo: "Pelo menos 3 pessoas",
+        textos: [
+          "metade.xlsx",
+          "Contadas pelos CPFs diferentes.",
+          "1 fórmula está sem o resultado salvo. Abra a planilha no programa em que ela foi feita, salve e analise de novo.",
+        ],
+        falta: [
+          "Faltou ler uma parte do arquivo",
+          "Uma parte da aba Antigas está danificada e não foi lida.",
+          "A aba 3 não foi lida, porque está danificada.",
+          `Por isso, pode haver mais gente. ${SALVAR_COPIA}`,
+        ],
+        abas: ["Aba Vendas", "Aba Antigas"],
+        listas: ["1 coluna sem os dados procurados", "1 coluna sem os dados procurados"],
+        dados: ["CPF", "CPF"],
+      },
+      {
+        caso: "o total parcial de um CSV",
+        planilha: LARGA,
+        titulo: "Pelo menos 1 pessoa",
+        textos: ["larga.csv", "Contada pelos CPFs diferentes."],
+        falta: [
+          "Faltou ler uma parte da planilha",
+          "A planilha não foi lida até o fim, porque passa do tamanho que a página consegue ler.",
+          "Por isso, pode haver mais gente.",
+        ],
+        listas: ["1 coluna sem os dados procurados"],
+        dados: ["CPF"],
+      },
+      {
+        caso: "nada encontrado, com uma parte não lida",
+        planilha: ESTOQUE_ILEGIVEL,
+        titulo: NADA_NA_PARTE_LIDA,
+        textos: ["ilegivel.xlsx", ...PROCURADOS],
+        falta: [
+          "Faltou ler uma parte do arquivo",
+          "A aba 2 não foi lida, porque está danificada.",
+          `Pode haver dados nela. ${SALVAR_COPIA}`,
+        ],
+        listas: ["2 colunas sem os dados procurados"],
+      },
+      {
+        caso: "um dado acima da tabela e no cabeçalho",
+        planilha: COM_TITULO,
+        titulo: "2 pessoas",
+        textos: [
+          "titulo.csv",
+          "Contadas pelos CPFs diferentes.",
+          "Outras 2 linhas têm dado pessoal, mas nenhum CPF. Pode haver mais gente nelas.",
+          "Fora das linhas da tabela: E-mail, nas linhas 1 e 2. Revise essas linhas.",
+          LINHAS_DO_CSV,
+        ],
+        listas: ["2 colunas sem os dados procurados"],
+        dados: ["CPF"],
+      },
+      {
+        caso: "uma primeira linha que pode não ser um cabeçalho",
+        planilha: SEM_CERTEZA,
+        titulo: "1 pessoa",
+        textos: [
+          "incerto.csv",
+          "Contada pelos e-mails diferentes.",
+          LINHAS_DO_CSV,
+          "Não dá para saber se a primeira linha é um cabeçalho. Os nomes das colunas foram omitidos, porque podem ser os dados de alguém.",
+        ],
+        listas: ["1 coluna sem os dados procurados"],
+        dados: ["E-mail"],
+      },
     ]) {
       it(`explica: ${caso}`, async (t) => {
         const { pagina, erros } = await abrir(t);
         await soltar(pagina, "footer", planilha);
         await esperarTitulo(pagina, titulo);
         const tela = pagina.locator("#tela");
-        assert.deepEqual(await tela.locator("p").allInnerTexts(), textos);
-        assert.deepEqual(await tela.locator("h2").allInnerTexts(), abas);
+        assert.deepEqual(await tela.locator("p:not(.falta *)").allInnerTexts(), textos);
+        // Na faixa, que é onde está o total.
+        const caixa = tela.locator(".faixa .falta");
+        assert.deepEqual(await caixa.locator("h2, p, li").allInnerTexts(), falta);
+        assert.deepEqual(await tela.locator("h2:not(.falta *)").allInnerTexts(), abas);
         assert.deepEqual(await tela.locator("summary").allInnerTexts(), listas);
         assert.deepEqual(await tela.locator(".dado").allInnerTexts(), dados);
         assert.deepEqual(
@@ -929,6 +1106,69 @@ for (const { nome, motor } of NAVEGADORES) {
         assert.deepEqual(erros, []);
       });
     }
+
+    it("as linhas que não cabem na frase ficam em 'Ver as linhas'", async (t) => {
+      const { pagina } = await abrir(t);
+      await soltar(pagina, "footer", CITADAS);
+      await esperarTitulo(pagina, "1 pessoa");
+      const celulas = pagina.locator("#tela td", { has: pagina.locator(".linhas") });
+      assert.equal(await celulas.count(), 2);
+      for (const [i, onde, linhas] of /** @type {const} */ ([
+        [
+          0,
+          "No meio de outros valores, em 12 linhas",
+          "Linhas 2, 22, 42, 62, 82, 102, 122, 142, 162, 182, 202 e 222",
+        ],
+        [
+          1,
+          "No meio de outros valores, em 100 linhas ou mais",
+          `As 100 primeiras linhas: ${Array.from({ length: 99 }, (_, n) => 2 * n + 2).join(", ")} e 200`,
+        ],
+      ])) {
+        const celula = celulas.nth(i);
+        assert.ok((await celula.innerText()).startsWith(onde));
+        const lista = celula.locator(".linhas p");
+        assert.equal(await lista.isVisible(), false);
+        await celula.getByText("Ver as linhas").click();
+        assert.ok(await lista.isVisible());
+        assert.equal(await lista.innerText(), linhas);
+      }
+      await conferirLarguras(pagina);
+    });
+
+    it("um nome omitido dá lugar à posição e diz por quê", async (t) => {
+      const { pagina } = await abrir(t);
+      const tela = pagina.locator("#tela");
+      await soltar(pagina, "footer", COM_TITULO);
+      await esperarTitulo(pagina, "2 pessoas");
+      const coluna = tela.locator("tbody .coluna");
+      assert.equal(await coluna.textContent(), `Coluna Cnome omitido${NOME_COM_DADO}`);
+
+      // Aqui o motivo é outro, e está no aviso da aba.
+      await soltar(pagina, "footer", SEM_CERTEZA);
+      await esperarTitulo(pagina, "1 pessoa");
+      assert.equal(await coluna.textContent(), "Coluna Bnome omitido");
+
+      // O nome da aba também.
+      await soltar(pagina, "footer", PLANTADA);
+      await esperarTitulo(pagina, "3 pessoas");
+      const titulo = tela.locator(".aba > header");
+      assert.equal(await titulo.textContent(), `Aba 12 linhas${NOME_COM_DADO}`);
+    });
+
+    it("diz quantos tinham perdido os zeros e quantos passam por acaso", async (t) => {
+      const { pagina } = await abrir(t);
+      await soltar(pagina, "footer", SEM_ZEROS);
+      await esperarTitulo(pagina, "5 pessoas");
+      const tela = pagina.locator("#tela");
+      assert.deepEqual(await tela.locator("td .apoio").allInnerTexts(), [
+        "2 tinham perdido os zeros do começo",
+      ]);
+      await tela.locator("summary").click();
+      assert.deepEqual(await tela.locator("details .apoio").allInnerTexts(), [
+        "1 número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
+      ]);
+    });
 
     it("de uma recusa, a pessoa escolhe outra planilha", async (t) => {
       const { pagina } = await abrir(t);
@@ -1028,6 +1268,9 @@ for (const { nome, motor } of NAVEGADORES) {
         ["a recusa", "vazia.csv não foi lido", async () => {}, 0, VAZIA],
         ["nada encontrado", NADA, async () => {}, 0, ESTOQUE],
         ["sem como contar", "Não há como contar as pessoas", async () => {}, 0, SERVIDORES],
+        ["o total parcial", "Pelo menos 3 pessoas", async () => {}, 0, PELA_METADE],
+        ["muitas linhas citadas", "1 pessoa", async () => {}, 0, CITADAS],
+        ["o dado fora da tabela", "2 pessoas", async () => {}, 0, COM_TITULO],
       ])) {
         it(`o axe não acha falha: ${tela} (${colorScheme})`, async (t) => {
           const { pagina } = await abrir(
