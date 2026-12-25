@@ -13,6 +13,7 @@ import { criar, criarBotao, criarFrase, criarNome } from "./elementos.js";
 import {
   ehDeCsv,
   escreverNumero,
+  foiTudoLido,
   fraseDaBase,
   fraseDaRecusa,
   fraseDasCoincidencias,
@@ -66,6 +67,12 @@ import { prepararNome } from "./nomes-de-fora.js";
  * @property {() => void} recomecar Volta ao começo da página.
  * @property {() => void} cancelar Para a análise em curso e volta ao começo.
  * @property {() => void} repetir Analisa de novo os mesmos arquivos.
+ */
+
+/**
+ * O que fazem os da tela de um resultado: só ali há um resumo para copiar.
+ *
+ * @typedef {Acoes & { copiar: () => void }} AcoesDoResultado
  */
 
 // ---------------------------------------------------------------------------
@@ -411,14 +418,35 @@ const montarConta = ({ pessoas: { base, total } }, achados, inteiro) => {
 /**
  * Monta os botões de quem já tem um resultado.
  *
- * @param {Acoes} acoes O que eles fazem.
+ * @param {AcoesDoResultado} acoes O que eles fazem.
  * @returns {HTMLElement} A fileira.
  */
 const montarBotoesDoResultado = (acoes) =>
   montarBotoes(
-    criarBotao("Copiar resumo", null),
+    criarBotao("Copiar resumo", acoes.copiar),
     criarBotao("Analisar outros", acoes.recomecar, "outline"),
   );
+
+// O que a página responde a "Copiar resumo". O leitor de tela ouve o mesmo.
+export const COPIADO = "Resumo copiado";
+export const COPIA_RECUSADA = "O navegador não deixou copiar. Selecione o texto e copie:";
+
+/**
+ * Monta a resposta a "Copiar resumo", que fica na fileira dos botões.
+ *
+ * @param {string | null} texto O resumo, para ser copiado à mão; `null` se o navegador já o copiou.
+ * @returns {HTMLElement} A confirmação ou o campo com o texto.
+ */
+export const montarCopia = (texto) => {
+  if (texto === null) return criar("span", { class: "copia" }, COPIADO);
+  const campo = criar("textarea", {});
+  campo.id = "texto-do-resumo";
+  campo.readOnly = true;
+  campo.value = texto;
+  const rotulo = criar("label", {}, COPIA_RECUSADA);
+  rotulo.htmlFor = campo.id;
+  return criar("div", { class: "copia" }, rotulo, campo);
+};
 
 // ---------------------------------------------------------------------------
 // AS TELAS DE UM ARQUIVO
@@ -449,7 +477,7 @@ export const telaDaEspera = (nome, acoes) => [
  *
  * @param {string} nome O nome do arquivo.
  * @param {ItemPlanilha} item O que o motor disse dele.
- * @param {Acoes} acoes O que os botões fazem.
+ * @param {AcoesDoResultado} acoes O que os botões fazem.
  * @returns {HTMLElement[]} A tela: a resposta na faixa e, abaixo, cada aba.
  */
 export const telaDoResultado = (nome, item, acoes) => {
@@ -464,7 +492,7 @@ export const telaDoResultado = (nome, item, acoes) => {
         "div",
         { class: `${nada ? "mensagem" : "resposta"} trilho` },
         criar("p", {}, criarNome(nome)),
-        ...montarConta(item, achados, frasesDoQueFaltou(item).length === 0),
+        ...montarConta(item, achados, foiTudoLido([item])),
         fora === null ? null : criar("p", {}, fora),
         montarFalta(item, "h2"),
         montarBotoesDoResultado(acoes),
@@ -636,7 +664,7 @@ export const criarEsperaDeVarios = (nomes, acoes) => {
  * @param {string[]} nomes Os nomes deles, na ordem.
  * @param {ItemDeArquivo[]} itens O resultado de cada um, na mesma ordem.
  * @param {ItemConjunto} conjunto O total deles.
- * @param {Acoes} acoes O que os botões fazem.
+ * @param {AcoesDoResultado} acoes O que os botões fazem.
  * @returns {HTMLElement} A faixa: o total do conjunto ou, se nenhum foi lido, só isso.
  */
 export const faixaDeVarios = (nomes, itens, conjunto, acoes) => {
@@ -650,13 +678,11 @@ export const faixaDeVarios = (nomes, itens, conjunto, acoes) => {
     );
   }
   const achados = lidos.flatMap(juntarAchados);
-  const inteiro =
-    conjunto.recusados === 0 && lidos.every((item) => frasesDoQueFaltou(item).length === 0);
   const explicacao = fraseDoConjunto(nomes, itens, conjunto.pessoas.base !== null);
   const fora = fraseDasLinhasFora(conjunto.pessoas);
   return montarFaixaDeVarios(
     criar("p", {}, `${quantos} arquivos, juntos`),
-    ...montarConta(conjunto, achados, inteiro),
+    ...montarConta(conjunto, achados, foiTudoLido(itens)),
     // Aqui, e não abaixo como no de um arquivo só: quem já lê o primeiro não o vê descer.
     achados.length === 0 ? criar("p", {}, NAO_PROCURADOS) : null,
     explicacao.length === 0 ? null : criar("p", {}, ...criarFrase(explicacao)),

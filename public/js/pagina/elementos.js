@@ -49,13 +49,13 @@ export const criar = (etiqueta, atributos, ...filhos) => {
  * Cria um botão.
  *
  * @param {string} texto O que ele diz.
- * @param {(() => void) | null} aoAcionar O que ele faz; `null` se ainda não faz nada.
+ * @param {() => void} aoAcionar O que ele faz.
  * @param {string} [classe=""] A forma; vazia para a do botão principal.
  * @returns {HTMLButtonElement} O botão.
  */
 export const criarBotao = (texto, aoAcionar, classe = "") => {
   const botao = criar("button", { type: "button", class: classe }, texto);
-  if (aoAcionar) botao.addEventListener("click", () => aoAcionar());
+  botao.addEventListener("click", () => aoAcionar());
   return botao;
 };
 

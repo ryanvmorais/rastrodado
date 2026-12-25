@@ -325,19 +325,30 @@ export const fraseDoQueFazer = ({ tipo, veredito, linhas }) => {
 };
 
 /**
+ * Diz o que há acima da tabela ou no próprio cabeçalho.
+ *
+ * @param {readonly Pick<Achado, "tipo" | "linhas">[]} achados O que há ali, pelo menos um.
+ * @returns {string} Cada tipo com as linhas dele.
+ */
+export const listarForaDaTabela = (achados) => {
+  const lugares = achados.map(({ tipo, linhas }) =>
+    // Sem nenhuma linha, a segunda leitura do arquivo parou antes de chegar ao achado.
+    linhas.length === 0 ? nomeDoTipo(tipo) : `${nomeDoTipo(tipo)}, ${citarLinhas(linhas)}`,
+  );
+  return `${lugares.join("; ")}.`;
+};
+
+/**
  * Diz o que há acima da tabela ou no próprio cabeçalho, e o que fazer.
  *
  * @param {readonly Pick<Achado, "tipo" | "linhas">[]} achados O que há ali, pelo menos um.
  * @returns {string} Cada tipo com as linhas dele, e a orientação.
  */
 export const fraseForaDaTabela = (achados) => {
-  const lugares = achados.map(({ tipo, linhas }) =>
-    // Sem nenhuma linha, a segunda leitura do arquivo parou antes de chegar ao achado.
-    linhas.length === 0 ? nomeDoTipo(tipo) : `${nomeDoTipo(tipo)}, ${citarLinhas(linhas)}`,
-  );
+  const lista = listarForaDaTabela(achados);
   // Dois tipos podem estar na mesma linha.
   const { size: quantas } = new Set(achados.flatMap(({ linhas }) => linhas));
-  return `${lugares.join("; ")}.${quantas === 0 ? "" : ` ${mandarRevisar(quantas)}.`}`;
+  return quantas === 0 ? lista : `${lista} ${mandarRevisar(quantas)}.`;
 };
 
 // ---------------------------------------------------------------------------
@@ -643,6 +654,15 @@ export const frasesDoQueFaltou = ({ tabelas, avisos }) =>
     ...tabelas.flatMap((tabela) => tabela.avisos.map((aviso) => fraseDoAviso(aviso, tabela))),
     ...avisos.map((aviso) => fraseDoAviso(aviso, null)),
   ].filter(({ falta }) => falta);
+
+/**
+ * Diz se todos os arquivos foram lidos inteiros.
+ *
+ * @param {readonly ItemDeArquivo[]} itens O resultado de cada um.
+ * @returns {boolean} `false` se um foi recusado ou se faltou uma parte de algum.
+ */
+export const foiTudoLido = (itens) =>
+  itens.every((item) => item.tipo === "planilha" && frasesDoQueFaltou(item).length === 0);
 
 /**
  * Dá o título da caixa do que faltou ler.
