@@ -490,14 +490,13 @@ for (const { nome, motor } of NAVEGADORES) {
       // A mesma página, sem a CSP. Vem de um servidor, e não de uma interceptação: o Chromium barra
       // os pedidos à própria máquina de uma página que não veio dela, e o controle não provaria nada.
       const semPolitica = await abrirServidor(t, async (pedido, resposta) => {
-        const original = await fetch(new URL(pedido.url ?? "", endereco));
-        const tipo = original.headers.get("content-type") ?? "";
-        resposta.setHeader("Content-Type", tipo);
-        if (!tipo.startsWith("text/html")) {
-          resposta.end(Buffer.from(await original.arrayBuffer()));
+        // Os outros arquivos são os mesmos: quem os entrega é o servidor da página.
+        if (pedido.url !== "/") {
+          servidor.emit("request", pedido, resposta);
           return;
         }
-        const html = await original.text();
+        const html = await (await fetch(endereco)).text();
+        resposta.setHeader("Content-Type", "text/html; charset=utf-8");
         resposta.end(html.replace("Content-Security-Policy", "sem-politica"));
       });
 
