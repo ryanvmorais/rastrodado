@@ -37,6 +37,10 @@ const CSP = {
  * @property {Record<string, string>} atributos Os atributos; o que não tem valor fica vazio.
  */
 
+// Um comentário inteiro ou uma marca de abertura. O comentário vem antes para ser pulado por
+// inteiro: uma marca escrita dentro dele não vale para o navegador.
+const COMENTARIO_OU_MARCA = /<!--[\s\S]*?--!?>|<([a-z][a-z0-9]*)((?:"[^"]*"|[^">])*)>/gi;
+
 /**
  * Lista as marcas de abertura de um HTML. Serve ao HTML deste repositório, que o Prettier formata:
  * todo valor fica entre aspas duplas.
@@ -45,17 +49,17 @@ const CSP = {
  * @returns {Marca[]} As marcas, na ordem.
  */
 const lerMarcas = (texto) =>
-  [
-    ...texto.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<([a-z][a-z0-9]*)((?:"[^"]*"|[^">])*)>/gi),
-  ].map(([, nome = "", resto = ""]) => ({
-    nome: nome.toLowerCase(),
-    atributos: Object.fromEntries(
-      [...resto.matchAll(/([a-z][\w:-]*)(?:="([^"]*)")?/gi)].map(([, chave = "", valor = ""]) => [
-        chave.toLowerCase(),
-        valor,
-      ]),
-    ),
-  }));
+  [...texto.matchAll(COMENTARIO_OU_MARCA)]
+    .filter(([, nome]) => nome !== undefined)
+    .map(([, nome = "", resto = ""]) => ({
+      nome: nome.toLowerCase(),
+      atributos: Object.fromEntries(
+        [...resto.matchAll(/([a-z][\w:-]*)(?:="([^"]*)")?/gi)].map(([, chave = "", valor = ""]) => [
+          chave.toLowerCase(),
+          valor,
+        ]),
+      ),
+    }));
 
 const marcas = lerMarcas(html);
 
