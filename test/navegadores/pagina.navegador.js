@@ -1,8 +1,9 @@
 /**
  * @file A página no Chromium, no Firefox e no WebKit, servida pelo `scripts/servir.mjs`.
  *
- * Confere o que só o navegador mostra: a CSP em vigor, as fontes, a mensagem para quem está sem
- * JavaScript ou num navegador antigo, a acessibilidade e as larguras.
+ * Confere o que só o navegador mostra: a CSP em vigor, a recusa de aparecer dentro de outro site,
+ * as fontes, a mensagem para quem está sem JavaScript ou num navegador antigo, a acessibilidade e
+ * as larguras.
  *
  * O nome não termina em `.test.js` de propósito: `pnpm test` não pede navegador instalado. Este
  * arquivo roda com `pnpm test:navegadores`.
@@ -16,6 +17,7 @@ import { after, before, describe, it } from "node:test";
 
 import { servir } from "../../scripts/servir.mjs";
 import { NAVEGADORES } from "../ajudas/abrir-navegador.js";
+import { abrirServidor } from "../ajudas/abrir-servidor.js";
 
 /** @import { Server } from "node:http" */
 /** @import { Browser, BrowserContextOptions, Page } from "playwright" */
@@ -169,24 +171,75 @@ for (const { nome, motor } of NAVEGADORES) {
     it("a CSP barra uma conexão, e a recusa é anotada", async (t) => {
       const { pagina, pedidos } = await abrir(t);
       const saiu = await pagina.evaluate(async () => {
-        const recusa = new Promise((resolve) => {
-          document.addEventListener("securitypolicyviolation", resolve, { once: true });
+        // Duas: a política da `<meta>` e a do cabeçalho valem juntas, e cada uma avisa da sua.
+        /** @type {Promise<void>} */
+        const recusas = new Promise((resolve) => {
+          let faltam = 2;
+          document.addEventListener("securitypolicyviolation", () => {
+            faltam--;
+            if (faltam === 0) resolve();
+          });
         });
+        // Com uma só, o teste falha na contagem em vez de esperar para sempre.
+        const prazo = new Promise((resolve) => setTimeout(resolve, 5_000));
         const chegou = await fetch("/favicon.svg?tentativa").then(
           () => true,
           () => false,
         );
         // Se a conexão passou, não há recusa a esperar.
-        if (!chegou) await recusa;
+        if (!chegou) await Promise.race([recusas, prazo]);
         return chegou;
       });
       assert.equal(saiu, false);
-      assert.deepEqual(await lerRecusas(pagina), ["connect-src"]);
+      assert.deepEqual(await lerRecusas(pagina), ["connect-src", "connect-src"]);
       // Pelo endereço, e não pela quantidade: os workers ainda podem estar carregando.
       assert.deepEqual(
         pedidos.filter((pedido) => pedido.endsWith("?tentativa")),
         [],
       );
+    });
+
+    it("outro site não consegue mostrar a página dentro dele", async (t) => {
+      // Um servidor só deste teste: um pedido atrasado de outro entraria na conta.
+      const daPagina = await servir(0);
+      t.after(() => daPagina.servidor.close());
+      /** @type {string[]} */
+      const pedidos = [];
+      daPagina.servidor.on("request", ({ url = "" }) => pedidos.push(url));
+      // O controle: a mesma página, sem o `frame-ancestors`.
+      const semProtecao = await abrirServidor(t, async (pedido, resposta) => {
+        // Os outros arquivos são os mesmos: quem os entrega é o servidor da página.
+        if (pedido.url !== "/") {
+          daPagina.servidor.emit("request", pedido, resposta);
+          return;
+        }
+        const original = await fetch(daPagina.endereco);
+        const politica = original.headers.get("Content-Security-Policy") ?? "";
+        resposta.setHeader("Content-Type", "text/html; charset=utf-8");
+        resposta.setHeader(
+          "Content-Security-Policy",
+          politica.replace("; frame-ancestors 'none'", ""),
+        );
+        resposta.end(await original.text());
+      });
+      // Outra porta já é outra origem. Outro nome derruba a aba do Firefox do Playwright.
+      const outroSite = await abrirServidor(t, (pedido, resposta) => {
+        const alvo = pedido.url === "/sem-protecao" ? semProtecao : daPagina.endereco;
+        resposta.setHeader("Content-Type", "text/html; charset=utf-8");
+        resposta.end(`<!doctype html><title>Outro site</title><iframe src="${alvo}"></iframe>`);
+      });
+      const sessao = await navegador.newContext();
+      t.after(() => sessao.close());
+      const pagina = await sessao.newPage();
+
+      // Recusada, a página é pedida, mas não chega a pedir a folha nem os módulos dela, que o
+      // evento de carga espera. O quadro não é consultado: no Firefox, a consulta nunca responde.
+      await pagina.goto(outroSite);
+      assert.deepEqual(pedidos, ["/"]);
+
+      await pagina.goto(`${outroSite}sem-protecao`);
+      await pagina.frameLocator("iframe").getByRole("heading", { name: COMECO }).waitFor();
+      assert.ok(pedidos.includes("/css/site.css"));
     });
 
     it("com o JavaScript desligado, diz que não funciona ali e onde funciona", async (t) => {

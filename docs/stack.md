@@ -107,11 +107,11 @@ As fontes dos títulos e do texto, em WOFF2, servidas pela própria página, cad
 
 ### Web Worker e Content Security Policy
 
-A planilha é lida num worker, fora da tela, que continua respondendo. A página cria dois ao abrir: um trabalha, e o outro assume se o primeiro falhar ou não parar depois de um cancelamento. A CSP, num `<meta>` da própria página, proíbe conexão, envio de formulário e recurso de outra origem.
+A planilha é lida num worker, fora da tela, que continua respondendo. A página cria dois ao abrir: um trabalha, e o outro assume se o primeiro falhar ou não parar depois de um cancelamento. A CSP, num `<meta>` da própria página, proíbe conexão, envio de formulário e recurso de outra origem. O cabeçalho HTTP a repete e acrescenta o `frame-ancestors`, que impede outro site de mostrar a página dentro dele e na `<meta>` não vale.
 
 **Por que assim:** um worker carregado pelo endereço segue a CSP da resposta dele, e não a da página, e um envio feito lá dentro sairia. Criado de um `blob:`, ele segue a da página. A medição, nos três navegadores, está no ADR-1 da [spec 004](../specs/004-pagina/design.md). Alternativa descartada: a CSP só num cabeçalho HTTP, que uma cópia da página noutro servidor perderia. Trade-off: os módulos do motor são carregados duas vezes ao abrir.
 
-**Estudar:** `postMessage`, `URL.createObjectURL`, `default-src` e `connect-src`, o que a CSP não barra (a ida a outro endereço).
+**Estudar:** `postMessage`, `URL.createObjectURL`, `default-src` e `connect-src`, `frame-ancestors`, o que a CSP não barra (a ida a outro endereço).
 
 **Docs:** [MDN: Web Workers (em inglês)](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Using_web_workers), [MDN: CSP](https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Guides/CSP).
 
@@ -237,14 +237,15 @@ Uma vez por semana, propõe as versões novas das dependências e das Actions, c
 
 ## Peças menores
 
-| Peça                 | Para quê                                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `@eslint/js`         | O conjunto `recommended` de regras do ESLint.                                                                                  |
-| `globals`            | As listas de nomes que existem no navegador, no Node e nos dois, para o `no-undef`.                                            |
-| `@types/node`        | Os tipos do Node, para o `tsc` entender `node:test` e `node:assert`.                                                           |
-| `scripts/servir.mjs` | O servidor local do `pnpm servir`, só com o que o Node traz: atende só este computador e é o mesmo dos testes nos navegadores. |
-| `.gitattributes`     | Fim de linha `LF` em todo texto, menos nas planilhas de teste, em que ele faz parte do caso.                                   |
-| `.claude/`           | Os hooks do Claude Code: formatam o arquivo editado, protegem o lockfile e rodam ESLint e `tsc` no fim do turno.               |
+| Peça                 | Para quê                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@eslint/js`         | O conjunto `recommended` de regras do ESLint.                                                                                                                     |
+| `globals`            | As listas de nomes que existem no navegador, no Node e nos dois, para o `no-undef`.                                                                               |
+| `@types/node`        | Os tipos do Node, para o `tsc` entender `node:test` e `node:assert`.                                                                                              |
+| `scripts/servir.mjs` | O servidor local do `pnpm servir`, só com o que o Node traz: atende só este computador, manda os cabeçalhos do `_headers` e é o mesmo dos testes nos navegadores. |
+| `public/_headers`    | Os cabeçalhos de segurança de toda resposta, no formato da Cloudflare. O `scripts/hospedagem.mjs` os lê, e recusa a linha que não entende.                        |
+| `.gitattributes`     | Fim de linha `LF` em todo texto, menos nas planilhas de teste, em que ele faz parte do caso.                                                                      |
+| `.claude/`           | Os hooks do Claude Code: formatam o arquivo editado, protegem o lockfile e rodam ESLint e `tsc` no fim do turno.                                                  |
 
 ---
 

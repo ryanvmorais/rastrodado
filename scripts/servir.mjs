@@ -3,7 +3,9 @@
  * testes nos navegadores; é o script `servir` do `package.json`.
  *
  * O navegador não carrega módulos de um arquivo aberto pelo disco, e por isso a página precisa de
- * um servidor (ADR-9 da spec 004). Este atende só a própria máquina e não serve para publicar.
+ * um servidor (ADR-9 da spec 004). Este atende só a própria máquina e não serve para publicar, mas
+ * manda os cabeçalhos da hospedagem: o que eles quebrariam no ar quebra aqui primeiro (ADR-3 da
+ * spec 005).
  */
 
 // @ts-check
@@ -14,11 +16,14 @@ import { createServer } from "node:http";
 import { extname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { ARQUIVO_DE_CABECALHOS, lerCabecalhos } from "./hospedagem.mjs";
+
 /** @import { Server } from "node:http" */
 /** @import { AddressInfo } from "node:net" */
 
 const PUBLIC = fileURLToPath(new URL("../public", import.meta.url));
 const PAGINA_DE_ERRO = join(PUBLIC, "404.html");
+const CABECALHOS = join(PUBLIC, ARQUIVO_DE_CABECALHOS);
 
 // Só esta máquina: em `0.0.0.0`, qualquer aparelho da rede abriria a página.
 const ENDERECO = "127.0.0.1";
@@ -41,14 +46,15 @@ const TIPOS = {
  * Acha o arquivo de um pedido.
  *
  * @param {string} pedido O endereço pedido, como veio.
- * @returns {string | null} O caminho no disco; `null` se ele sai da pasta ou está malformado.
+ * @returns {string | null} O caminho no disco; `null` se ele sai da pasta, está malformado ou é o
+ *   `_headers`, que a hospedagem não serve.
  */
 const acharArquivo = (pedido) => {
   try {
     // Decodificado antes de conferir: `%2e%2e%5c` também sobe de pasta.
     const caminho = decodeURIComponent(new URL(pedido, "http://servidor.invalid").pathname);
     const arquivo = join(PUBLIC, caminho.endsWith("/") ? `${caminho}index.html` : caminho);
-    return arquivo.startsWith(PUBLIC + sep) ? arquivo : null;
+    return arquivo.startsWith(PUBLIC + sep) && arquivo !== CABECALHOS ? arquivo : null;
   } catch {
     return null;
   }
@@ -80,7 +86,8 @@ const lerSeExiste = async (arquivo) => {
  */
 export const servir = async (porta = PORTA) => {
   const servidor = createServer(async (pedido, resposta) => {
-    // Sem cache: recarregar mostra o arquivo como está agora.
+    // Lidos a cada pedido e sem cache: recarregar mostra tudo como está agora.
+    resposta.setHeaders(lerCabecalhos(await readFile(CABECALHOS, "utf8")));
     resposta.setHeader("Cache-Control", "no-store");
     const arquivo = acharArquivo(pedido.url ?? "/");
     const conteudo = await lerSeExiste(arquivo);

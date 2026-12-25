@@ -1,0 +1,14 @@
+# Os cabeçalhos de toda resposta, no formato da hospedagem. O scripts/servir.mjs manda os mesmos, e
+# o test/hospedagem.test.js os confere. A plataforma lê este arquivo e não o serve.
+#
+# A CSP repete a da <meta> das duas páginas e acrescenta o frame-ancestors, que na <meta> não vale.
+# De propósito, não há clipboard-write na Permissions-Policy, porque desligá-lo quebraria "Copiar
+# resumo", nem Cross-Origin-Opener-Policy, com que o WebKit às vezes deixa a página em branco.
+
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), accelerometer=(), gyroscope=(), magnetometer=()
+  Cross-Origin-Resource-Policy: same-origin

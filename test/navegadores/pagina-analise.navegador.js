@@ -12,14 +12,13 @@
 // @ts-check
 
 import assert from "node:assert/strict";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { after, before, describe, it } from "node:test";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { servir } from "../../scripts/servir.mjs";
 import { NAVEGADORES } from "../ajudas/abrir-navegador.js";
+import { abrirServidor } from "../ajudas/abrir-servidor.js";
 import {
   comVerificadorErrado,
   montarCnpjs,
@@ -36,8 +35,7 @@ import {
   partesComAbas,
 } from "../ajudas/montar-xlsx.js";
 
-/** @import { RequestListener, Server } from "node:http" */
-/** @import { AddressInfo } from "node:net" */
+/** @import { Server } from "node:http" */
 /** @import { TestContext } from "node:test" */
 /** @import { Browser, BrowserContextOptions, Page, Worker as WorkerAberto } from "playwright" */
 
@@ -824,22 +822,6 @@ const lerQuadros = (pagina) =>
 const esperarTitulo = async (pagina, titulo) => {
   await pagina.getByRole("heading", { level: 1, name: titulo, exact: true }).waitFor();
   assert.equal(await pagina.locator("h1:visible").count(), 1);
-};
-
-/**
- * Abre um servidor nesta máquina, que fecha com o teste.
- *
- * @param {TestContext} t O teste.
- * @param {RequestListener} atender O que ele responde.
- * @returns {Promise<string>} O endereço, com a barra do fim.
- */
-const abrirServidor = async (t, atender) => {
-  const servidor = createServer(atender);
-  servidor.listen(0, "127.0.0.1");
-  await once(servidor, "listening");
-  t.after(() => servidor.close());
-  const { port } = /** @type {AddressInfo} */ (servidor.address());
-  return `http://127.0.0.1:${port}/`;
 };
 
 // ---------------------------------------------------------------------------
@@ -2018,8 +2000,9 @@ for (const { nome, motor } of NAVEGADORES) {
         recebidos.push(pedido.url ?? "");
         resposta.end();
       });
-      // A mesma página, sem a CSP. Vem de um servidor, e não de uma interceptação: o Chromium barra
-      // os pedidos à própria máquina de uma página que não veio dela, e o controle não provaria nada.
+      // A mesma página, sem a CSP: nem a da `<meta>` nem a do cabeçalho. Vem de um servidor, e não
+      // de uma interceptação: o Chromium barra os pedidos à própria máquina de uma página que não
+      // veio dela, e o controle não provaria nada.
       const semPolitica = await abrirServidor(t, async (pedido, resposta) => {
         // Os outros arquivos são os mesmos: quem os entrega é o servidor da página.
         if (pedido.url !== "/") {
