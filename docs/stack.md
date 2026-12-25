@@ -237,16 +237,17 @@ Uma vez por semana, propõe as versões novas das dependências e das Actions, c
 
 ## Peças menores
 
-| Peça                 | Para quê                                                                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@eslint/js`         | O conjunto `recommended` de regras do ESLint.                                                                                                                                   |
-| `globals`            | As listas de nomes que existem no navegador, no Node e nos dois, para o `no-undef`.                                                                                             |
-| `@types/node`        | Os tipos do Node, para o `tsc` entender `node:test` e `node:assert`.                                                                                                            |
-| `scripts/servir.mjs` | O servidor local do `pnpm servir`, só com o que o Node traz: atende só este computador, manda os cabeçalhos do `_headers` e é o mesmo dos testes nos navegadores.               |
-| `public/_headers`    | Os cabeçalhos de segurança de toda resposta, no formato da Cloudflare. O `scripts/hospedagem.mjs` os lê, e recusa a linha que não entende.                                      |
-| `wrangler.json`      | A configuração da hospedagem, no formato da Cloudflare: a pasta, a página de erro e o endereço público. Os testes comparam com ele cada endereço completo escrito em `public/`. |
-| `.gitattributes`     | Fim de linha `LF` em todo texto, menos nas planilhas de teste, em que ele faz parte do caso.                                                                                    |
-| `.claude/`           | Os hooks do Claude Code: formatam o arquivo editado, protegem o lockfile e rodam ESLint e `tsc` no fim do turno.                                                                |
+| Peça                              | Para quê                                                                                                                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@eslint/js`                      | O conjunto `recommended` de regras do ESLint.                                                                                                                                                     |
+| `globals`                         | As listas de nomes que existem no navegador, no Node e nos dois, para o `no-undef`.                                                                                                               |
+| `@types/node`                     | Os tipos do Node, para o `tsc` entender `node:test` e `node:assert`.                                                                                                                              |
+| `scripts/servir.mjs`              | O servidor local do `pnpm servir`, só com o que o Node traz: atende só este computador, manda os cabeçalhos do `_headers` e é o mesmo dos testes nos navegadores.                                 |
+| `public/_headers`                 | Os cabeçalhos de segurança de toda resposta, no formato da Cloudflare. O `scripts/hospedagem.mjs` os lê, e recusa a linha que não entende.                                                        |
+| `wrangler.json`                   | A configuração da hospedagem, no formato da Cloudflare: a pasta, a página de erro e o endereço público. Os testes comparam com ele cada endereço completo escrito em `public/`.                   |
+| `scripts/conferir-hospedagem.mjs` | A conferência do `pnpm hospedagem:conferir`, só com o que o Node traz: pede cada arquivo ao endereço público e compara com o de `public/`, byte a byte, e também o tipo, os cabeçalhos e o cache. |
+| `.gitattributes`                  | Fim de linha `LF` em todo texto, menos nas planilhas de teste, em que ele faz parte do caso.                                                                                                      |
+| `.claude/`                        | Os hooks do Claude Code: formatam o arquivo editado, protegem o lockfile e rodam ESLint e `tsc` no fim do turno.                                                                                  |
 
 ---
 
