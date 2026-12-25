@@ -239,6 +239,17 @@ const montarTituloDaAba = (tabela) => {
 };
 
 /**
+ * Monta o que vem depois dos achados de uma aba.
+ *
+ * @param {TabelaAnalisada} tabela A aba.
+ * @returns {Filho[]} Os avisos dela e as colunas em que nada foi achado.
+ */
+const montarOResto = (tabela) => [
+  montarAvisos(tabela.avisos.map((aviso) => fraseDoAviso(aviso, tabela))),
+  montarSemAchado(tabela.colunas),
+];
+
+/**
  * Monta o resultado de uma aba, ou da planilha inteira, num CSV.
  *
  * @param {TabelaAnalisada} tabela A aba.
@@ -254,9 +265,22 @@ const montarAba = (tabela) => {
     ehDeCsv(tabela) ? null : montarTituloDaAba(tabela),
     montarAchados(tabela),
     ehDeCsv(tabela) && citaLinhas ? criar("p", { class: "apoio" }, NUMEROS_DO_CSV) : null,
-    montarAvisos(tabela.avisos.map((aviso) => fraseDoAviso(aviso, tabela))),
-    montarSemAchado(tabela.colunas),
+    ...montarOResto(tabela),
   );
+};
+
+/**
+ * Monta as abas de um arquivo em que nada foi achado.
+ *
+ * @param {TabelaAnalisada[]} tabelas As abas.
+ * @returns {Filho[]} Sem o quadro, se a aba é uma só e está à vista: a faixa já respondeu por ela.
+ *   Com mais de uma, ou com uma oculta, o título do quadro diz qual é.
+ */
+const montarAbasSemAchado = (tabelas) => {
+  const [unica, ...outras] = tabelas;
+  return unica && !unica.oculta && outras.length === 0
+    ? montarOResto(unica)
+    : tabelas.map(montarAba);
 };
 
 // ---------------------------------------------------------------------------
@@ -370,7 +394,7 @@ export const telaDoResultado = (nome, item, acoes) => {
       "div",
       { class: "corpo trilho" },
       nada ? criar("p", { class: "aviso" }, NAO_PROCURADOS) : null,
-      ...item.tabelas.map(montarAba),
+      ...(nada ? montarAbasSemAchado(item.tabelas) : item.tabelas.map(montarAba)),
       montarAvisos(item.avisos.map((aviso) => fraseDoAviso(aviso, null))),
     ),
   ];
