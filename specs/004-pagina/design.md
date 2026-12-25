@@ -477,12 +477,13 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 6. **A seta das listas é recortada no CSS, sem arquivo (RNF-01, ADR-7).** Como arquivo, o navegador só a pedia quando a primeira lista aparecia, com a planilha já lida: era um pedido depois de a página abrir, e sem internet ela faltaria. O contorno é o mesmo do desenho de referência; a maior diferença num ponto da tela é de 7 em 255.
 7. **O `leitura.js` pode usar o `Worker`, e não o `SharedWorker` (ADR-1).** Ele não precisa do segundo. O lint também recusa o `requestSubmit()`, que é outra forma do `submit()`.
 8. **Só o nome com 20 caracteres ou mais sem espaço se parte em qualquer ponto (RF-18).** Com todos assim, a tabela contava com a quebra e encolhia a coluna dos nomes entre 720 e 1279 px, diferente do desenho de referência.
-9. **A aba de nome omitido tem título, com a posição, como "Aba 2" (RF-09).** No desenho de referência, ela ficava sem nenhum.
+9. **A aba de nome omitido tem título, com a posição, como "Aba 2", e o motivo da omissão (RF-09).** No desenho de referência, ela ficava sem nenhum. O motivo é a mesma frase da coluna: "O nome contém um dos dados procurados."
 10. **A mensagem `cancelar` não leva `vez` (RF-06).** A página só pede outra análise depois de a cancelada parar: a mensagem é sempre sobre a que está em curso.
 11. **O prazo de 1 segundo só começa com o worker já carregado (ADR-2).** Numa conexão lenta, quem cancela antes disso faria a página encerrar um worker que ainda nem ouviu o pedido e, na segunda vez, ficar sem nenhum.
 12. **O título que recebe o foco não ganha contorno (RNF-06).** Ele o recebe só para o leitor de tela o ler, não há o que acionar nele, e o Tab passa direto por ele. Os botões e os links mantêm o contorno.
 13. **A região `role="status"` é uma só, invisível, e já está no HTML (RNF-06).** No desenho de referência, ela era o texto da espera e nascia junto com ele, e uma região assim nem sempre é lida. As frases dela são "Lendo clientes-2025.xlsx", "Análise terminada", "Análise interrompida", na falha, e "Análise cancelada".
 14. **Nada encontrado em mais de uma aba mantém o quadro de cada uma (RF-09, RF-11).** O desenho de referência só mostra um arquivo com uma aba, e ali a lista das colunas fica solta, sem quadro nem título. Com várias, ou com uma oculta, o título do quadro diz de qual aba é cada lista.
+15. **O dado fora da tabela diz quando há mais linhas do que as citadas (RF-09).** Fora da tabela pode haver até 29 linhas, contando a do cabeçalho. O desenho de referência mostrava as 10 primeiras sem dizer que havia outras; a frase agora termina em "entre outras", como a da aspa sem par. "Revise essa linha" só aparece quando tudo está na mesma linha, e não há orientação se nenhuma linha foi citada.
 
 ## Notas de implementação
 
@@ -507,3 +508,5 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, um celul
 - **Etapa 3, a leitura presa nos testes:** quem não acaba é o fluxo do arquivo, trocado dentro do worker. Um entrega uma linha atrás da outra sem nenhuma pausa, e o cancelamento só chega se a leitura ceder a vez; o outro nunca entrega nada, e só o encerramento resolve. O prazo de 1 segundo passa no relógio do teste, sem espera.
 - **Etapa 3, os workers no Firefox:** o Playwright não os lista na ordem em que a página os criou. O teste descobre qual trabalha com uma análise antes.
 - **PR 4a, a comparação com o desenho:** o arquivo recusado, nada encontrado, só CNPJ e só CPF mascarado, também com as listas abertas, não têm nenhuma diferença em 68 comparações, com 360, 390, 720, 900, 1024, 1280 e 1440 px, nos dois temas. As listas abertas, com 390 e 1280 px.
+- **PR 4b, a comparação com o desenho:** nada encontrado com uma parte não lida, o total parcial, muitas linhas citadas e o cabeçalho incerto, também com as listas abertas, não têm nenhuma diferença em 72 comparações, nas mesmas larguras e temas da 4a.
+- **PR 4b, a aba cortada nos testes:** quantas linhas saem dela antes da falha pode mudar de um navegador para o outro. O teste repete as mesmas três pessoas na aba inteira, e o total não muda com isso.
