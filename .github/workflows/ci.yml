@@ -163,3 +163,8 @@ jobs:
         # Sem instalar as dependências: estes testes usam só o Node e o Git, e as ferramentas de
         # desenvolvimento pedem o Node 26.
         run: node --test "test/cli/*.test.js"
+
+      - name: Teste do pacote
+        # Um job que falhou nos testes ainda diz se o pacote se instala.
+        if: ${{ !cancelled() }}
+        run: node --test "test/pacote/*.pacote.js"

@@ -207,6 +207,8 @@ O `tsconfig.json` usa `target` e `lib` ES2024 mais DOM, `module: NodeNext`, `typ
 
 ### ADR-9 — O `pnpm install` liga o hook de pre-commit
 
+> **Mudou na spec 007 (2026-12-26):** o script passou a se chamar `pnpm:devPreinstall`. O motivo está nos desvios do [design dela](../007-linha-de-comando/design.md).
+
 **Decisão.** O script `prepare` roda `git config core.hooksPath .githooks` no clone. Fora de um clone do Git, ele não faz nada e não falha.
 **Alternativas.** (a) Só documentar o comando no `CONTRIBUTING.md`; (b) uma dependência como o Husky.
 **Porquê.** O CI só acusa um dado pessoal depois do push, quando ele já está público. A barreira que evita o dano é a local, e ela não pode depender de alguém lembrar de um comando.

@@ -29,7 +29,7 @@ O `pnpm install` também liga o hook de pre-commit, com `git config core.hooksPa
 O `pnpm install` só liga o hook quando tem o que instalar. Num clone com as dependências já em dia, ligue à mão:
 
 ```bash
-pnpm run prepare
+node scripts/ligar-hook.mjs
 ```
 
 Para desligar o hook:

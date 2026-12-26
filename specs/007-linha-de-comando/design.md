@@ -320,7 +320,7 @@ Cada item de `arquivos` e o `conjunto` trazem, além do que está acima, todos o
 
 **Decisão.** `engines.node` passa a `>=24`, que é o que vale para quem instala, e o `devEngines` exige o 26 de quem desenvolve. Atende: RNF-04.
 **Alternativas.** (a) Exigir o 26 dos dois. (b) Aceitar o 22.
-**Porquê.** O Node 24 tem suporte até abril de 2028, e os testes do motor passam nele. O 22 perde o suporte em abril de 2027. O pnpm e o npm entendem o `devEngines`, e ele não atrapalha quem instala o pacote.
+**Porquê.** O Node 24 tem suporte até abril de 2028, e os testes do motor passam nele. O 22 perde o suporte em abril de 2027. O pnpm e o npm entendem o `devEngines`, e ele não atrapalha quem instala o pacote, desde que só avise (desvio 13).
 **Trade-off.** O CI precisa provar as duas versões.
 
 ### ADR-8 — Versão `0.0.0` e pacote privado
@@ -334,7 +334,7 @@ Cada item de `arquivos` e o `conjunto` trazem, além do que está acima, todos o
 
 **Decisão.** O hook usa `language: node`. Atende: RF-12.
 **Alternativas.** (a) `language: script`, que roda o arquivo com o Node da máquina. (b) Só documentar o comando.
-**Porquê.** Quem usa o `pre-commit` num projeto Python pode não ter o Node, ou ter um antigo. A instalação isolada resolve os dois casos.
+**Porquê.** Quem usa o `pre-commit` num projeto Python pode não ter o Node, ou ter um antigo. A instalação isolada resolve o primeiro. O segundo depende do sistema e da configuração (desvio 15).
 **Trade-off.** O primeiro commit espera a instalação, de alguns segundos, e mais o download do Node se a máquina não o tiver.
 
 ### ADR-10 — O teste do pacote fica fora do portão
@@ -405,3 +405,6 @@ Todos os arquivos dos testes são montados na hora, numa pasta temporária, com 
 10. **O JSON diz quais tipos mudam o código (RF-09).** No texto, uma frase explica o código `0` ao lado de um achado. No documento, quem explica é o campo `tiposQueMudamOCodigo`, com os cinco tipos quando a opção `--tipos` não é usada.
 11. **O conjunto do JSON é parcial quando algo não pôde ser aberto (RF-06, ADR-6).** É o único ponto em que o documento não repete o motor, que não sabe desse arquivo: as contas do `conjunto` saem com `parcial` verdadeiro, como já saem com um arquivo recusado. O texto e o JSON recebem o mesmo conjunto.
 12. **Um tipo vazio em `--tipos` é um erro (RF-09).** Em `cpf,`, ou numa lista que termina numa variável sem valor, seguir só com os outros deixaria passar o que a pessoa quis barrar.
+13. **O `devEngines` avisa, e não recusa (ADR-7).** O npm o confere também ao montar o pacote e ao instalar dentro de um clone. Com a recusa, nenhum dos dois funcionava no Node 24, que o comando aceita.
+14. **O script que liga o hook deste repositório mudou de nome (ADR-9).** Era `prepare`. Quando ele existe, o npm instala as ferramentas de desenvolvimento antes de instalar o comando a partir de um endereço do Git, que é como o `pre-commit` faz. O `pnpm:devPreinstall` é só do pnpm e roda na mesma hora para quem desenvolve.
+15. **A instalação isolada não troca o Node antigo no Linux e no macOS (ADR-9).** Neles, o `pre-commit` usa o Node da máquina, se há um. Com um anterior ao 24, o commit é barrado com a frase da versão, e a saída é escolher outra com o `language_version`. No Windows, ele sempre baixa um Node à parte.
