@@ -729,6 +729,7 @@ const montarPendencias = (falta) =>
  * @returns {HTMLElement} A lista, fechada.
  */
 export const montarListaDaComunicacao = (conteudo, link, aoCopiar) => {
+  const umSo = conteudo.arquivos.length === 1;
   const ficha = criar("div", { class: "ficha" });
   const lista = criar(
     "details",
@@ -739,13 +740,17 @@ export const montarListaDaComunicacao = (conteudo, link, aoCopiar) => {
       criar(
         "span",
         {},
-        criar("h2", { class: "t-bloco" }, "Houve um incidente com este arquivo?"),
+        criar(
+          "h2",
+          { class: "t-bloco" },
+          `Houve um incidente com ${umSo ? "este arquivo" : "estes arquivos"}?`,
+        ),
         // O título já termina com um sinal: aqui falta só o espaço.
         criar("span", { class: "oculto-visual" }, "\xa0"),
         criar(
           "span",
           { class: "convite" },
-          "Se ele vazou ou foi para a pessoa errada, veja o que responder no formulário da ANPD.",
+          `Se ${umSo ? "ele vazou ou foi" : "eles vazaram ou foram"} para a pessoa errada, veja o que responder no formulário da ANPD.`,
         ),
       ),
     ),

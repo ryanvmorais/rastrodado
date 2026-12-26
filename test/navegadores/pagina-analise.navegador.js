@@ -686,6 +686,27 @@ const trocarCopia = (pagina, comoReage) =>
 const recusarCopia = (pagina) => trocarCopia(pagina, "recusa");
 
 /**
+ * Tira do navegador a ancoragem da rolagem, como num Safari anterior ao 27: ele não a tem e diz
+ * isso à página.
+ *
+ * @param {Page} pagina A página, antes de abrir.
+ * @returns {Promise<unknown>} Quando estiver pronto.
+ */
+const tirarAncoragem = (pagina) =>
+  pagina.addInitScript(() => {
+    const { supports } = CSS;
+    Reflect.set(
+      CSS,
+      "supports",
+      (/** @type {string[]} */ ...pedido) =>
+        pedido[0] !== "overflow-anchor" && Reflect.apply(supports, CSS, pedido),
+    );
+    const folha = new CSSStyleSheet();
+    folha.replaceSync("* { overflow-anchor: none; }");
+    document.adoptedStyleSheets = [folha];
+  });
+
+/**
  * Responde que a cópia deu certo, depois do `trocarCopia` com "demora".
  *
  * @param {Page} pagina A página.
@@ -775,7 +796,7 @@ const conferirLarguras = async (pagina) => {
  * @returns {Promise<import("playwright").Locator>} O que há dentro dela.
  */
 const abrirComunicacao = async (pagina) => {
-  await pagina.getByText(TITULO_DA_COMUNICACAO).click();
+  await pagina.locator(".apoio-anpd > summary").click();
   const ficha = pagina.locator(".apoio-anpd > .ficha");
   await ficha.getByRole("button", { name: COPIAR_APOIO }).waitFor();
   return ficha;
@@ -1783,10 +1804,11 @@ for (const { nome, motor } of NAVEGADORES) {
       ["só CNPJ", EMPRESAS, "Não há como contar as pessoas", [6, 0]],
       ["o total parcial", PELA_METADE, "Pelo menos 3 pessoas", [6, 2]],
       ["dado fora da tabela", COM_TITULO, "2 pessoas", [6, 0]],
+      ["vários arquivos", [VAZIA, PELA_METADE, REPETIDA], "Pelo menos 4 pessoas", [6, 3]],
     ])) {
       it(`o texto de apoio copiado está todo na tela: ${caso}`, async (t) => {
         const { pagina, erros } = await abrir(t, recusarCopia);
-        await soltar(pagina, "footer", planilha);
+        await soltar(pagina, "footer", [planilha].flat());
         await esperarTitulo(pagina, titulo);
         const ficha = await abrirComunicacao(pagina);
         const naTela = juntarEspacos(await ficha.innerText()).toLowerCase();
@@ -1797,7 +1819,7 @@ for (const { nome, motor } of NAVEGADORES) {
         const linhas = texto
           .split("\n")
           .filter(
-            (linha) => linha !== "" && !/^(Rastrodado:|Arquivo analisado:|https:)/.test(linha),
+            (linha) => linha !== "" && !/^(Rastrodado:|Arquivos? analisados?:|https:)/.test(linha),
           );
         assert.ok(linhas.length >= 20, `só ${linhas.length} linhas`);
         // No texto, a linha tem a marca da lista e o que liga a pergunta à ajuda; na tela, não.
@@ -2008,6 +2030,13 @@ for (const { nome, motor } of NAVEGADORES) {
         "2 pessoas, contadas pelos CPFs diferentes.",
       ]);
       assert.equal(await pagina.locator("#tela .arquivo tbody tr").count(), 3);
+      // O apoio também é do conjunto, e fala dos arquivos no plural.
+      assert.equal(
+        await pagina.locator("#tela .apoio-anpd > summary").textContent(),
+        "Houve um incidente com estes arquivos?\xa0Se eles vazaram ou foram para a pessoa errada, veja o que responder no formulário da ANPD.",
+      );
+      const ficha = await abrirComunicacao(pagina);
+      assert.equal(await ficha.locator(".valor").innerText(), "4 pessoas");
 
       // Um arquivo só, em seguida: sem um conjunto à parte e sem somar com os anteriores.
       await soltar(pagina, "footer", OUTRA);
@@ -2060,6 +2089,7 @@ for (const { nome, motor } of NAVEGADORES) {
         "outra-vazia.csv",
       ]);
       assert.doesNotMatch(await tela.innerText(), /pessoa/);
+      assert.equal(await tela.locator(".apoio-anpd").count(), 0);
       await escolher(pagina, "Escolher outras planilhas", OUTRA);
       await esperarTitulo(pagina, "1 pessoa");
     });
@@ -2094,6 +2124,7 @@ for (const { nome, motor } of NAVEGADORES) {
         ]);
         const ditas = await tela.locator(".arquivo > header p").allInnerTexts();
         assert.deepEqual([...new Set(ditas)], contas);
+        assert.equal(await tela.locator(".apoio-anpd").count(), 0);
         assert.doesNotMatch(await tela.innerText(), CHAMA_DE_SEGURA);
       }
     });
@@ -2111,6 +2142,8 @@ for (const { nome, motor } of NAVEGADORES) {
         "O total dos arquivos juntos aparece no fim.",
       ]);
       assert.equal(await pagina.getByRole("status").innerText(), "Lendo sem-fim.csv, 2 de 3");
+      // O apoio fala do conjunto: só chega com o total.
+      assert.equal(await tela.locator(".apoio-anpd").count(), 0);
       const barra = pagina.getByRole("progressbar", { name: "Arquivos lidos" });
       assert.equal(
         await barra.evaluate((/** @type {HTMLProgressElement} */ no) => no.position),
@@ -2151,49 +2184,58 @@ for (const { nome, motor } of NAVEGADORES) {
       assert.equal(await tela.locator(".arquivo").count(), 2);
     });
 
-    it("o total chega sem tirar do lugar quem já lê o primeiro arquivo", async (t) => {
-      const { pagina } = await abrir(t, undefined, { viewport: { width: 390, height: 500 } });
-      const { emUso } = await separarWorkers(pagina);
-      const lista = pagina.locator("#tela .arquivo").first().locator("details");
-      const resumo = lista.locator("summary");
-      /** @returns {Promise<number>} A distância da lista ao alto da janela. */
-      const medirLugar = () => resumo.evaluate((no) => no.getBoundingClientRect().top);
+    for (const { caso, preparar } of [
+      { caso: "", preparar: undefined },
+      { caso: ", também num navegador sem ancoragem da rolagem", preparar: tirarAncoragem },
+    ]) {
+      it(`o total chega sem tirar do lugar quem já lê o primeiro arquivo${caso}`, async (t) => {
+        const { pagina } = await abrir(t, preparar, { viewport: { width: 390, height: 500 } });
+        const { emUso } = await separarWorkers(pagina);
+        const lista = pagina.locator("#tela .arquivo").first().locator("details");
+        const resumo = lista.locator("summary");
+        /** @returns {Promise<number>} A distância da lista ao alto da janela. */
+        const medirLugar = () => resumo.evaluate((no) => no.getBoundingClientRect().top);
 
-      /**
-       * Começa a análise de dois arquivos, faz algo com o primeiro já à vista e a deixa acabar.
-       *
-       * @param {() => Promise<unknown>} agir O que a pessoa faz.
-       * @returns {Promise<{ antes: number, depois: number }>} Onde a lista estava e onde ficou.
-       */
-      const terminarDepoisDe = async (agir) => {
-        await emUso.evaluate((prende) => Reflect.set(globalThis, prende, true), PRENDE);
-        await soltar(pagina, "footer", [CLIENTES, SEM_FIM]);
-        await resumo.waitFor();
-        await agir();
-        const antes = await medirLugar();
-        await soltarLeitura(emUso);
-        await esperarTitulo(pagina, "3 pessoas");
-        assert.equal(await pagina.getByRole("status").innerText(), "Análise terminada");
-        return { antes, depois: await medirLugar() };
-      };
+        /**
+         * Começa a análise de dois arquivos, faz algo com o primeiro já à vista e a deixa acabar.
+         *
+         * @param {() => Promise<unknown>} agir O que a pessoa faz.
+         * @returns {Promise<{ antes: number, depois: number }>} Onde a lista estava e onde ficou.
+         */
+        const terminarDepoisDe = async (agir) => {
+          await emUso.evaluate((prende) => Reflect.set(globalThis, prende, true), PRENDE);
+          await soltar(pagina, "footer", [CLIENTES, SEM_FIM]);
+          await resumo.waitFor();
+          await agir();
+          const antes = await medirLugar();
+          const apoio = pagina.locator("#tela .corpo > .apoio-anpd:first-child");
+          assert.equal(await apoio.count(), 0);
+          await soltarLeitura(emUso);
+          await esperarTitulo(pagina, "3 pessoas");
+          // O apoio entrou acima do que a pessoa lê, junto com o total.
+          assert.equal(await apoio.count(), 1);
+          assert.equal(await pagina.getByRole("status").innerText(), "Análise terminada");
+          return { antes, depois: await medirLugar() };
+        };
 
-      // O foco ainda no alto: vai para o total.
-      await terminarDepoisDe(async () => {});
-      assert.equal(await lerFoco(pagina), "3 pessoas");
+        // O foco ainda no alto: vai para o total.
+        await terminarDepoisDe(async () => {});
+        assert.equal(await lerFoco(pagina), "3 pessoas");
 
-      // Quem abriu a lista continua nela, e a lista, aberta e no mesmo ponto da janela.
-      const comFoco = await terminarDepoisDe(() => resumo.click());
-      assert.equal(await lerFoco(pagina), "2 colunas sem os dados procurados");
-      assert.ok(await lista.locator("ul").isVisible());
-      assert.ok(Math.abs(comFoco.depois - comFoco.antes) <= 1, JSON.stringify(comFoco));
+        // Quem abriu a lista continua nela, e a lista, aberta e no mesmo ponto da janela.
+        const comFoco = await terminarDepoisDe(() => resumo.click());
+        assert.equal(await lerFoco(pagina), "2 colunas sem os dados procurados");
+        assert.ok(await lista.locator("ul").isVisible());
+        assert.ok(Math.abs(comFoco.depois - comFoco.antes) <= 1, JSON.stringify(comFoco));
 
-      // Quem só rolou a página não é levado de volta ao alto.
-      const rolando = await terminarDepoisDe(() =>
-        resumo.evaluate((no) => no.scrollIntoView({ block: "start" })),
-      );
-      assert.notEqual(await lerFoco(pagina), "3 pessoas");
-      assert.ok(Math.abs(rolando.depois - rolando.antes) <= 1, JSON.stringify(rolando));
-    });
+        // Quem só rolou a página não é levado de volta ao alto.
+        const rolando = await terminarDepoisDe(() =>
+          resumo.evaluate((no) => no.scrollIntoView({ block: "start" })),
+        );
+        assert.notEqual(await lerFoco(pagina), "3 pessoas");
+        assert.ok(Math.abs(rolando.depois - rolando.antes) <= 1, JSON.stringify(rolando));
+      });
+    }
 
     it("uma pasta fica de fora, e os arquivos soltos com ela são analisados", async (t) => {
       const { pagina } = await abrir(t);

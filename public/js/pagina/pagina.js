@@ -29,7 +29,7 @@ import {
 
 /** @import { ItemConjunto, ItemDeArquivo } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Destino } from "./escolha.js" */
-/** @import { Acoes, AcoesDoResultado, RespostaDaCopia } from "./telas.js" */
+/** @import { Acoes, AcoesDoResultado, EsperaDeVarios, RespostaDaCopia } from "./telas.js" */
 
 /**
  * Pega um elemento do HTML.
@@ -137,17 +137,28 @@ const terminar = (tela, frase) => {
  * Troca o andamento de vários arquivos pelo total deles. O resultado de cada um já está abaixo e
  * fica como está, com a rolagem, o foco e as listas que a pessoa abriu.
  *
- * @param {HTMLElement} andamento A faixa que sai.
- * @param {HTMLElement} total A que entra.
+ * @param {EsperaDeVarios} espera A tela da espera, de que sai o andamento.
+ * @param {HTMLElement} total A faixa que entra no lugar dele.
+ * @param {HTMLElement | null} comunicacao A lista do apoio à comunicação de incidente, que só
+ *   existe com o total; `null` se nada foi achado.
  * @returns {void}
  */
-const terminarVarios = (andamento, total) => {
+const terminarVarios = ({ faixa: andamento, corpo }, total, comunicacao) => {
   analisando = false;
   // Quem rolou a página até um resultado já o está lendo, mesmo que o foco tenha ficado no alto.
   const olhaOAndamento =
     andamento.contains(document.activeElement) && andamento.getBoundingClientRect().top >= 0;
+  const primeiro = corpo.firstElementChild;
+  const lugarAntes = primeiro?.getBoundingClientRect().top ?? 0;
   andamento.replaceWith(total);
-  if (olhaOAndamento) focarTitulo();
+  if (comunicacao !== null) corpo.prepend(comunicacao);
+  if (olhaOAndamento) {
+    focarTitulo();
+  } else if (scrollY > 0 && !CSS.supports("overflow-anchor", "auto")) {
+    // O que entra acima empurra o que a pessoa lê. Os outros navegadores compensam sozinhos, e o
+    // Safari, só a partir do 27.
+    scrollBy(0, (primeiro?.getBoundingClientRect().top ?? 0) - lugarAntes);
+  }
   anunciar("Análise terminada");
 };
 
@@ -249,20 +260,15 @@ const analisar = (arquivos, temPasta, exemplo = false) => {
           void copiar(resumo, lugarDaTela.querySelector(".acoes"), COPIA_DO_RESUMO);
         },
       };
+      const comunicacao = montarComunicacao(nomes, itens, total, exemplo);
       if (varios) {
-        terminarVarios(varios.faixa, faixaDeVarios(nomes, itens, total, doResultado));
+        terminarVarios(varios, faixaDeVarios(nomes, itens, total, doResultado), comunicacao);
       } else {
         // O do conjunto repete, com um arquivo só, o que já está no dele.
         const tela =
           unico.tipo === "recusa"
             ? telaDaRecusa(nome, unico.motivo, acoes)
-            : telaDoResultado(
-                nome,
-                unico,
-                doResultado,
-                montarComunicacao(nomes, itens, total, exemplo),
-                exemplo,
-              );
+            : telaDoResultado(nome, unico, doResultado, comunicacao, exemplo);
         terminar(tela, "Análise terminada");
       }
       if (temPasta) mostrarRecado();
