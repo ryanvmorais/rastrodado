@@ -15,7 +15,7 @@ import { escreverCaminho } from "./caminhos.js";
 import { decidirCodigo } from "./codigo.js";
 import { escolherArquivos } from "./escolher.js";
 import { lerOpcoes } from "./opcoes.js";
-import { escreverFim, escreverPlanilha } from "./relatorio.js";
+import { escreverFim, escreverNada, escreverPlanilha } from "./relatorio.js";
 
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { MotivoDeNaoAbrir } from "./escolher.js" */
@@ -36,7 +36,6 @@ const NAO_ABERTOS = {
   "sem-acesso": (caminho) =>
     `Não consegui abrir ${caminho}. Confira se você tem permissão para lê-lo.`,
   "nao-e-arquivo": (caminho) => `${caminho} não é um arquivo nem uma pasta.`,
-  pasta: (caminho) => `${caminho} é uma pasta, e o comando só analisa arquivos.`,
 };
 
 /**
@@ -105,16 +104,26 @@ const atender = async (argumentos, ambiente) => {
     return 0;
   }
 
-  const { arquivos, fechados } = await escolherArquivos(opcoes.caminhos, pasta);
+  const { caminhos, ignorar } = opcoes;
+  const escolha = await escolherArquivos(caminhos, { ignorar, pasta });
+  const { arquivos, fechados } = escolha;
   const total = arquivos.length + fechados.length;
   for (const { caminho, posicao, motivo } of fechados) {
     erro(`${NAO_ABERTOS[motivo](escreverCaminho(caminho, posicao, total))}\n`);
+  }
+  for (const padrao of escolha.semUso) {
+    const escrito = escreverCaminho(padrao);
+    erro(`Nenhum arquivo casou com --ignorar ${escrito}. Confira se ele está escrito certo.\n`);
   }
 
   /** @type {ItemDeArquivo[]} */
   const itens = [];
   // Sem nada para analisar, uma contagem de zero planilhas pareceria um resultado.
-  if (arquivos.length === 0) return decidirCodigo(itens, fechados.length);
+  if (arquivos.length === 0) {
+    const linhas = escreverNada(caminhos, escolha);
+    if (linhas.length > 0) saida(`${linhas.join("\n")}\n`);
+    return decidirCodigo(itens, fechados.length);
+  }
 
   const andamento = criarAndamento(ambiente, arquivos.length);
   try {
@@ -123,7 +132,7 @@ const atender = async (argumentos, ambiente) => {
       /** @type {string[]} */
       let linhas;
       if (item.tipo === "conjunto") {
-        linhas = escreverFim(itens, item, fechados.length);
+        linhas = escreverFim(itens, item, escolha);
       } else {
         itens.push(item);
         const { caminho = "", posicao = 1 } = arquivos[item.arquivo - 1] ?? {};

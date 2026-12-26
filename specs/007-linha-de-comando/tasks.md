@@ -65,13 +65,13 @@ PR: 1 de 1.
 
 Entrega: `node cli/rastrodado.js planilhas/` analisa a pasta inteira e diz o que ficou de fora.
 
-- [ ] `cli/escolher.js`: a pasta e as subpastas em ordem fixa, as sete extensões, a contagem dos TXT e dos links, `.git` e `node_modules` de fora, e o que não pôde ser aberto ou não é um arquivo. — RF-02, RF-03
-- [ ] `cli/padroes.js` e a opção `--ignorar`: as regras da tabela do design, a pasta ignorada que não é percorrida e o padrão que não casou com nada. — RF-04, ADR-4
-- [ ] `cli/relatorio.js`: a linha do que ficou fora da análise e a de nenhuma planilha encontrada. — RF-02, RF-03, RF-04
-- [ ] `test/cli/padroes.test.js`: cada linha da tabela, com um caminho que casa e um que não; pasta oculta, colchetes no nome, caixa das letras e caminho fora da pasta atual. — RF-04, ADR-4
-- [ ] `test/cli/pastas.test.js`: cada regra da escolha, com a pasta igual sem o problema como controle: a pasta sem permissão, o link simbólico, o XLS antigo, a pasta vazia, a toda ignorada e a ordem que se repete. O que não vale num sistema é pulado, com o motivo. — RF-02, RF-03, RF-04, RF-08
-- [ ] `test/cli/privacidade.test.js`: um dado no nome de uma subpasta e num padrão do `--ignorar` sem uso. — RF-11
-- [ ] Portão. —
+- [x] `cli/escolher.js`: a pasta e as subpastas em ordem fixa, as sete extensões, a contagem dos TXT e dos links, `.git` e `node_modules` de fora, e o que não pôde ser aberto ou não é um arquivo. — RF-02, RF-03
+- [x] `cli/padroes.js` e a opção `--ignorar`: as regras da tabela do design, a pasta ignorada que não é percorrida e o padrão que não casou com nada. — RF-04, ADR-4
+- [x] `cli/relatorio.js`: a linha do que ficou fora da análise e a de nenhuma planilha encontrada. — RF-02, RF-03, RF-04
+- [x] `test/cli/padroes.test.js`: cada linha da tabela, com um caminho que casa e um que não; pasta oculta, colchetes no nome, caixa das letras e caminho fora da pasta atual. — RF-04, ADR-4
+- [x] `test/cli/pastas.test.js`: cada regra da escolha, com a pasta igual sem o problema como controle: a pasta sem permissão, o link simbólico, o XLS antigo, a pasta vazia, a toda ignorada e a ordem que se repete. O que não vale num sistema é pulado, com o motivo. — RF-02, RF-03, RF-04, RF-08
+- [x] `test/cli/privacidade.test.js`: um dado no nome de uma subpasta e num padrão do `--ignorar` sem uso. — RF-11
+- [x] Portão. — 2026-12-26: 2356 passaram e 7 foram pulados no Windows, os de permissão, link para arquivo, canal, dispositivo e Ctrl+C, que passaram no Linux; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 3 — JSON e tipos
 

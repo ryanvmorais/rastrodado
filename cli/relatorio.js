@@ -7,12 +7,14 @@
 
 // @ts-check
 
-import { COMANDO, escreverNumero } from "../public/js/textos/frases.js";
+import { COMANDO, enumerar, escreverNumero } from "../public/js/textos/frases.js";
 import { escreverConta, escreverItem, O_QUE_FOI_PROCURADO } from "../public/js/textos/resumo.js";
+import { escreverCaminho } from "./caminhos.js";
 import { foiLidoInteiro, temAchado } from "./codigo.js";
 
 /** @import { ItemConjunto } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
+/** @import { Escolha, ForaDaAnalise } from "./escolher.js" */
 
 // ---------------------------------------------------------------------------
 // UMA PLANILHA
@@ -46,32 +48,44 @@ export const escreverPlanilha = (caminho, item) =>
 // ---------------------------------------------------------------------------
 
 /**
+ * Escreve o que ficou de fora do total.
+ *
+ * @param {number} recusados Quantos arquivos o motor não leu.
+ * @param {Escolha["fechados"]} fechados O que não pôde ser aberto.
+ * @returns {string[]} A frase, ou nada se tudo foi lido.
+ */
+const escreverFaltaNoTotal = (recusados, fechados) => {
+  const naoLidos = recusados + fechados.length;
+  if (naoLidos === 0) return [];
+  // Ninguém sabe quantos arquivos há numa pasta fechada: um número seria um palpite.
+  if (fechados.some(({ ehPasta }) => ehPasta)) return ["O total não inclui o que não foi lido."];
+  return [
+    naoLidos === 1
+      ? "O total não inclui o arquivo que não foi lido."
+      : `O total não inclui os ${escreverNumero(naoLidos)} arquivos que não foram lidos.`,
+  ];
+};
+
+/**
  * Escreve de quantas pessoas são os dados do conjunto.
  *
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo.
  * @param {ItemConjunto} conjunto O total deles.
- * @param {number} fechados Quantos caminhos não puderam ser abertos.
+ * @param {Escolha["fechados"]} fechados O que não pôde ser aberto.
  * @returns {string[]} As linhas, com uma em branco no fim. Vazia com um arquivo só, que já disse a
  *   conta dele, e sem nenhum achado, porque a contagem das planilhas já diz isso.
  */
 const escreverTotal = (itens, conjunto, fechados) => {
-  if (itens.length + fechados < 2 || !itens.some(temAchado)) return [];
+  if (itens.length + fechados.length < 2 || !itens.some(temAchado)) return [];
   const { pessoas, recusados } = conjunto;
   // O motor não sabe dos que não foram abertos: sem eles, o total também é um "pelo menos".
   const total = pessoas.total && {
     ...pessoas.total,
-    parcial: pessoas.total.parcial || fechados > 0,
+    parcial: pessoas.total.parcial || fechados.length > 0,
   };
   const lidos = itens.filter(({ tipo }) => tipo === "planilha");
   const linhas = escreverConta(lidos, { ...conjunto, pessoas: { ...pessoas, total } });
-  const naoLidos = recusados + fechados;
-  if (total !== null && naoLidos > 0) {
-    linhas.push(
-      naoLidos === 1
-        ? "O total não inclui o arquivo que não foi lido."
-        : `O total não inclui os ${escreverNumero(naoLidos)} arquivos que não foram lidos.`,
-    );
-  }
+  if (total !== null) linhas.push(...escreverFaltaNoTotal(recusados, fechados));
   return [...linhas, ""];
 };
 
@@ -106,15 +120,69 @@ const escreverContagem = (itens) => {
 };
 
 /**
+ * Escreve o que ficou de fora sem ser uma falha.
+ *
+ * @param {ForaDaAnalise} fora Quanto há de cada coisa.
+ * @returns {string[]} A linha, ou nada se nada ficou.
+ */
+const escreverFora = ({ ignorados, txt, links }) => {
+  const partes = [
+    {
+      quantos: ignorados.arquivos,
+      um: "arquivo ignorado",
+      varios: "arquivos ignorados",
+    },
+    { quantos: ignorados.pastas, um: "pasta ignorada", varios: "pastas ignoradas" },
+    {
+      quantos: txt,
+      um: "arquivo TXT (indique-o pelo nome para lê-lo)",
+      varios: "arquivos TXT (indique cada um pelo nome para lê-lo)",
+    },
+    {
+      quantos: links,
+      um: "link simbólico (o comando não o segue)",
+      varios: "links simbólicos (o comando não os segue)",
+    },
+  ]
+    .filter(({ quantos }) => quantos > 0)
+    .map(({ quantos, um, varios }) => `${escreverNumero(quantos)} ${quantos === 1 ? um : varios}`);
+  return partes.length === 0 ? [] : [`Fora da análise: ${partes.join(", ")}.`];
+};
+
+/**
+ * Escreve que não havia nenhuma planilha para analisar.
+ *
+ * @param {readonly string[]} caminhos Os caminhos indicados, como foram escritos.
+ * @param {Escolha} escolha O que ficou de fora.
+ * @returns {string[]} As linhas. Vazia se só houve o que não pôde ser aberto: a saída de erro já
+ *   disse o que foi.
+ */
+export const escreverNada = (caminhos, { fechados, fora }) => {
+  const linhaDeFora = escreverFora(fora);
+  const { arquivos, pastas } = fora.ignorados;
+  // Com algo ignorado ou fechado, talvez houvesse uma planilha ali.
+  if (arquivos + pastas + fechados.length > 0) {
+    return linhaDeFora.length === 0 ? [] : ["Nada foi analisado.", ...linhaDeFora];
+  }
+  // O ponto da pasta atual se confundiria com o do fim da frase.
+  const onde = caminhos.every((caminho) => /^\.[\\/]?$/.test(caminho))
+    ? "na pasta atual"
+    : `em ${enumerar(caminhos.map((caminho) => escreverCaminho(caminho)))}`;
+  return [`Nenhuma planilha encontrada ${onde}. Nada foi analisado.`, ...linhaDeFora];
+};
+
+/**
  * Escreve o que vem depois da última planilha.
  *
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo, pelo menos um.
  * @param {ItemConjunto} conjunto O total deles.
- * @param {number} fechados Quantos caminhos não puderam ser abertos.
- * @returns {string[]} As linhas: o total de pessoas, a contagem e o que foi procurado.
+ * @param {Escolha} escolha O que ficou de fora.
+ * @returns {string[]} As linhas: o total de pessoas, a contagem, o que ficou de fora e o que foi
+ *   procurado.
  */
-export const escreverFim = (itens, conjunto, fechados) => [
+export const escreverFim = (itens, conjunto, { fechados, fora }) => [
   ...escreverTotal(itens, conjunto, fechados),
   escreverContagem(itens),
+  ...escreverFora(fora),
   ...O_QUE_FOI_PROCURADO,
 ];
