@@ -9,9 +9,22 @@
 
 // @ts-check
 
+import {
+  EFEITO_DOS_NAO_LIDOS,
+  FONTE,
+  PERGUNTA_DA_DESCRICAO,
+  PERGUNTA_DOS_TIPOS,
+  PERGUNTA_DOS_TITULARES,
+  QUEM_SAO_OS_TITULARES,
+  REGISTRO_INTERNO,
+  RESTO_DO_FORMULARIO,
+  TITULO_DA_FALTA,
+  TITULO_DOS_NAO_LIDOS,
+} from "./comunicacao.js";
 import { criar, criarBotao, criarFrase, criarNome } from "./elementos.js";
 import {
   ehDeCsv,
+  enumerarTipos,
   escreverNumero,
   foiTudoLido,
   fraseDaBase,
@@ -50,8 +63,9 @@ import { prepararNome } from "./nomes-de-fora.js";
 /** @import { TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Achado } from "../motor/analise/coluna.js" */
 /** @import { MotivoDeRecusa } from "../motor/planilha/avisos.js" */
+/** @import { Conteudo, Falta, Opcao, TipoDescrito, Titulares } from "./comunicacao.js" */
 /** @import { Filho } from "./elementos.js" */
-/** @import { FraseDoAviso } from "./frases.js" */
+/** @import { FraseDoAviso, Trecho } from "./frases.js" */
 
 /**
  * O nível de um título: o da aba desce um quando o arquivo dela tem o seu.
@@ -167,6 +181,14 @@ const montarColuna = (coluna) => {
     ),
   );
 };
+
+/**
+ * Começa com maiúscula a frase que, em outro lugar, continua uma linha.
+ *
+ * @param {string} frase A frase.
+ * @returns {string} A mesma, para uma linha só dela.
+ */
+const comecarComMaiuscula = (frase) => `${frase.charAt(0).toUpperCase()}${frase.slice(1)}`;
 
 // ---------------------------------------------------------------------------
 // AOS POUCOS
@@ -481,10 +503,9 @@ const montarFalta = (item, nivel) => {
  */
 const montarConta = ({ pessoas: { base, total } }, achados, inteiro) => {
   if (base !== null && total !== null) {
-    const comoFoi = fraseDaBase(base, total);
     return [
       criar("h1", {}, fraseDoTotal(total)),
-      criar("p", { class: "abre" }, `${comoFoi.charAt(0).toUpperCase()}${comoFoi.slice(1)}.`),
+      criar("p", { class: "abre" }, `${comecarComMaiuscula(fraseDaBase(base, total))}.`),
     ];
   }
   if (achados.length > 0) {
@@ -535,6 +556,13 @@ export const COPIA_DO_RESUMO = {
   id: "texto-do-resumo",
 };
 
+/** @type {Readonly<RespostaDaCopia>} */
+export const COPIA_DA_COMUNICACAO = {
+  copiado: "Texto de apoio copiado",
+  recusado: COPIA_RECUSADA,
+  id: "texto-da-comunicacao",
+};
+
 /**
  * Monta a resposta a uma cópia, que fica na fileira dos botões.
  *
@@ -551,6 +579,201 @@ export const montarCopia = (texto, { copiado, recusado, id }) => {
   const rotulo = criar("label", {}, recusado);
   rotulo.htmlFor = campo.id;
   return criar("div", { class: "copia" }, rotulo, campo);
+};
+
+// ---------------------------------------------------------------------------
+// O APOIO À COMUNICAÇÃO DE INCIDENTE
+// O que ele diz vem do `comunicacao.js`, de que sai também o texto copiado: aqui, só a forma.
+// ---------------------------------------------------------------------------
+
+/**
+ * Monta a resposta a uma pergunta do formulário.
+ *
+ * @param {string} pergunta A pergunta, como nele.
+ * @param {Filho[]} resposta O que a planilha responde.
+ * @returns {HTMLElement} O campo.
+ */
+const montarCampo = (pergunta, ...resposta) =>
+  criar("div", { class: "campo" }, criar("h4", { class: "do-formulario" }, pergunta), ...resposta);
+
+/**
+ * Monta a lista das opções a marcar.
+ *
+ * @param {Opcao[]} opcoes As opções.
+ * @returns {HTMLElement | null} A lista, em que cada uma já aparece marcada; `null` sem nenhuma.
+ */
+const montarOpcoes = (opcoes) =>
+  opcoes.length === 0
+    ? null
+    : criar(
+        "ul",
+        { class: "marcar" },
+        ...opcoes.map(({ rotulo, tipos }) =>
+          criar(
+            "li",
+            {},
+            // O quadrado marcado é só desenho: o leitor de tela precisa da palavra.
+            criar("span", { class: "oculto-visual" }, "Marque:\xa0"),
+            criar("b", {}, rotulo),
+            ` (${enumerarTipos(tipos)})`,
+          ),
+        ),
+      );
+
+/**
+ * Monta um tipo achado, com todos os lugares dele.
+ *
+ * @param {TipoDescrito} descrito O tipo.
+ * @returns {HTMLElement} O item da lista. Os lugares podem ser milhares e entram em blocos.
+ */
+const montarDescrito = ({ tipo, quantos, lugares }) => {
+  const lista = criar("ul", {});
+  encherAosPoucos(lista, lugares, (bloco) =>
+    bloco.map((lugar) => criar("li", {}, ...criarFrase(lugar))),
+  );
+  return criar(
+    "li",
+    {},
+    criar("b", {}, nomeDoTipo(tipo)),
+    `, ${escreverNumero(quantos)} no total`,
+    lista,
+  );
+};
+
+/**
+ * Monta o total de titulares.
+ *
+ * @param {Titulares} titulares A resposta.
+ * @returns {HTMLElement[]} O total e, abaixo, como ele foi contado ou por que não há um.
+ */
+const montarTitulares = ({ total, contagem, linhasFora }) => [
+  criar("p", { class: "valor" }, total),
+  criar(
+    "p",
+    {},
+    [comecarComMaiuscula(contagem), QUEM_SAO_OS_TITULARES, linhasFora]
+      .filter((frase) => frase !== null)
+      .join(" "),
+  ),
+];
+
+/**
+ * Monta o que faltou ler.
+ *
+ * @param {Trecho[][]} naoLidos Cada parte.
+ * @returns {HTMLElement | null} O campo; `null` se tudo foi lido.
+ */
+const montarNaoLidos = (naoLidos) =>
+  naoLidos.length === 0
+    ? null
+    : montarCampo(
+        TITULO_DOS_NAO_LIDOS,
+        criar("ul", {}, ...naoLidos.map((trechos) => criar("li", {}, ...criarFrase(trechos)))),
+        criar("p", {}, EFEITO_DOS_NAO_LIDOS),
+      );
+
+/**
+ * Monta o lado do que a planilha responde.
+ *
+ * @param {Conteudo} conteudo O que o apoio diz.
+ * @returns {HTMLElement} A seção, na ordem do formulário.
+ */
+const montarRespostas = (conteudo) =>
+  criar(
+    "section",
+    { class: "respostas" },
+    criar("h3", { class: "t-bloco" }, conteudo.tituloDasRespostas),
+    montarCampo(
+      PERGUNTA_DOS_TIPOS,
+      montarOpcoes(conteudo.opcoes),
+      criar("p", {}, conteudo.notaDasOpcoes),
+    ),
+    montarCampo(
+      PERGUNTA_DA_DESCRICAO,
+      criar("ul", { class: "descricao" }, ...conteudo.descricao.map(montarDescrito)),
+      ...conteudo.notasDaDescricao.map((nota) => criar("p", {}, nota)),
+    ),
+    montarCampo(PERGUNTA_DOS_TITULARES, ...montarTitulares(conteudo.titulares)),
+    montarNaoLidos(conteudo.naoLidos),
+  );
+
+/**
+ * Monta o lado do que a planilha não responde.
+ *
+ * @param {Falta[]} falta As perguntas que ficam com a pessoa.
+ * @returns {HTMLElement} A seção.
+ */
+const montarPendencias = (falta) =>
+  criar(
+    "section",
+    { class: "pendencias" },
+    criar("h3", { class: "t-bloco" }, TITULO_DA_FALTA),
+    criar(
+      "ul",
+      {},
+      ...falta.map(({ pergunta, ajuda }) =>
+        criar("li", {}, criar("b", {}, pergunta), criar("span", {}, ajuda)),
+      ),
+    ),
+    criar("p", {}, RESTO_DO_FORMULARIO),
+  );
+
+/**
+ * Monta a lista que abre com o apoio à comunicação de incidente. O que há dentro dela só é montado
+ * quando a pessoa a abre: a maioria não vai precisar dele (ADR-3 da spec 006).
+ *
+ * @param {Conteudo} conteudo O que o apoio diz.
+ * @param {HTMLAnchorElement} link O da página da ANPD, que vem pronto do HTML.
+ * @param {(botoes: HTMLElement) => void} aoCopiar O que "Copiar texto de apoio" faz; recebe a
+ *   fileira em que a resposta aparece.
+ * @returns {HTMLElement} A lista, fechada.
+ */
+export const montarListaDaComunicacao = (conteudo, link, aoCopiar) => {
+  const ficha = criar("div", { class: "ficha" });
+  const lista = criar(
+    "details",
+    { class: "apoio-anpd" },
+    criar(
+      "summary",
+      {},
+      criar(
+        "span",
+        {},
+        criar("h2", { class: "t-bloco" }, "Houve um incidente com este arquivo?"),
+        // O título já termina com um sinal: aqui falta só o espaço.
+        criar("span", { class: "oculto-visual" }, "\xa0"),
+        criar(
+          "span",
+          { class: "convite" },
+          "Se ele vazou ou foi para a pessoa errada, veja o que responder no formulário da ANPD.",
+        ),
+      ),
+    ),
+    ficha,
+  );
+  // Uma vez só: fechar e abrir de novo mantém a resposta à cópia.
+  lista.addEventListener(
+    "toggle",
+    () => {
+      const botoes = montarBotoes(
+        criarBotao("Copiar texto de apoio", () => aoCopiar(botoes)),
+        link,
+      );
+      ficha.append(
+        criar("p", {}, conteudo.ressalva),
+        botoes,
+        criar(
+          "div",
+          { class: "colunas" },
+          montarRespostas(conteudo),
+          montarPendencias(conteudo.falta),
+        ),
+        criar("div", { class: "pe" }, criar("p", {}, REGISTRO_INTERNO), criar("p", {}, FONTE)),
+      );
+    },
+    { once: true },
+  );
+  return lista;
 };
 
 // ---------------------------------------------------------------------------
@@ -583,10 +806,13 @@ export const telaDaEspera = (nome, acoes) => [
  * @param {string} nome O nome do arquivo.
  * @param {ItemPlanilha} item O que o motor disse dele.
  * @param {AcoesDoResultado} acoes O que os botões fazem.
+ * @param {HTMLElement | null} comunicacao A lista do `montarListaDaComunicacao`; `null` se nada
+ *   foi achado.
  * @param {boolean} [exemplo=false] Se é a planilha de exemplo, que a tela diz no lugar do nome.
- * @returns {HTMLElement[]} A tela: a resposta na faixa e, abaixo, cada aba.
+ * @returns {HTMLElement[]} A tela: a resposta na faixa e, abaixo, o apoio à comunicação de
+ *   incidente e cada aba.
  */
-export const telaDoResultado = (nome, item, acoes, exemplo = false) => {
+export const telaDoResultado = (nome, item, acoes, comunicacao, exemplo = false) => {
   const achados = juntarAchados(item);
   const fora = fraseDasLinhasFora(item.pessoas);
   const nada = achados.length === 0;
@@ -607,6 +833,7 @@ export const telaDoResultado = (nome, item, acoes, exemplo = false) => {
     criar(
       "div",
       { class: "corpo trilho" },
+      comunicacao,
       nada ? criar("p", { class: "aviso" }, NAO_PROCURADOS) : null,
       ...(nada
         ? montarAbasSemAchado(item.tabelas)

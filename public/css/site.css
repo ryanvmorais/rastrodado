@@ -933,6 +933,172 @@ div.copia {
   }
 }
 
+/* O apoio à comunicação de incidente: a lista que abre logo depois da faixa, com o desenho da spec
+   006. O contorno é o de campo e de botão: é a única lista da página que convida a uma ação. */
+.apoio-anpd {
+  border-color: var(--input);
+}
+
+.apoio-anpd > summary {
+  gap: 1rem;
+  padding: 1.25rem 1.75rem;
+}
+
+.convite {
+  display: block;
+  margin-top: 0.25rem;
+  font-weight: 400;
+}
+
+.apoio-anpd > .ficha {
+  display: grid;
+  gap: 1.5rem;
+  margin: 1.5rem 1.75rem 1.75rem;
+}
+
+/* Um degrau abaixo do título da lista. */
+.ficha .t-bloco {
+  font-size: var(--text-4);
+}
+
+/* No fundo claro, o campo da cópia recusada usa as cores da página. */
+.ficha .copia textarea {
+  background: var(--background);
+}
+
+/* O que a planilha responde e o que falta, lado a lado. */
+.colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 2rem 4rem;
+  align-items: start;
+}
+
+.respostas,
+.pendencias {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.campo {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.campo + .campo {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+/* A pergunta é um título para o leitor de tela e, na vista, um rótulo acima da resposta. */
+.do-formulario {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-7);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--muted-foreground);
+}
+
+.valor {
+  font-family: var(--font-titulo);
+  font-size: var(--text-2);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.campo ul,
+.pendencias ul {
+  display: grid;
+  gap: 0.375rem;
+}
+
+/* As outras listas que abrem põem a frase ao lado do nome; aqui, o texto corre. */
+.ficha :is(.campo, .pendencias) li {
+  display: list-item;
+  margin: 0;
+}
+
+/* Um quadrado marcado, como o do formulário, feito só de borda para sobreviver ao alto contraste. */
+.ficha .marcar {
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.marcar li {
+  position: relative;
+  padding-inline-start: 2rem;
+}
+
+.marcar li::before {
+  content: "";
+  position: absolute;
+  inset: 0.1875rem auto auto 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid var(--primary);
+  border-radius: 0.25rem;
+}
+
+.marcar li::after {
+  content: "";
+  position: absolute;
+  inset: 0.375rem auto auto 0.4375rem;
+  width: 0.3125rem;
+  height: 0.5625rem;
+  border: solid var(--primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* Cada tipo achado e, abaixo dele, os lugares. */
+.ficha .descricao {
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.ficha .descricao ul {
+  gap: 0.125rem;
+  margin-top: 0.25rem;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+}
+
+.descricao li li {
+  font-size: var(--text-7);
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.ficha .pendencias > ul {
+  gap: 0.875rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pendencias li > b,
+.pendencias li > span {
+  display: block;
+}
+
+.pendencias li > b {
+  font-weight: 600;
+}
+
+.pendencias li > span {
+  color: var(--muted-foreground);
+}
+
+.pe {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
 /* Uma tabela ou uma lista com mais de um bloco de linhas (`telas.js`). O navegador refaz a conta de
    uma tabela inteira a cada bloco que entra, e com 16.384 colunas a página pararia: em grade, e com
    cada bloco isolado do resto, só o novo é medido. O `content-visibility` seria mais rápido, mas no
@@ -948,6 +1114,15 @@ ul.longa {
 
 .longa > li + li {
   margin-block-start: 0.375rem;
+}
+
+/* Os lugares têm marcador, que fica fora da linha: o `content` o cortaria. */
+.descricao .longa > li {
+  contain: layout style;
+}
+
+.descricao .longa > li + li {
+  margin-block-start: 0.125rem;
 }
 
 @media (min-width: 720px) {
@@ -982,6 +1157,16 @@ ul.longa {
   .conferir .trilho {
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
+  }
+
+  .colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Uma embaixo da outra: a linha separa o que a planilha responde do que falta. */
+  .pendencias {
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--input);
   }
 }
 
@@ -1064,6 +1249,14 @@ ul.longa {
 
   .corpo {
     padding-block: 2rem 3rem;
+  }
+
+  .apoio-anpd > summary {
+    padding: 1rem 1.25rem;
+  }
+
+  .apoio-anpd > .ficha {
+    margin: 1.25rem;
   }
 
   /* A tabela do resultado vira uma lista: um bloco por achado. */

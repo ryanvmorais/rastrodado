@@ -266,8 +266,12 @@ Os rótulos comparados com o formulário da ANPD, o teclado, um leitor de tela, 
 1. **O conteúdo tem mais três campos, `notaDasOpcoes`, `notasDaDescricao` e `tituloDasRespostas` (ADR-1).** A tabela do modelo de dados não previa lugar para "Pode haver outras opções a marcar", para as frases do CPF mascarado e do CNPJ nem para o título da parte com as respostas, que vai para o plural com vários arquivos. Todos mudam com o resultado e saem na tela e no texto.
 2. **A função que junta os pedaços de uma frase também saiu do `resumo.js`, para o `frases.js` (ADR-6).** Os dois textos a usam. O `resumo.js` devolve o mesmo.
 3. **Os casos sem total entraram na parte 1a da Etapa 1, e não na 1b (RF-06).** O motor diz que o total pode não existir, e o módulo não teria como ser escrito sem tratar disso. O texto de só CNPJ e o de só CPF mascarado têm o teste no mesmo PR.
+4. **As frases que não mudam com o resultado são constantes do `comunicacao.js`, fora do conteúdo (ADR-1).** São as perguntas, os títulos das partes e as notas finais. A tela e o texto usam as mesmas, e o conteúdo traz só o que o resultado decide.
+5. **Numa lista com mais de um bloco, os lugares não usam o mesmo isolamento das outras (ADR-3).** O `contain: content` cortaria o marcador, que fica fora da linha. Eles usam `layout style`.
 
 ## Notas de implementação
 
 - **PR 1a, o texto comparado com o do desenho de referência:** igual, letra por letra, nos três casos de um arquivo lido inteiro: a planilha de exemplo, só CNPJ e só CPF mascarado.
 - **PR 1b, a mesma comparação:** igual, letra por letra, nas oito situações do desenho em que há algum achado, agora também com vários arquivos, com um recusado e com partes não lidas.
+- **Etapa 2, a tela comparada com o desenho de referência:** igual, elemento por elemento, em 42 comparações: as oito situações de um arquivo, a 390 e 1280 px, nos dois temas, e a lista aberta também a 360, 720, 899, 900 e 1440 px. Três mudanças feitas de propósito foram acusadas.
+- **Etapa 2, 16.384 lugares:** a lista se enche em 4,1 s no Chromium, 1,4 s no Firefox e 10,4 s no WebKit, e o quadro mais longo leva 126, 23 e 157 ms. A tabela das mesmas colunas leva 2,0, 2,1 e 12,9 s, com quadros de até 52, 42 e 211 ms.

@@ -50,17 +50,17 @@ PR: 1 de 1.
 
 Entrega: quem analisa uma planilha abre a lista, lê o que responder e o que falta e copia o texto.
 
-- [ ] `public/index.html` e `pagina.js`: o link da ANPD, escondido no HTML e levado para a lista, com o aviso de nova aba. — RF-09, RNF-02, ADR-4
-- [ ] `test/pagina/html.test.js` e `test/navegadores/pagina.navegador.js`: o endereço do link igual ao do texto, a nova aba e o aviso; sem JavaScript, o link não aparece. — RF-09, RNF-02, ADR-4
-- [ ] `public/js/pagina/telas.js`: `montarListaDaComunicacao`, fechada, montada na primeira abertura e com os lugares em blocos. — RF-01, RF-08, RNF-05, ADR-2, ADR-3
-- [ ] `public/css/site.css`: a lista, as duas colunas, as opções marcadas e as larguras do design. — RNF-06
-- [ ] `pagina.js`: a lista entre a faixa e as tabelas, e "Copiar texto de apoio" com a confirmação ao lado do botão dela. — RF-01, RF-02, RF-11
-- [ ] `test/navegadores/pagina-analise.navegador.js`, o que a pessoa vê: a lista só com achado; cada resposta e cada pergunta do texto copiado também na tela; nenhum valor plantado nela; o exemplo marcado no texto. — RF-01, RF-03 a RF-11, RNF-01, ADR-1
-- [ ] `test/navegadores/pagina-analise.navegador.js`, a cópia: aceita e recusada; com a do resumo também recusada, os dois campos ficam abertos, cada um com o seu texto; nenhum pedido ao abrir a lista e copiar, também sem internet. — RF-02, RNF-02
-- [ ] `test/navegadores/pagina-analise.navegador.js`, o acesso: abrir, copiar e chegar ao link só com o teclado, o contorno do foco inteiro, a confirmação anunciada e o axe com a lista fechada e aberta, nos dois temas. — RNF-05
-- [ ] `test/navegadores/pagina-analise.navegador.js`, os extremos: 16.384 colunas com achado, com a página respondendo enquanto a lista se enche; um nome hostil sem rolagem para o lado. — RF-05, RNF-05, ADR-3
-- [ ] Igual ao desenho de referência, a 390 e 1280 px, nos dois temas, elemento por elemento: a lista fechada, aberta, com partes não lidas, só com CNPJ, só com CPF mascarado, com o texto copiado, com a cópia recusada e no exemplo. — RNF-06
-- [ ] Portão.
+- [x] `public/index.html` e `pagina.js`: o link da ANPD, escondido no HTML e levado para a lista, com o aviso de nova aba. — RF-09, RNF-02, ADR-4
+- [x] `test/pagina/html.test.js` e `test/navegadores/pagina.navegador.js`: o endereço do link igual ao do texto, a nova aba e o aviso; sem JavaScript, o link não aparece. — RF-09, RNF-02, ADR-4
+- [x] `public/js/pagina/telas.js`: `montarListaDaComunicacao`, fechada, montada na primeira abertura e com os lugares em blocos. — RF-01, RF-08, RNF-05, ADR-2, ADR-3
+- [x] `public/css/site.css`: a lista, as duas colunas, as opções marcadas e as larguras do design. — RNF-06
+- [x] `pagina.js`: a lista entre a faixa e as tabelas, e "Copiar texto de apoio" com a confirmação ao lado do botão dela. — RF-01, RF-02, RF-11
+- [x] `test/navegadores/pagina-analise.navegador.js`, o que a pessoa vê: a lista só com achado; cada resposta e cada pergunta do texto copiado também na tela; nenhum valor plantado nela; o exemplo marcado no texto. — RF-01, RF-03 a RF-11, RNF-01, ADR-1
+- [x] `test/navegadores/pagina-analise.navegador.js`, a cópia: aceita e recusada; com a do resumo também recusada, os dois campos ficam abertos, cada um com o seu texto; nenhum pedido ao abrir a lista e copiar, também sem internet. — RF-02, RNF-02
+- [x] `test/navegadores/pagina-analise.navegador.js`, o acesso: abrir, copiar e chegar ao link só com o teclado, o contorno do foco inteiro, a confirmação anunciada e o axe com a lista fechada e aberta, nos dois temas. — RNF-05
+- [x] `test/navegadores/pagina-analise.navegador.js`, os extremos: 16.384 colunas com achado, com a página respondendo enquanto a lista se enche; um nome hostil sem rolagem para o lado. — RF-05, RNF-05, ADR-3
+- [x] Igual ao desenho de referência, a 390 e 1280 px, nos dois temas, elemento por elemento: a lista fechada, aberta, com partes não lidas, só com CNPJ, só com CPF mascarado, com o texto copiado, com a cópia recusada e no exemplo. — RNF-06
+- [x] Portão. — 2026-12-25: 1962 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 420 dos navegadores também.
 
 ## Etapa 3 — Vários arquivos e o começo da página
 
