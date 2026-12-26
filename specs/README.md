@@ -52,3 +52,4 @@ O projeto não tem versão numerada. A tabela ganha uma linha quando a spec é a
 | [004](004-pagina/)                           | A página: a pessoa solta as planilhas no navegador e lê onde há dado pessoal, de quantas pessoas e o que não foi lido                               | concluído |
 | [005](005-hospedagem/)                       | A hospedagem: a página num endereço público, com cabeçalhos de segurança, deploy da `main` e conferência do que está no ar                          | concluído |
 | [006](006-comunicacao-de-incidente/)         | O apoio à comunicação de incidente: o que a planilha responde no formulário da ANPD e o que fica para a pessoa responder                            | concluído |
+| [007](007-linha-de-comando/)                 | A linha de comando: analisa arquivos e pastas inteiras com o mesmo motor, em texto ou em JSON, e barra um commit pelo código de saída               | aprovado  |
