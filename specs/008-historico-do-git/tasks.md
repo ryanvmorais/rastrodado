@@ -1,6 +1,6 @@
 ---
 feature: Procurar dado pessoal nas planilhas que estão no histórico do Git
-status: aprovado
+status: em andamento
 date: 2026-12-26
 related:
   - 008-historico-do-git/requirements.md
@@ -23,10 +23,10 @@ PR: 1 de 1.
 
 Entrega: nada muda para quem usa o comando. As regras do que entra na análise ficam prontas para servir também a caminhos que não estão no disco.
 
-- [ ] `cli/nomes-de-planilha.js`: as extensões, os TXT, os temporários do Excel e as pastas que ficam de fora saem do `escolher.js`. — RF-03
-- [ ] `cli/padroes.js`: recebe do `escolher.js` a conferência que anota os padrões sem uso, que passa a receber o caminho já relativo, com `/`. — RF-03
-- [ ] `cli/escolher.js`: usa os dois. `test/cli/pastas.test.js` e `test/cli/padroes.test.js` passam sem mudar o que esperam. — RF-03
-- [ ] Portão.
+- [x] `cli/nomes-de-planilha.js`: as extensões, os TXT, os temporários do Excel e as pastas que ficam de fora saem do `escolher.js`. — RF-03
+- [x] `cli/padroes.js`: recebe do `escolher.js` a conferência que anota os padrões sem uso, que passa a receber o caminho já relativo, com `/`. — RF-03
+- [x] `cli/escolher.js`: usa os dois. `test/cli/pastas.test.js` e `test/cli/padroes.test.js` passam sem mudar o que esperam. — RF-03
+- [x] Portão. — 2026-12-26: 2428 passaram e 7 foram pulados no Windows; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 1 — A planilha apagada aparece
 

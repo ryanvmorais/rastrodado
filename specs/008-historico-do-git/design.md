@@ -1,6 +1,6 @@
 ---
 feature: Procurar dado pessoal nas planilhas que estão no histórico do Git
-status: aprovado
+status: em andamento
 date: 2026-12-26
 related:
   - 008-historico-do-git/requirements.md

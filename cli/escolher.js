@@ -9,7 +9,8 @@ import { join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 
 import { criarArquivoDoDisco } from "./arquivo-do-disco.js";
-import { criarPadrao } from "./padroes.js";
+import { classificarNome, ehPastaDeFerramenta } from "./nomes-de-planilha.js";
+import { prepararPadroes } from "./padroes.js";
 
 /** @import { Stats } from "node:fs" */
 
@@ -72,17 +73,6 @@ const acharReal = promisify(realpath.native);
 // Um pedaço do caminho que é um arquivo, e não uma pasta, dá o segundo código.
 const NAO_EXISTE = new Set(["ENOENT", "ENOTDIR"]);
 
-// As que o motor não lê entram também: ele as recusa com o motivo, e a planilha que ninguém
-// conferiu aparece. Pelo fim do nome, e não pelo `extname`, para quem não há extensão em ".csv".
-const PLANILHA = /\.(?:csv|tsv|xlsx|xlsm|xls|xlsb|ods)$/i;
-const TXT = /\.txt$/i;
-// O que o Excel cria ao lado de uma planilha aberta: tem só o nome de quem a abriu. Lido, ele daria
-// uma recusa por uma planilha que está ali e é lida.
-const TEMPORARIO = /^~\$.*\.(?:xlsx|xlsm|xls|xlsb)$/i;
-
-// O que as ferramentas gravam ali não é da pessoa, e são dezenas de milhares de arquivos.
-const PASTAS_FORA = new Set([".git", "node_modules"]);
-
 /**
  * Traduz a falha do sistema.
  *
@@ -92,34 +82,6 @@ const PASTAS_FORA = new Set([".git", "node_modules"]);
 const motivoDaFalha = (erro) => {
   const codigo = /** @type {NodeJS.ErrnoException} */ (erro).code ?? "";
   return NAO_EXISTE.has(codigo) ? "nao-existe" : "sem-acesso";
-};
-
-/**
- * Prepara a conferência dos padrões e anota quais serviram para algo.
- *
- * @param {readonly string[]} textos Os padrões, como foram escritos.
- * @param {string} pasta A pasta a partir da qual eles valem.
- * @returns {{ casa: (endereco: string, ehPasta: boolean) => boolean, semUso: () => string[] }} A
- *   conferência de um endereço completo, e os padrões que não casaram com nenhum.
- */
-const prepararPadroes = (textos, pasta) => {
-  const padroes = new Map(textos.map((texto) => [texto, criarPadrao(texto)]));
-  const semUso = new Set(textos);
-  return {
-    casa: (endereco, ehPasta) => {
-      const relativo = relative(pasta, endereco).split(sep).join("/");
-      const caminho = ehPasta ? `${relativo}/` : relativo;
-      let algum = false;
-      // Todos, mesmo depois do primeiro que casa: o outro também não está escrito errado.
-      for (const [texto, casa] of padroes) {
-        if (!casa(caminho)) continue;
-        semUso.delete(texto);
-        algum = true;
-      }
-      return algum;
-    },
-    semUso: () => [...semUso],
-  };
 };
 
 /**
@@ -137,7 +99,7 @@ const prepararPadroes = (textos, pasta) => {
  * @returns {Promise<Escolha>} Os arquivos e o que ficou de fora.
  */
 export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
-  const padroes = prepararPadroes(ignorar, pasta);
+  const padroes = prepararPadroes(ignorar);
   /** @type {Escolha["arquivos"]} */
   const arquivos = [];
   /** @type {Escolha["fechados"]} */
@@ -156,6 +118,18 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
   const temporarios = new Set();
   /** @type {Set<string>} */
   const links = new Set();
+
+  /**
+   * Confere os padrões, que valem a partir da pasta atual e com `/` em qualquer sistema.
+   *
+   * @param {string} endereco O endereço completo.
+   * @param {boolean} ehPasta Se é o de uma pasta.
+   * @returns {boolean} `true` se ele casa com algum.
+   */
+  const casaComAlgum = (endereco, ehPasta) => {
+    const caminho = relative(pasta, endereco).split(sep).join("/");
+    return padroes.casa(ehPasta ? `${caminho}/` : caminho);
+  };
 
   const proximaPosicao = () => arquivos.length + fechados.length + 1;
 
@@ -194,9 +168,9 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
         endereco: join(lugar.endereco, nome),
         real: join(lugar.real, nome),
       };
-      if (entrada.isFile() && !TXT.test(nome) && !PLANILHA.test(nome)) {
+      if (entrada.isFile() && classificarNome(nome) === null) {
         // Não seria lido, mas um padrão que casa com ele não está escrito errado.
-        padroes.casa(dentro.endereco, false);
+        casaComAlgum(dentro.endereco, false);
         continue;
       }
       /** @type {Stats} */
@@ -225,14 +199,13 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
       links.add(lugar.real);
     } else if (estado.isDirectory()) {
       // Os padrões antes: quem ignora `node_modules/` não errou o nome.
-      if (ignorado(lugar, true) || PASTAS_FORA.has(nome)) return;
+      if (ignorado(lugar, true) || ehPastaDeFerramenta(nome)) return;
       await incluir(lugar, estado);
-    } else if (TXT.test(nome)) {
-      if (!ignorado(lugar, false) && !vistos.has(lugar.real)) txt.add(lugar.real);
-    } else if (TEMPORARIO.test(nome)) {
-      if (!ignorado(lugar, false) && !vistos.has(lugar.real)) temporarios.add(lugar.real);
-    } else if (PLANILHA.test(nome) && !ignorado(lugar, false)) {
-      await incluir(lugar, estado);
+    } else {
+      const tipo = classificarNome(nome);
+      if (tipo === null || ignorado(lugar, false)) return;
+      if (tipo === "planilha") await incluir(lugar, estado);
+      else if (!vistos.has(lugar.real)) (tipo === "txt" ? txt : temporarios).add(lugar.real);
     }
   };
 
@@ -244,7 +217,7 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
    * @returns {boolean} `true` se ele fica de fora.
    */
   const ignorado = ({ endereco, real }, ehPasta) => {
-    if (!padroes.casa(endereco, ehPasta)) return false;
+    if (!casaComAlgum(endereco, ehPasta)) return false;
     (ehPasta ? pastasIgnoradas : arquivosIgnorados).add(real);
     return true;
   };
