@@ -8,10 +8,11 @@
 // @ts-check
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
+import { montarCnpjs, montarCpfs, pontuarCnpj, pontuarCpf } from "../ajudas/montar-documentos.js";
 import { montarOle } from "../ajudas/montar-ole.js";
 import { montarConteudo, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
 import { gravarArquivos, rodarComando } from "../ajudas/rodar-comando.js";
@@ -276,6 +277,319 @@ describe("o comando: uma planilha", () => {
 });
 
 // ---------------------------------------------------------------------------
+// VÁRIAS PLANILHAS
+// ---------------------------------------------------------------------------
+
+/**
+ * Escreve o resultado de um CSV que só tem CPFs.
+ *
+ * @param {string} nome O caminho dele.
+ * @param {number} quantos Quantos CPFs, todos diferentes.
+ * @returns {string[]} As linhas, com a em branco do fim.
+ */
+const soComCpfs = (nome, quantos) => [
+  nome,
+  `- ${quantos} ${quantos === 1 ? "pessoa, contada" : "pessoas, contadas"} pelos CPFs diferentes.`,
+  `- coluna A (CPF): ${quantos} de CPF. Na coluna inteira.`,
+  "",
+];
+
+describe("o comando: várias planilhas", () => {
+  const [CNPJ = ""] = montarCnpjs(1).map(pontuarCnpj);
+  const PARCIAL = [
+    { nome: "Loja", conteudo: montarConteudo([["CPF"], [A], [B]]) },
+    { nome: "Metas", conteudo: "isto não é XML" },
+  ];
+  const ARQUIVOS = {
+    "a.csv": `CPF\n${A}\n${B}\n`,
+    "b.csv": `CPF\n${B}\n`,
+    "empresas.csv": `CNPJ\n${CNPJ}\n`,
+    "estoque.csv": LIMPO,
+    "precos.csv": LIMPO,
+    "vazio.csv": "",
+    "nada.csv": "",
+    "parcial.xlsx": montarZip(partesComAbas(PARCIAL)),
+    "metas.xlsx": montarZip(
+      partesComAbas([
+        {
+          nome: "Loja",
+          conteudo: montarConteudo([
+            ["Produto", "Preço"],
+            ["Lápis", "3,90"],
+          ]),
+        },
+        { nome: "Metas", conteudo: "isto não é XML" },
+      ]),
+    ),
+  };
+  const VAZIO = "Não foi lido. O arquivo está vazio. Confira se é o arquivo certo.";
+  const FALTOU = "- Faltou ler: A aba 2 não foi lida, porque está danificada.";
+  const REPETIDOS = "Quem aparece em mais de um arquivo conta uma vez.";
+
+  /**
+   * @type {{
+   *   caso: string,
+   *   argumentos: string[],
+   *   codigo: number,
+   *   linhas: string[],
+   *   erro?: string,
+   * }[]}
+   */
+  const casos = [
+    {
+      caso: "todas lidas: quem está em duas conta uma vez, e a limpa só aparece na contagem",
+      argumentos: ["a.csv", "estoque.csv", "b.csv"],
+      codigo: 1,
+      linhas: [
+        ...soComCpfs("a.csv", 2),
+        ...soComCpfs("b.csv", 1),
+        "2 pessoas, contadas pelos CPFs diferentes.",
+        REPETIDOS,
+        "",
+        "3 planilhas: 2 com algum dos dados procurados, 1 sem nenhum deles.",
+      ],
+    },
+    {
+      caso: "uma recusada no meio: as outras são lidas, e o total não a inclui",
+      argumentos: ["a.csv", "vazio.csv", "b.csv", "estoque.csv"],
+      codigo: 2,
+      linhas: [
+        ...soComCpfs("a.csv", 2),
+        "vazio.csv",
+        VAZIO,
+        "",
+        ...soComCpfs("b.csv", 1),
+        "Pelo menos 2 pessoas, contadas pelos CPFs diferentes.",
+        REPETIDOS,
+        "O total não inclui o arquivo que não foi lido.",
+        "",
+        "4 planilhas: 2 com algum dos dados procurados, 1 sem nenhum deles, 1 não lida.",
+      ],
+    },
+    {
+      caso: "duas recusadas e uma que não existe: o total não inclui as três",
+      argumentos: ["vazio.csv", "a.csv", "nada.csv", "sumiu.csv"],
+      codigo: 2,
+      linhas: [
+        "vazio.csv",
+        VAZIO,
+        "",
+        ...soComCpfs("a.csv", 2),
+        "nada.csv",
+        VAZIO,
+        "",
+        "Pelo menos 2 pessoas, contadas pelos CPFs diferentes.",
+        "O total não inclui os 3 arquivos que não foram lidos.",
+        "",
+        "3 planilhas: 1 com algum dos dados procurados, 2 não lidas.",
+      ],
+      erro: "Não encontrei sumiu.csv.\n",
+    },
+    {
+      caso: "uma lida e outra que não existe: o motor não sabe dela, e o total diz que falta",
+      argumentos: ["a.csv", "sumiu.csv"],
+      codigo: 2,
+      linhas: [
+        ...soComCpfs("a.csv", 2),
+        "Pelo menos 2 pessoas, contadas pelos CPFs diferentes.",
+        "O total não inclui o arquivo que não foi lido.",
+        "",
+        "1 planilha, com algum dos dados procurados.",
+      ],
+      erro: "Não encontrei sumiu.csv.\n",
+    },
+    {
+      caso: "uma lida só em parte: o total é um pelo menos, e nenhuma ficou fora dele",
+      argumentos: ["parcial.xlsx", "b.csv"],
+      codigo: 2,
+      linhas: [
+        "parcial.xlsx",
+        FALTOU,
+        "- Pelo menos 2 pessoas, contadas pelos CPFs diferentes.",
+        "- aba Loja, coluna A (CPF): 2 de CPF. Na coluna inteira.",
+        "",
+        ...soComCpfs("b.csv", 1),
+        "Pelo menos 2 pessoas, contadas pelos CPFs diferentes.",
+        REPETIDOS,
+        "",
+        "2 planilhas, com algum dos dados procurados.",
+      ],
+    },
+    {
+      caso: "achados que não contam pessoas: sem um total, não há de que ficar fora",
+      argumentos: ["empresas.csv", "vazio.csv"],
+      codigo: 2,
+      linhas: [
+        "empresas.csv",
+        "- Não há como contar as pessoas. Só foram encontrados CNPJs, que identificam empresas.",
+        "- coluna A (CNPJ): 1 de CNPJ. Na coluna inteira.",
+        "",
+        "vazio.csv",
+        VAZIO,
+        "",
+        "Não há como contar as pessoas. Só foram encontrados CNPJs, que identificam empresas.",
+        "",
+        "2 planilhas: 1 com algum dos dados procurados, 1 não lida.",
+      ],
+    },
+    {
+      caso: "todas limpas: só a contagem",
+      argumentos: ["estoque.csv", "precos.csv"],
+      codigo: 0,
+      linhas: ["2 planilhas, sem nenhum dos dados procurados."],
+    },
+    {
+      caso: "nenhum achado, com uma limpa, uma lida em parte e duas recusadas: sem total",
+      argumentos: ["estoque.csv", "metas.xlsx", "vazio.csv", "nada.csv"],
+      codigo: 2,
+      linhas: [
+        "metas.xlsx",
+        FALTOU,
+        "- Nenhum dos dados procurados foi encontrado na parte lida.",
+        "",
+        "vazio.csv",
+        VAZIO,
+        "",
+        "nada.csv",
+        VAZIO,
+        "",
+        "4 planilhas: 1 sem nenhum dos dados procurados, 1 lida só em parte, 2 não lidas.",
+      ],
+    },
+  ];
+
+  for (const { caso, argumentos, codigo, linhas, erro = "" } of casos) {
+    it(caso, async (t) => {
+      const pasta = gravarArquivos(t, ARQUIVOS);
+
+      assert.deepEqual(await rodarComando(pasta, argumentos), {
+        codigo,
+        saida: esperar(...linhas),
+        erro,
+      });
+    });
+  }
+
+  it("cada uma é escrita antes de a próxima ser lida", async (t) => {
+    const pasta = gravarArquivos(t, ARQUIVOS);
+    let saida = "";
+
+    // A segunda some assim que a primeira aparece: se já tivesse sido lida, sairia com o achado.
+    const { codigo } = await rodarComando(pasta, ["a.csv", "b.csv"], {
+      saida: (texto) => {
+        if (saida === "") rmSync(join(pasta, "b.csv"));
+        saida += texto;
+      },
+    });
+
+    assert.equal(codigo, 2);
+    assert.ok(saida.startsWith([...soComCpfs("a.csv", 2), "b.csv\nNão foi lido. "].join("\n")));
+  });
+});
+
+describe("o comando: o mesmo arquivo indicado mais de uma vez", () => {
+  const ARQUIVOS = { "lojas/a.csv": `CPF\n${A}\n${B}\n`, "b.csv": `CPF\n${A}\n${B}\n` };
+  const UM_SO = [...soComCpfs("lojas/a.csv", 2), "1 planilha, com algum dos dados procurados."];
+
+  for (const { caso, outro, pulado = false } of [
+    { caso: "escrito igual", outro: "lojas/a.csv" },
+    { caso: "escrito de outro jeito", outro: "./lojas/../lojas/a.csv" },
+    { caso: "por um link", outro: "atalho/a.csv" },
+    {
+      caso: "com outras maiúsculas",
+      outro: "LOJAS/A.csv",
+      pulado: process.platform === "linux" && "no Linux, é outro arquivo",
+    },
+  ]) {
+    it(`${caso}: aparece e conta uma vez, com o primeiro caminho`, { skip: pulado }, async (t) => {
+      const pasta = gravarArquivos(t, ARQUIVOS);
+      // O Windows cria este tipo de link sem permissão especial; os outros sistemas o ignoram.
+      symlinkSync(join(pasta, "lojas"), join(pasta, "atalho"), "junction");
+
+      assert.deepEqual(await rodarComando(pasta, ["lojas/a.csv", outro]), {
+        codigo: 1,
+        saida: esperar(...UM_SO),
+        erro: "",
+      });
+    });
+  }
+
+  it("controle: outro arquivo com o mesmo conteúdo aparece também", async (t) => {
+    const { saida } = await rodarComando(gravarArquivos(t, ARQUIVOS), ["lojas/a.csv", "b.csv"]);
+    assert.ok(saida.includes("\n2 planilhas, com algum dos dados procurados.\n"));
+  });
+
+  it("o que não existe é citado uma vez", async (t) => {
+    assert.deepEqual(await rodarComando(gravarArquivos(t), ["nada.csv", "./nada.csv"]), {
+      codigo: 2,
+      saida: "",
+      erro: "Não encontrei nada.csv.\n",
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// O ANDAMENTO
+// ---------------------------------------------------------------------------
+
+describe("o comando: o andamento", () => {
+  const ARQUIVOS = { "a.csv": `CPF\n${A}\n`, "estoque.csv": LIMPO, "b.csv": `CPF\n${B}\n` };
+  const NOMES = Object.keys(ARQUIVOS);
+  const APAGAR = `\r${" ".repeat("Analisando 1 de 3…".length)}\r`;
+
+  it("num terminal, diz o arquivo da vez e some antes de cada trecho do resultado", async (t) => {
+    /** @type {string[]} */
+    const escritos = [];
+
+    const { codigo } = await rodarComando(gravarArquivos(t, ARQUIVOS), NOMES, {
+      terminal: true,
+      // Do resultado, basta a primeira linha de cada trecho.
+      saida: (texto) => void escritos.push(`saída: ${texto.split("\n")[0]}`),
+      erro: (texto) => void escritos.push(texto),
+    });
+
+    assert.equal(codigo, 1);
+    assert.deepEqual(escritos, [
+      "\rAnalisando 1 de 3…",
+      APAGAR,
+      "saída: a.csv",
+      "\rAnalisando 2 de 3…",
+      "\rAnalisando 3 de 3…",
+      APAGAR,
+      "saída: b.csv",
+      "saída: 2 pessoas, contadas pelos CPFs diferentes.",
+    ]);
+  });
+
+  it("com o último limpo, some antes do fim", async (t) => {
+    const pasta = gravarArquivos(t, ARQUIVOS);
+    const { erro } = await rodarComando(pasta, ["estoque.csv"], { terminal: true });
+    assert.equal(erro, `\rAnalisando 1 de 1…${APAGAR}`);
+  });
+
+  it("some antes da frase do erro inesperado", async (t) => {
+    const pasta = gravarArquivos(t, ARQUIVOS);
+    let escrito = "";
+
+    // Falha com a linha do primeiro arquivo na tela: ele é limpo, e nada a apagou.
+    const { codigo } = await rodarComando(pasta, ["estoque.csv", "a.csv"], {
+      terminal: true,
+      erro: (texto) => {
+        if (texto.includes("2 de 2")) throw new Error(`não escreveu ${A}`);
+        escrito += texto;
+      },
+    });
+
+    assert.deepEqual([codigo, escrito], [2, `\rAnalisando 1 de 2…${APAGAR}${ERRO_INESPERADO}`]);
+  });
+
+  it("fora de um terminal, não aparece", async (t) => {
+    const { codigo, erro } = await rodarComando(gravarArquivos(t, ARQUIVOS), NOMES);
+    assert.deepEqual([codigo, erro], [1, ""]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // O QUE NÃO FOI LIDO
 // ---------------------------------------------------------------------------
 
@@ -406,9 +720,9 @@ describe("o comando: o uso errado termina em 2, e nada é analisado", () => {
     { caso: "com o caminho vazio", argumentos: [""], erro: SEM_CAMINHO },
     { caso: "com o -- e mais nada", argumentos: ["--"], erro: SEM_CAMINHO },
     {
-      caso: "com dois arquivos",
-      argumentos: ["estoque.csv", "estoque.csv"],
-      erro: `Indique um arquivo de cada vez. ${VER_AS_OPCOES}\n`,
+      caso: "com um caminho vazio entre outros",
+      argumentos: ["estoque.csv", ""],
+      erro: SEM_CAMINHO,
     },
     {
       caso: "com uma opção desconhecida",
@@ -462,13 +776,14 @@ describe("o comando: ajuda e versão", () => {
       assert.ok(saida.startsWith("Rastrodado: diz em quais colunas"));
       // As partes que o RF-13 pede, cada uma por uma linha dela.
       for (const linha of [
-        "Uso: rastrodado [opções] <arquivo>",
+        "Uso: rastrodado [opções] <arquivo>...",
         "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
         "  --ajuda, --help      mostra esta ajuda",
         "  --versao, --version  mostra a versão",
-        "  0  tudo foi lido, e nada do que foi procurado apareceu",
-        "  1  tudo foi lido, e há pelo menos um achado",
-        "  2  algo não foi lido por inteiro, ou o comando foi usado errado ou falhou",
+        "  0    tudo foi lido, e nada do que foi procurado apareceu",
+        "  1    tudo foi lido, e há pelo menos um achado",
+        "  2    algo não foi lido por inteiro, ou o comando foi usado errado ou falhou",
+        "  130  a análise foi interrompida com Ctrl+C",
         "  rastrodado clientes.xlsx",
       ]) {
         assert.ok(saida.split("\n").includes(linha), `falta na ajuda: ${linha}`);

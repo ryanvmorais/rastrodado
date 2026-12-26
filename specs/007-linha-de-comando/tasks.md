@@ -51,12 +51,12 @@ Entrega: `node cli/rastrodado.js clientes.xlsx` diz o que há na planilha, com a
 - [x] `cli/caminhos.js`: o nome com um dado omitido e os caracteres de controle fora, em toda mensagem que cita um caminho ou um argumento. — RF-11
 - [x] `test/cli/privacidade.test.js`: valores plantados na célula, no cabeçalho, no nome da aba, no do arquivo, no da pasta e numa opção errada não aparecem em nenhuma das duas saídas, e a mesma busca os acha na entrada; um nome com sequências de controle sai sem elas. — RF-11
 - [x] Portão da parte 1a. — 2026-12-26: 2265 passaram e 1 foi pulado, o do dispositivo em `/dev`, que o Windows não tem; Prettier, ESLint e `tsc` limpos.
-- [ ] `cli/executar.js` e `relatorio.js`: vários arquivos, cada um escrito quando fica pronto, os limpos só na contagem, o total do conjunto no fim e o arquivo repetido uma vez só. — RF-01, RF-05, RF-06, ADR-5
-- [ ] `cli/caminhos.js`: a posição do arquivo na lista ao lado do nome omitido. — RF-11
-- [ ] `executar.js` e `rastrodado.js`: o andamento na saída de erro, só num terminal, e o Ctrl+C. — RF-10
-- [ ] `test/cli/executar.test.js`: vários arquivos com um recusado, o total que não o inclui e o "pelo menos"; o mesmo arquivo por dois caminhos; o andamento só quando a saída de erro é um terminal. — RF-01, RF-05, RF-06, RF-10
-- [ ] `test/cli/processo.test.js`: o Ctrl+C no meio da análise, com o código `130`, a frase e nenhum total; pulado no Windows, com o motivo escrito. — RF-10
-- [ ] Portão da parte 1b. —
+- [x] `cli/executar.js` e `relatorio.js`: vários arquivos, cada um escrito quando fica pronto, os limpos só na contagem, o total do conjunto no fim e o arquivo repetido uma vez só. — RF-01, RF-05, RF-06, ADR-5
+- [x] `cli/caminhos.js`: a posição do arquivo na lista ao lado do nome omitido. — RF-11
+- [x] `executar.js` e `rastrodado.js`: o andamento na saída de erro, só num terminal, e o Ctrl+C. — RF-10
+- [x] `test/cli/executar.test.js`: vários arquivos com um recusado, o total que não o inclui e o "pelo menos"; o mesmo arquivo por dois caminhos; o andamento só quando a saída de erro é um terminal. — RF-01, RF-05, RF-06, RF-10
+- [x] `test/cli/processo.test.js`: o Ctrl+C no meio da análise, com o código `130`, a frase e nenhum total; pulado no Windows, com o motivo escrito. — RF-10
+- [x] Portão da parte 1b. — 2026-12-26: 2288 passaram e 2 foram pulados no Windows, o do dispositivo em `/dev` e o do Ctrl+C, que passaram no Linux; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 2 — Pastas
 

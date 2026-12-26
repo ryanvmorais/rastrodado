@@ -69,8 +69,5 @@ export const lerOpcoes = (argumentos) => {
       erro: `Indique um arquivo. Exemplo: rastrodado clientes.xlsx\n${VER_AS_OPCOES}`,
     };
   }
-  if (caminhos.length > 1) {
-    return { erro: `Indique um arquivo de cada vez. ${VER_AS_OPCOES}` };
-  }
   return { acao: "analisar", caminhos };
 };
