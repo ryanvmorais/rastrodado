@@ -1,6 +1,6 @@
 ---
 feature: Texto de apoio que leva o resultado da análise aos campos da comunicação de incidente à ANPD
-status: aprovado
+status: em andamento
 date: 2026-12-25
 related:
   - 006-comunicacao-de-incidente/requirements.md
@@ -19,25 +19,25 @@ Cada merge na `main` vai ao ar. Por isso, o texto fica completo, com todas as re
 ## Etapa 0 — Preparação
 
 Bloqueada por: nenhuma.
-PR: junto com a primeira parte da Etapa 1.
+PR: junto com a primeira parte da Etapa 1 (#54).
 
 Entrega: nada muda para quem usa a página. O nome do arquivo e a cópia ficam prontos para servir a dois textos.
 
-- [ ] `public/js/pagina/nomes-de-fora.js` e `resumo.js`: o `escreverArquivo` muda de lugar, sem mudar o que devolve. O `test/pagina/resumo.test.js` passa sem alteração. — RF-03, RNF-01, ADR-6
-- [ ] `public/js/pagina/pagina.js` e `telas.js`: a cópia recebe o texto, a fileira de botões que responde e as frases da resposta, e o campo da cópia recusada, o `id` dele. Os testes da cópia do resumo passam sem alteração. — RF-02, RNF-05
-- [ ] Portão.
+- [x] `public/js/pagina/nomes-de-fora.js` e `resumo.js`: o `escreverArquivo` muda de lugar, sem mudar o que devolve. O `test/pagina/resumo.test.js` passa sem alteração. — RF-03, RNF-01, ADR-6
+- [x] `public/js/pagina/pagina.js` e `telas.js`: a cópia recebe o texto, a fileira de botões que responde e as frases da resposta, e o campo da cópia recusada, o `id` dele. Os testes da cópia do resumo passam sem alteração. — RF-02, RNF-05
+- [x] Portão. — 2026-12-25: 1957 passaram, já com os da parte 1a, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 387 dos navegadores também.
 
 ## Etapa 1 — O texto de apoio
 
 Bloqueada por: Etapa 0.
-PR: 2 (1a: a preparação e o texto de um arquivo; 1b: vários arquivos, o que não foi lido e os casos sem total).
+PR: 2 (1a: a preparação e o texto de um arquivo, #54; 1b: vários arquivos, o que não foi lido e os casos sem total).
 
 Entrega: de qualquer resultado do motor sai o texto inteiro, conferido no Node. A página ainda não o mostra.
 
-- [ ] `public/js/pagina/comunicacao.js`: os rótulos do formulário, a data da conferência e o endereço da ANPD, juntos no alto, e a tabela que liga cada tipo do motor a uma opção do formulário ou a nenhuma. Um tipo tirado da tabela reprova no `pnpm typecheck`. — RF-04, RF-09, RNF-03, ADR-5
-- [ ] `comunicacao.js`: `montarConteudo`, para um arquivo, com as opções a marcar, a descrição por tipo e lugar, também fora das linhas da tabela, o total com a forma de contar e o que falta responder; `null` sem nenhum achado. — RF-01, RF-03, RF-04, RF-05, RF-06, RF-08, ADR-1
-- [ ] `comunicacao.js`: `escreverComunicacao`, com a ressalva no alto, o registro interno e a página da ANPD no fim, e o título do exemplo. — RF-02, RF-03, RF-09, RF-10, RF-11, RNF-04
-- [ ] `test/pagina/comunicacao.test.js`: o texto inteiro de um arquivo com todos os tipos; os rótulos escritos por extenso; o título com e sem o exemplo; `null` sem achado e, com um CPF no mesmo arquivo, o conteúdo. — RF-01 a RF-06, RF-08 a RF-11, RNF-03
+- [x] `public/js/pagina/comunicacao.js`: os rótulos do formulário, a data da conferência e o endereço da ANPD, juntos no alto, e a tabela que liga cada tipo do motor a uma opção do formulário ou a nenhuma. Um tipo tirado da tabela reprova no `pnpm typecheck`. — RF-04, RF-09, RNF-03, ADR-5
+- [x] `comunicacao.js`: `montarConteudo`, para um arquivo, com as opções a marcar, a descrição por tipo e lugar, também fora das linhas da tabela, o total com a forma de contar e o que falta responder; `null` sem nenhum achado. — RF-01, RF-03, RF-04, RF-05, RF-06, RF-08, ADR-1
+- [x] `comunicacao.js`: `escreverComunicacao`, com a ressalva no alto, o registro interno e a página da ANPD no fim, e o título do exemplo. — RF-02, RF-03, RF-09, RF-10, RF-11, RNF-04
+- [x] `test/pagina/comunicacao.test.js`: o texto inteiro de um arquivo com todos os tipos; os rótulos escritos por extenso; o título com e sem o exemplo; `null` sem achado e, com um CPF no mesmo arquivo, o conteúdo. — RF-01 a RF-06, RF-08 a RF-11, RNF-03
 - [ ] `comunicacao.js`: vários arquivos, com o total do conjunto e o arquivo em cada lugar; os recusados e as partes não lidas, com o aviso do que pode haver nelas; "pelo menos" no total parcial; e o motivo, quando não há como contar. — RF-03, RF-05, RF-06, RF-07
 - [ ] `test/pagina/comunicacao.test.js`: o texto inteiro de vários com recusa, do total parcial, de só CNPJ e de só CPF mascarado; em todos, cada pergunta que fica com a pessoa, e a do CPF mascarado só quando há um. — RF-04, RF-06, RF-07, RF-08
 - [ ] `test/pagina/comunicacao.test.js`: valores plantados na célula, no cabeçalho, no nome da aba e no do arquivo não aparecem no texto, e a mesma busca os acha na entrada. — RNF-01, ADR-6

@@ -517,23 +517,38 @@ const montarBotoesDoResultado = (acoes) =>
     criarBotao("Analisar outros", acoes.recomecar, "outline"),
   );
 
-// O que a página responde a "Copiar resumo". O leitor de tela ouve o mesmo.
-export const COPIADO = "Resumo copiado";
-export const COPIA_RECUSADA = "O navegador não deixou copiar. Selecione o texto e copie:";
+/**
+ * O que a página responde a uma cópia, conforme o texto. O leitor de tela ouve o mesmo.
+ *
+ * @typedef {object} RespostaDaCopia
+ * @property {string} copiado A confirmação.
+ * @property {string} recusado O que vem antes do campo, se o navegador não deixou copiar.
+ * @property {string} id O `id` do campo: os de dois textos podem estar na página ao mesmo tempo.
+ */
+
+const COPIA_RECUSADA = "O navegador não deixou copiar. Selecione o texto e copie:";
+
+/** @type {Readonly<RespostaDaCopia>} */
+export const COPIA_DO_RESUMO = {
+  copiado: "Resumo copiado",
+  recusado: COPIA_RECUSADA,
+  id: "texto-do-resumo",
+};
 
 /**
- * Monta a resposta a "Copiar resumo", que fica na fileira dos botões.
+ * Monta a resposta a uma cópia, que fica na fileira dos botões.
  *
- * @param {string | null} texto O resumo, para ser copiado à mão; `null` se o navegador já o copiou.
+ * @param {string | null} texto O texto, para ser copiado à mão; `null` se o navegador já o copiou.
+ * @param {RespostaDaCopia} resposta As frases e o `id` do campo.
  * @returns {HTMLElement} A confirmação ou o campo com o texto.
  */
-export const montarCopia = (texto) => {
-  if (texto === null) return criar("span", { class: "copia" }, COPIADO);
+export const montarCopia = (texto, { copiado, recusado, id }) => {
+  if (texto === null) return criar("span", { class: "copia" }, copiado);
   const campo = criar("textarea", {});
-  campo.id = "texto-do-resumo";
+  campo.id = id;
   campo.readOnly = true;
   campo.value = texto;
-  const rotulo = criar("label", {}, COPIA_RECUSADA);
+  const rotulo = criar("label", {}, recusado);
   rotulo.htmlFor = campo.id;
   return criar("div", { class: "copia" }, rotulo, campo);
 };

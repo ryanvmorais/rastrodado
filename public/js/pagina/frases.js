@@ -17,7 +17,6 @@ import { prepararNome } from "./nomes-de-fora.js";
 /** @import { Achado } from "../motor/analise/coluna.js" */
 /** @import { Contagem } from "../motor/analise/distintos.js" */
 /** @import { Tipo } from "../motor/analise/formas.js" */
-/** @import { TipoAnunciado } from "../motor/analise/nomes.js" */
 /** @import { Base, Pessoas } from "../motor/analise/pessoas.js" */
 /** @import { CodigoDeFalha, Conteudo, MotivoDeRecusa } from "../motor/planilha/avisos.js" */
 /** @import { OrigemDaCopia, OutroTipoDeAba } from "../motor/planilha/avisos.js" */
@@ -81,9 +80,23 @@ export const letraDaColuna = (posicao) => {
 /**
  * Os tipos no meio de uma frase.
  *
- * @type {Readonly<Record<TipoAnunciado, string>>}
+ * @type {Readonly<Record<Tipo, string>>}
  */
-const TIPOS = { cpf: "CPF", cnpj: "CNPJ", email: "e-mail", telefone: "telefone" };
+const TIPOS = {
+  cpf: "CPF",
+  "cpf-mascarado": "CPF mascarado",
+  cnpj: "CNPJ",
+  email: "e-mail",
+  telefone: "telefone",
+};
+
+/**
+ * Enumera tipos no meio de uma frase.
+ *
+ * @param {readonly Tipo[]} tipos Pelo menos um.
+ * @returns {string} Os nomes, como em "e-mail e telefone".
+ */
+export const enumerarTipos = (tipos) => enumerar(tipos.map((tipo) => TIPOS[tipo]));
 
 // ---------------------------------------------------------------------------
 // AS PESSOAS
@@ -432,6 +445,15 @@ export const fraseDaRecusa = (motivo) => RECUSAS[motivo];
  *
  * @typedef {string | { nome: string }} Trecho
  */
+
+/**
+ * Junta os pedaços de uma frase, para um texto copiado.
+ *
+ * @param {readonly Trecho[]} trechos A frase, com os nomes já preparados.
+ * @returns {string} A frase inteira.
+ */
+export const juntarTrechos = (trechos) =>
+  trechos.map((trecho) => (typeof trecho === "string" ? trecho : trecho.nome)).join("");
 
 /**
  * @typedef {object} FraseDoAviso

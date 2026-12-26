@@ -1,6 +1,6 @@
 ---
 feature: Texto de apoio que leva o resultado da análise aos campos da comunicação de incidente à ANPD
-status: aprovado
+status: em andamento
 date: 2026-12-25
 related:
   - 006-comunicacao-de-incidente/requirements.md
@@ -260,3 +260,13 @@ Nenhum teste chama a função que monta a lista. Nenhum fala com a rede: o ender
 ### Conferência à mão
 
 Os rótulos comparados com o formulário da ANPD, o teclado, um leitor de tela, o alto contraste e cada situação comparada com o desenho de referência, a 390 e 1280 px, nos dois temas.
+
+## Desvios
+
+1. **O conteúdo tem mais dois campos, `notaDasOpcoes` e `notasDaDescricao` (ADR-1).** A tabela do modelo de dados não previa lugar para "Pode haver outras opções a marcar" nem para as frases do CPF mascarado e do CNPJ, que mudam com o resultado e saem na tela e no texto.
+2. **A função que junta os pedaços de uma frase também saiu do `resumo.js`, para o `frases.js` (ADR-6).** Os dois textos a usam. O `resumo.js` devolve o mesmo.
+3. **Os casos sem total entraram na parte 1a da Etapa 1, e não na 1b (RF-06).** O motor diz que o total pode não existir, e o módulo não teria como ser escrito sem tratar disso. O texto de só CNPJ e o de só CPF mascarado têm o teste no mesmo PR.
+
+## Notas de implementação
+
+- **PR 1a, o texto comparado com o do desenho de referência:** igual, letra por letra, nos três casos de um arquivo lido inteiro: a planilha de exemplo, só CNPJ e só CPF mascarado.

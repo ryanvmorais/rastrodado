@@ -8,7 +8,6 @@
 
 // @ts-check
 
-import { nomeDaAba } from "../motor/analise/nomes.js";
 import {
   ehDeCsv,
   escreverNumero,
@@ -24,6 +23,7 @@ import {
   frasesDoQueFaltou,
   frasesSemPerda,
   juntarAchados,
+  juntarTrechos,
   letraDaColuna,
   listarForaDaTabela,
   lugarDaTabela,
@@ -31,40 +31,14 @@ import {
   QUEM_SE_REPETE,
   SEM_COMO_CONTAR,
 } from "./frases.js";
-import { prepararNome } from "./nomes-de-fora.js";
+import { escreverArquivo, prepararNome } from "./nomes-de-fora.js";
 
 /** @import { ColunaAnalisada, ItemConjunto } from "../motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo, TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
-/** @import { Trecho } from "./frases.js" */
 
 // ---------------------------------------------------------------------------
-// OS NOMES
+// AS PARTES DO TEXTO
 // ---------------------------------------------------------------------------
-
-/**
- * Escreve o nome de um arquivo.
- *
- * O motor já decidiu os das abas e os das colunas. O do arquivo, ele não conhece.
- *
- * @param {string} nome O nome, como veio.
- * @param {number} posicao A posição na lista, a partir de 1.
- * @returns {string} O nome, ou a posição se ele traz um dado ou não tem nada que apareça.
- */
-const escreverArquivo = (nome, posicao) => {
-  if (nomeDaAba(nome).nomeOmitido !== null) {
-    return `arquivo ${posicao} (nome omitido, porque contém um dos dados procurados)`;
-  }
-  return prepararNome(nome) || `arquivo ${posicao}`;
-};
-
-/**
- * Junta os pedaços de uma frase.
- *
- * @param {Trecho[]} trechos A frase. O nome da aba já vem preparado do `frases.js`.
- * @returns {string} A frase inteira.
- */
-const juntarTrechos = (trechos) =>
-  trechos.map((trecho) => (typeof trecho === "string" ? trecho : trecho.nome)).join("");
 
 /**
  * Escreve o nome de uma coluna.
@@ -75,10 +49,6 @@ const juntarTrechos = (trechos) =>
  */
 const escreverColuna = (coluna) =>
   `${prepararNome(coluna.nome ?? "") || fraseSemNome(coluna)}${coluna.oculta ? ", oculta" : ""}`;
-
-// ---------------------------------------------------------------------------
-// AS PARTES DO TEXTO
-// ---------------------------------------------------------------------------
 
 /**
  * Escreve de quantas pessoas são os dados, ou por que não há um número.
