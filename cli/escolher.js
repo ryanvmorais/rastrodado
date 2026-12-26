@@ -47,6 +47,8 @@ const acharReal = promisify(realpath.native);
  * @property {{ arquivos: number, pastas: number }} ignorados O que casou com um padrão. Uma pasta
  *   ignorada inteira não é percorrida, e os arquivos dela não são contados.
  * @property {number} txt Os TXT achados em pastas.
+ * @property {number} temporarios Os que o Excel cria ao lado de uma planilha aberta, achados em
+ *   pastas.
  * @property {number} links Os links simbólicos achados em pastas, que não são seguidos.
  */
 
@@ -74,6 +76,9 @@ const NAO_EXISTE = new Set(["ENOENT", "ENOTDIR"]);
 // conferiu aparece. Pelo fim do nome, e não pelo `extname`, para quem não há extensão em ".csv".
 const PLANILHA = /\.(?:csv|tsv|xlsx|xlsm|xls|xlsb|ods)$/i;
 const TXT = /\.txt$/i;
+// O que o Excel cria ao lado de uma planilha aberta: tem só o nome de quem a abriu. Lido, ele daria
+// uma recusa por uma planilha que está ali e é lida.
+const TEMPORARIO = /^~\$.*\.(?:xlsx|xlsm|xls|xlsb)$/i;
 
 // O que as ferramentas gravam ali não é da pessoa, e são dezenas de milhares de arquivos.
 const PASTAS_FORA = new Set([".git", "node_modules"]);
@@ -147,6 +152,8 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
   const pastasIgnoradas = new Set();
   /** @type {Set<string>} */
   const txt = new Set();
+  /** @type {Set<string>} */
+  const temporarios = new Set();
   /** @type {Set<string>} */
   const links = new Set();
 
@@ -222,6 +229,8 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
       await incluir(lugar, estado);
     } else if (TXT.test(nome)) {
       if (!ignorado(lugar, false) && !vistos.has(lugar.real)) txt.add(lugar.real);
+    } else if (TEMPORARIO.test(nome)) {
+      if (!ignorado(lugar, false) && !vistos.has(lugar.real)) temporarios.add(lugar.real);
     } else if (PLANILHA.test(nome) && !ignorado(lugar, false)) {
       await incluir(lugar, estado);
     }
@@ -254,8 +263,9 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
       await percorrer(lugar);
     } else if (estado.isFile()) {
       vistos.add(real);
-      // O TXT que uma pasta tinha deixado de fora, agora indicado pelo nome.
+      // O que uma pasta tinha deixado de fora, agora indicado pelo nome.
       txt.delete(real);
+      temporarios.delete(real);
       const arquivo = criarArquivoDoDisco(endereco, estado);
       arquivos.push({ caminho, posicao: proximaPosicao(), arquivo });
     } else {
@@ -287,6 +297,7 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
     fora: {
       ignorados: { arquivos: arquivosIgnorados.size, pastas: pastasIgnoradas.size },
       txt: txt.size,
+      temporarios: temporarios.size,
       links: links.size,
     },
     semUso: padroes.semUso(),
