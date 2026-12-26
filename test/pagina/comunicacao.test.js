@@ -11,8 +11,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { escreverComunicacao, montarConteudo } from "../../public/js/pagina/comunicacao.js";
 import { juntarAnalise } from "../ajudas/juntar-analise.js";
+import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { montarCnpjs, montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
 import { celulaDeTexto, montarFolha, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
 
@@ -70,23 +72,46 @@ const montarAba = (linhas) =>
 const PROTECAO =
   "- Os dados violados estavam protegidos de forma a impossibilitar a identificação de seus titulares? Há CPFs com uma parte escondida, mas outros dados da planilha podem identificar as pessoas.";
 
+const UM_ARQUIVO = {
+  ressalva: "Só vale se este arquivo for o que o incidente afetou.",
+  analisados: "Arquivo analisado",
+  respostas: "O QUE A PLANILHA RESPONDE",
+};
+
+const VARIOS_ARQUIVOS = {
+  ressalva: "Só vale se estes arquivos forem os que o incidente afetou.",
+  analisados: "Arquivos analisados",
+  respostas: "O QUE AS PLANILHAS RESPONDEM",
+};
+
 /**
- * Completa o texto esperado com o que todo texto de um arquivo tem.
+ * Completa o texto esperado com o que todo texto tem.
  *
- * @param {string} arquivo O nome do arquivo.
- * @param {string[]} linhas O que a planilha responde.
+ * @param {string[]} arquivos O nome de cada arquivo.
+ * @param {string[]} linhas O que as planilhas respondem.
+ * @param {string[]} [naoLidos=[]] O que não foi lido, uma linha por arquivo ou parte.
  * @returns {string} O texto inteiro.
  */
-const esperar = (arquivo, linhas) =>
-  [
+const esperar = (arquivos, linhas, naoLidos = []) => {
+  const { ressalva, analisados, respostas } = arquivos.length === 1 ? UM_ARQUIVO : VARIOS_ARQUIVOS;
+  return [
     "Rastrodado: apoio à comunicação de incidente à ANPD",
     "",
-    "Ajuda a preencher uma parte do formulário da ANPD e não é a comunicação. Só vale se este arquivo for o que o incidente afetou.",
-    `Arquivo analisado: ${arquivo}`,
+    `Ajuda a preencher uma parte do formulário da ANPD e não é a comunicação. ${ressalva}`,
+    `${analisados}: ${arquivos.join("; ")}`,
     "",
-    "O QUE A PLANILHA RESPONDE",
+    respostas,
     "",
     ...linhas,
+    ...(naoLidos.length === 0
+      ? []
+      : [
+          "",
+          "O QUE NÃO FOI LIDO",
+          "",
+          ...naoLidos,
+          "No que não foi lido, pode haver outros tipos de dados e outros titulares.",
+        ]),
     "",
     "O QUE FALTA VOCÊ RESPONDER",
     "",
@@ -104,13 +129,14 @@ const esperar = (arquivo, linhas) =>
     "Os prazos e os casos em que é preciso comunicar estão na página da ANPD. O formulário foi conferido em 25/12/2026 e pode ter mudado.",
     "https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis/comunicacao-de-incidentes-de-seguranca",
   ].join("\n");
+};
 
 // ---------------------------------------------------------------------------
 // O TEXTO INTEIRO
 // ---------------------------------------------------------------------------
 
 describe("escreverComunicacao: um arquivo", () => {
-  /** @type {{ caso: string, nome: string, conteudo: string | Uint8Array<ArrayBuffer>, linhas: string[] }[]} */
+  /** @type {{ caso: string, nome: string, conteudo: string | Uint8Array<ArrayBuffer>, linhas: string[], naoLidos?: string[] }[]} */
   const casos = [
     {
       caso: "todos os tipos, em várias abas e fora das linhas da tabela",
@@ -214,11 +240,34 @@ describe("escreverComunicacao: um arquivo", () => {
         "Não há como contar as pessoas. Os CPFs estão com uma parte escondida, e a parte visível não basta para saber se dois são da mesma pessoa. Titulares são as pessoas a quem os dados se referem.",
       ],
     },
+    {
+      caso: "uma aba que não foi lida, com o total parcial",
+      nome: "vendas.xlsx",
+      conteudo: montarZip(
+        partesComAbas([
+          { nome: "Vendas", conteudo: montarAba([["CPF"], [A], [B]]) },
+          { nome: "Metas", conteudo: "isto não é XML" },
+        ]),
+      ),
+      linhas: [
+        "Quais os demais tipos de dados pessoais violados?",
+        '- Marque "Número de documentos de identificação oficial" (CPF)',
+        "Pode haver outras opções a marcar: veja o que falta responder.",
+        "",
+        "Descreva os tipos de dados pessoais não sensíveis violados",
+        "- CPF, 2 no total",
+        "  - aba Vendas, coluna A (CPF): 2",
+        "",
+        "Total de titulares afetados",
+        "Pelo menos 2 pessoas, contadas pelos CPFs diferentes. Titulares são as pessoas a quem os dados se referem.",
+      ],
+      naoLidos: ["- A aba 2 não foi lida, porque está danificada."],
+    },
   ];
 
-  for (const { caso, nome, conteudo, linhas } of casos) {
+  for (const { caso, nome, conteudo, linhas, naoLidos } of casos) {
     it(`escreve: ${caso}`, async () => {
-      assert.equal(await escrever({ [nome]: conteudo }), esperar(nome, linhas));
+      assert.equal(await escrever({ [nome]: conteudo }), esperar([nome], linhas, naoLidos));
     });
   }
 
@@ -233,6 +282,76 @@ describe("escreverComunicacao: um arquivo", () => {
   });
 });
 
+describe("escreverComunicacao: vários arquivos", () => {
+  // O recusado fica no meio: um nome tirado da posição errada apareceria no arquivo seguinte.
+  const clientes = montarZip(
+    partesComAbas([
+      {
+        nome: "Clientes",
+        conteudo: montarAba([
+          ["Documento", "E-mail"],
+          [A, "a@exemplo.com.br"],
+          [B, "b@exemplo.com.br"],
+        ]),
+      },
+      { nome: "Metas", conteudo: "isto não é XML" },
+    ]),
+  );
+  const alunos = `Documento;Celular\n${B};(81) 98765-4321\n${C};\n;(81) 98765-1234\n`;
+
+  it("traz o total do conjunto, o arquivo em cada lugar e o que não foi lido", async () => {
+    const arquivos = { "clientes.xlsx": clientes, "vazia.csv": "", "alunos.csv": alunos };
+    assert.equal(
+      await escrever(arquivos),
+      esperar(
+        Object.keys(arquivos),
+        [
+          "Quais os demais tipos de dados pessoais violados?",
+          '- Marque "Número de documentos de identificação oficial" (CPF)',
+          '- Marque "Dados de contato" (e-mail e telefone)',
+          "Pode haver outras opções a marcar: veja o que falta responder.",
+          "",
+          "Descreva os tipos de dados pessoais não sensíveis violados",
+          "- CPF, 4 no total",
+          "  - clientes.xlsx, aba Clientes, coluna A (Documento): 2",
+          "  - alunos.csv, coluna A (Documento): 2",
+          "- E-mail, 2 no total",
+          "  - clientes.xlsx, aba Clientes, coluna B (E-mail): 2",
+          "- Telefone, 2 no total",
+          "  - alunos.csv, coluna B (Celular): 2",
+          "",
+          "Total de titulares afetados",
+          "Pelo menos 3 pessoas, contadas pelos CPFs diferentes. Titulares são as pessoas a quem os dados se referem. Outra linha tem dado pessoal, mas nenhum CPF. Pode haver mais gente nela.",
+        ],
+        [
+          "- clientes.xlsx: A aba 2 não foi lida, porque está danificada.",
+          "- vazia.csv: não foi lido. O arquivo está vazio.",
+        ],
+      ),
+    );
+  });
+
+  it("todos lidos inteiros: o total é exato, e não há a parte do que não foi lido", async () => {
+    const arquivos = { "a.csv": `CPF\n${A}\n${B}\n`, "b.csv": `CPF\n${B}\n` };
+    assert.equal(
+      await escrever(arquivos),
+      esperar(Object.keys(arquivos), [
+        "Quais os demais tipos de dados pessoais violados?",
+        '- Marque "Número de documentos de identificação oficial" (CPF)',
+        "Pode haver outras opções a marcar: veja o que falta responder.",
+        "",
+        "Descreva os tipos de dados pessoais não sensíveis violados",
+        "- CPF, 3 no total",
+        "  - a.csv, coluna A (CPF): 2",
+        "  - b.csv, coluna A (CPF): 1",
+        "",
+        "Total de titulares afetados",
+        "2 pessoas, contadas pelos CPFs diferentes. Titulares são as pessoas a quem os dados se referem.",
+      ]),
+    );
+  });
+});
+
 describe("escreverComunicacao: a planilha de exemplo", () => {
   it("diz no título que é um exemplo, e o resto não muda", async () => {
     const arquivos = { "a.csv": `CPF\n${A}\n` };
@@ -242,6 +361,53 @@ describe("escreverComunicacao: a planilha de exemplo", () => {
       "Rastrodado: apoio à comunicação de incidente à ANPD, com uma planilha de exemplo",
     );
     assert.deepEqual(resto, (await escrever(arquivos)).split("\n").slice(1));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// O QUE NÃO PODE SAIR
+// ---------------------------------------------------------------------------
+
+describe("escreverComunicacao: os valores da planilha", () => {
+  it("nenhum aparece, estejam onde estiverem", async () => {
+    const [noCabecalho = "", naAba = "", noTitulo = "", noArquivo = "", noRecusado = ""] =
+      montarCpfs(5, "7");
+    const naCelula = [A, "plantado@exemplo.com.br", "(81) 98765-4321", "texto comum plantado"];
+    const conteudo = montarZip(
+      partesComAbas([
+        {
+          nome: `Ficha ${naAba}`,
+          conteudo: montarAba([
+            [`Relação de ${noTitulo}`],
+            ["Documento", "E-mail", "Celular", "Recado", `Ficha ${noCabecalho}`],
+            [...naCelula, `ver ${CNPJ}`],
+            [B, "b@exemplo.com.br", "(81) 98765-1234", `avisar ${C}`, "ok"],
+          ]),
+        },
+      ]),
+    );
+    const plantados = [...naCelula, B, C, CNPJ, noCabecalho, naAba, noTitulo];
+
+    // Controle: o leitor entrega todos eles.
+    const lido = JSON.stringify(await juntarEventos(lerPlanilha(new Blob([conteudo]))));
+    assert.equal(plantados.filter((valor) => lido.includes(valor)).length, plantados.length);
+
+    const texto = await escrever({
+      [`ficha ${noArquivo}.xlsx`]: conteudo,
+      [`vazia ${noRecusado}.csv`]: "",
+    });
+    // Os lugares e o recusado desta análise estão mesmo ali, sem os nomes.
+    const omitido = "(nome omitido, porque contém um dos dados procurados)";
+    for (const linha of [
+      `  - arquivo 1 ${omitido}, aba 1, coluna C (Celular): 2`,
+      `  - arquivo 1 ${omitido}, aba 1, coluna E (nome omitido): 1`,
+      `- arquivo 2 ${omitido}: não foi lido. O arquivo está vazio.`,
+    ]) {
+      assert.ok(texto.split("\n").includes(linha), `falta a linha: ${linha}`);
+    }
+    // A falha mostra só quantos são: o valor pode ser um documento.
+    const nomes = [noArquivo, noRecusado];
+    assert.equal([...plantados, ...nomes].filter((valor) => texto.includes(valor)).length, 0);
   });
 });
 
@@ -265,6 +431,16 @@ describe("montarConteudo", () => {
     const conteudo = await montar({ "a.xlsx": montarZip(partesComAbas(abas)) });
     assert.deepEqual(conteudo?.descricao[0]?.lugares, [
       ["aba ", { nome: "Clientes" }, ", ", "coluna A (", { nome: "Documento" }, ")", ": 2"],
+    ]);
+  });
+
+  it("com vários, o nome do arquivo também fica separado", async () => {
+    const conteudo = await montar({ "a.csv": `CPF\n${A}\n`, "b.csv": "" });
+    assert.deepEqual(conteudo?.descricao[0]?.lugares, [
+      [{ nome: "a.csv" }, ", ", "coluna A (", { nome: "CPF" }, ")", ": 1"],
+    ]);
+    assert.deepEqual(conteudo?.naoLidos, [
+      [{ nome: "b.csv" }, ": ", "não foi lido. O arquivo está vazio."],
     ]);
   });
 });

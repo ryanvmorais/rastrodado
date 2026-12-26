@@ -30,7 +30,7 @@ Entrega: nada muda para quem usa a página. O nome do arquivo e a cópia ficam p
 ## Etapa 1 — O texto de apoio
 
 Bloqueada por: Etapa 0.
-PR: 2 (1a: a preparação e o texto de um arquivo, #54; 1b: vários arquivos, o que não foi lido e os casos sem total).
+PR: 2 (1a: a preparação e o texto de um arquivo, #54; 1b: vários arquivos e o que não foi lido, #55).
 
 Entrega: de qualquer resultado do motor sai o texto inteiro, conferido no Node. A página ainda não o mostra.
 
@@ -38,10 +38,10 @@ Entrega: de qualquer resultado do motor sai o texto inteiro, conferido no Node. 
 - [x] `comunicacao.js`: `montarConteudo`, para um arquivo, com as opções a marcar, a descrição por tipo e lugar, também fora das linhas da tabela, o total com a forma de contar e o que falta responder; `null` sem nenhum achado. — RF-01, RF-03, RF-04, RF-05, RF-06, RF-08, ADR-1
 - [x] `comunicacao.js`: `escreverComunicacao`, com a ressalva no alto, o registro interno e a página da ANPD no fim, e o título do exemplo. — RF-02, RF-03, RF-09, RF-10, RF-11, RNF-04
 - [x] `test/pagina/comunicacao.test.js`: o texto inteiro de um arquivo com todos os tipos; os rótulos escritos por extenso; o título com e sem o exemplo; `null` sem achado e, com um CPF no mesmo arquivo, o conteúdo. — RF-01 a RF-06, RF-08 a RF-11, RNF-03
-- [ ] `comunicacao.js`: vários arquivos, com o total do conjunto e o arquivo em cada lugar; os recusados e as partes não lidas, com o aviso do que pode haver nelas; "pelo menos" no total parcial; e o motivo, quando não há como contar. — RF-03, RF-05, RF-06, RF-07
-- [ ] `test/pagina/comunicacao.test.js`: o texto inteiro de vários com recusa, do total parcial, de só CNPJ e de só CPF mascarado; em todos, cada pergunta que fica com a pessoa, e a do CPF mascarado só quando há um. — RF-04, RF-06, RF-07, RF-08
-- [ ] `test/pagina/comunicacao.test.js`: valores plantados na célula, no cabeçalho, no nome da aba e no do arquivo não aparecem no texto, e a mesma busca os acha na entrada. — RNF-01, ADR-6
-- [ ] Portão.
+- [x] `comunicacao.js`: vários arquivos, com o total do conjunto e o arquivo em cada lugar; os recusados e as partes não lidas, com o aviso do que pode haver nelas; "pelo menos" no total parcial; e o motivo, quando não há como contar. — RF-03, RF-05, RF-06, RF-07
+- [x] `test/pagina/comunicacao.test.js`: o texto inteiro de vários com recusa, do total parcial, de só CNPJ e de só CPF mascarado; em todos, cada pergunta que fica com a pessoa, e a do CPF mascarado só quando há um. — RF-04, RF-06, RF-07, RF-08
+- [x] `test/pagina/comunicacao.test.js`: valores plantados na célula, no cabeçalho, no nome da aba e no do arquivo não aparecem no texto, e a mesma busca os acha na entrada. — RNF-01, ADR-6
+- [x] Portão. — 2026-12-25: 1962 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 387 dos navegadores também.
 
 ## Etapa 2 — O apoio no resultado de um arquivo
 
