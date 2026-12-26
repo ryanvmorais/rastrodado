@@ -19,18 +19,18 @@ Cada merge na `main` vai ao ar. Por isso, o texto fica completo, com todas as re
 ## Etapa 0 — Preparação
 
 Bloqueada por: nenhuma.
-PR: junto com a primeira parte da Etapa 1.
+PR: junto com a primeira parte da Etapa 1 (#54).
 
 Entrega: nada muda para quem usa a página. O nome do arquivo e a cópia ficam prontos para servir a dois textos.
 
 - [x] `public/js/pagina/nomes-de-fora.js` e `resumo.js`: o `escreverArquivo` muda de lugar, sem mudar o que devolve. O `test/pagina/resumo.test.js` passa sem alteração. — RF-03, RNF-01, ADR-6
 - [x] `public/js/pagina/pagina.js` e `telas.js`: a cópia recebe o texto, a fileira de botões que responde e as frases da resposta, e o campo da cópia recusada, o `id` dele. Os testes da cópia do resumo passam sem alteração. — RF-02, RNF-05
-- [x] Portão. — 1.957 testes no Node, já com os da parte 1a, e 387 nos três navegadores; formatação, lint e tipos verdes
+- [x] Portão. — 2026-12-25: 1957 passaram, já com os da parte 1a, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 387 dos navegadores também.
 
 ## Etapa 1 — O texto de apoio
 
 Bloqueada por: Etapa 0.
-PR: 2 (1a: a preparação e o texto de um arquivo; 1b: vários arquivos, o que não foi lido e os casos sem total).
+PR: 2 (1a: a preparação e o texto de um arquivo, #54; 1b: vários arquivos, o que não foi lido e os casos sem total).
 
 Entrega: de qualquer resultado do motor sai o texto inteiro, conferido no Node. A página ainda não o mostra.
 
