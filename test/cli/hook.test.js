@@ -122,8 +122,11 @@ describe("o hook que o framework pre-commit instala", () => {
     );
   });
 
-  // O `(?i:…)` vale igual no Python, que é quem lê o filtro, e no Node desde o 23.
-  const filtro = new RegExp(lerDoHook("files"));
+  // Quem lê o filtro é o Python. O `(?i:…)` dele vira a opção `i`, porque o Node 24 o aceita, mas,
+  // com esta lista de extensões, não casa "CLIENTES.XLSX".
+  const escrito = lerDoHook("files");
+  const semModificador = escrito.replace("(?i:", "(?:");
+  const filtro = new RegExp(semModificador, semModificador === escrito ? "" : "i");
 
   for (const extensao of ["csv", "tsv", "xlsx", "xlsm", "xls", "xlsb", "ods"]) {
     it(`recebe os .${extensao}, também em maiúsculas e em pastas`, () => {
