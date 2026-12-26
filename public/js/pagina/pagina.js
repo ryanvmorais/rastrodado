@@ -14,8 +14,7 @@ import { fraseDaLeitura, SO_ARQUIVOS } from "./frases.js";
 import { criarLeitura } from "./leitura.js";
 import { escreverResumo } from "./resumo.js";
 import {
-  COPIA_RECUSADA,
-  COPIADO,
+  COPIA_DO_RESUMO,
   criarEsperaDeVarios,
   faixaDeVarios,
   montarCopia,
@@ -27,7 +26,7 @@ import {
 
 /** @import { ItemConjunto, ItemDeArquivo } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Destino } from "./escolha.js" */
-/** @import { Acoes, AcoesDoResultado } from "./telas.js" */
+/** @import { Acoes, AcoesDoResultado, RespostaDaCopia } from "./telas.js" */
 
 /**
  * Pega um elemento do HTML.
@@ -139,13 +138,14 @@ const terminarVarios = (andamento, total) => {
 };
 
 /**
- * Copia o resumo do resultado que está na tela ou, se o navegador não deixa, mostra o texto.
+ * Copia um texto do resultado que está na tela ou, se o navegador não deixa, mostra-o.
  *
- * @param {string} texto O resumo.
+ * @param {string} texto O texto.
+ * @param {Element | null} botoes A fileira do botão acionado, em que a resposta aparece.
+ * @param {RespostaDaCopia} resposta As frases dela.
  * @returns {Promise<void>} Quando a página já respondeu.
  */
-const copiar = async (texto) => {
-  const botoes = lugarDaTela.querySelector(".acoes");
+const copiar = async (texto, botoes, resposta) => {
   let copiou = true;
   try {
     // Fora de um endereço seguro, o navegador nem tem a área de transferência, e isto também falha.
@@ -156,8 +156,8 @@ const copiar = async (texto) => {
   // O navegador pode ter feito uma pergunta antes, e a tela já ser outra.
   if (!botoes?.isConnected) return;
   botoes.querySelector(".copia")?.remove();
-  botoes.append(montarCopia(copiou ? null : texto));
-  anunciar(copiou ? COPIADO : COPIA_RECUSADA);
+  botoes.append(montarCopia(copiou ? null : texto, resposta));
+  anunciar(copiou ? resposta.copiado : resposta.recusado);
 };
 
 /**
@@ -213,7 +213,10 @@ const analisar = (arquivos, temPasta, exemplo = false) => {
       /** @type {AcoesDoResultado} */
       const doResultado = {
         ...acoes,
-        copiar: () => void copiar(escreverResumo(nomes, itens, total, exemplo)),
+        copiar: () => {
+          const resumo = escreverResumo(nomes, itens, total, exemplo);
+          void copiar(resumo, lugarDaTela.querySelector(".acoes"), COPIA_DO_RESUMO);
+        },
       };
       if (varios) {
         terminarVarios(varios.faixa, faixaDeVarios(nomes, itens, total, doResultado));
