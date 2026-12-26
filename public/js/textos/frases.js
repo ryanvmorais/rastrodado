@@ -440,6 +440,10 @@ const montarRecusas = ({ nome, pronome, quemLeODisco }) => ({
     motivo: "Este arquivo é uma página da internet com nome de planilha.",
     oQueFazer: SALVAR_COMO_XLSX,
   },
+  "git-lfs": {
+    motivo: "Este arquivo é só a referência que o Git LFS deixa no lugar da planilha.",
+    oQueFazer: "Baixe a planilha com o comando git lfs pull e analise de novo.",
+  },
   corrompido: {
     motivo: "O arquivo está danificado ou incompleto.",
     oQueFazer:

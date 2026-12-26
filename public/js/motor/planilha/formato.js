@@ -115,6 +115,10 @@ const CONTROLES_DE_TEXTO = new Set(Array.from("\t\n\f\r\x1A\x1B", (c) => c.charC
 // PDF, RTF, XML e a imagem SVG, que é um XML e pode vir sem a declaração.
 const OUTRO_TIPO = /^(?:%PDF-|\{\\rtf|<\?xml|<svg[\s>])/i;
 
+// O que o Git LFS deixa no lugar de um arquivo que não foi baixado, com qualquer extensão. Lido
+// como CSV, ele não teria nenhum achado, e a planilha que ninguém leu passaria por limpa.
+const REFERENCIA_DO_GIT_LFS = /^version https:\/\/git-lfs\.github\.com\//;
+
 // Os elementos que só aparecem no começo se o arquivo é um documento.
 const COMECO_DE_HTML = /^<(?:!doctype\s+html|html|head|body|meta|title|style|link|script)[\s/>]/i;
 // Um elemento qualquer, como `<div>` ou `<b>`: sem uma tabela, pode ser a formatação de uma célula.
@@ -178,6 +182,7 @@ export const recusaDoTexto = (comeco, codificacao) => {
   const texto = comeco.trimStart();
   // Antes dos outros tipos: um HTML pode começar pela declaração de XML.
   if (eHtml(texto)) return "html";
+  if (REFERENCIA_DO_GIT_LFS.test(texto)) return "git-lfs";
   // O BOM ou os zeros alternados do UTF-16 já mostraram que é texto. Há exportações assim com
   // caracteres nulos dentro das células.
   const podeSerBinario = !codificacao.startsWith("utf-16");
