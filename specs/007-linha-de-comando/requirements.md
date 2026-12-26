@@ -1,6 +1,6 @@
 ---
 feature: Linha de comando que analisa planilhas e pastas inteiras com o mesmo motor da página
-status: aprovado
+status: concluído
 date: 2026-12-26
 related:
   - 001-fundacao/requirements.md

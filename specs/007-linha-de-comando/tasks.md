@@ -1,6 +1,6 @@
 ---
 feature: Linha de comando que analisa planilhas e pastas inteiras com o mesmo motor da página
-status: aprovado
+status: concluído
 date: 2026-12-26
 related:
   - 007-linha-de-comando/requirements.md
@@ -110,11 +110,12 @@ PR: 1 de 1.
 
 Entrega: as metas foram medidas, os documentos descrevem o comando, e a spec é fechada.
 
-- [ ] O tempo com 100 mil linhas e o pico de memória com 1 milhão, no Node 24 e no 26, e a memória de uma pasta com milhares de planilhas, nas notas do `design.md`. Uma meta que não for cumprida é corrigida aqui. — RNF-05, RNF-06
-- [ ] À mão, no terminal do Windows: o Ctrl+C, os nomes acentuados, uma janela estreita e um leitor de tela. — RF-10, RNF-04, RNF-08
-- [ ] `docs/linha-de-comando.md`: as opções, os padrões, os códigos de saída, os hooks, com o aviso sobre o arquivo da pasta, as listas divididas e o `language_version` para quem tem um Node anterior ao 24, e o formato do JSON. — RF-12, RF-15
-- [ ] Os dois README: o uso a partir de um clone, os códigos de saída, um exemplo de hook e o que o comando não faz. — RF-15, RNF-09
-- [ ] `CLAUDE.md`, `docs/stack.md` e `specs/README.md`: a pasta `cli/`, as guardas, o job `cli` e as armadilhas novas. — RF-15
-- [ ] As quatro execuções do job `cli` entre as verificações exigidas na `main`. — RNF-04
-- [ ] Conferência de aderência: cada RF e cada RNF contra o código, com o resultado nas notas do `design.md`, e o status `concluído` nos três documentos. — RF-01 a RF-15, RNF-01 a RNF-09
-- [ ] Portão. —
+- [x] O tempo com 100 mil linhas e o pico de memória com 1 milhão, no Node 24 e no 26, e a memória de uma pasta com milhares de planilhas, nas notas do `design.md`. Uma meta que não for cumprida é corrigida aqui. — RNF-05, RNF-06
+- [x] À mão, no terminal do Windows: o Ctrl+C, os nomes acentuados, uma janela estreita e um leitor de tela. — RF-10, RNF-04, RNF-08
+- [x] `docs/linha-de-comando.md`: as opções, os padrões, os códigos de saída, os hooks, com o aviso sobre o arquivo da pasta, as listas divididas e o `language_version` para quem tem um Node anterior ao 24, e o formato do JSON. — RF-12, RF-15
+- [x] Os dois README: o uso a partir de um clone, os códigos de saída, um exemplo de hook e o que o comando não faz. — RF-15, RNF-09
+- [x] `CLAUDE.md`, `docs/stack.md` e `specs/README.md`: a pasta `cli/`, as guardas, o job `cli` e as armadilhas novas. — RF-15
+- [x] As quatro execuções do job `cli` entre as verificações exigidas na `main`. — RNF-04. Ficaram três: a do macOS não é exigida (desvio 17).
+- [x] `cli/escolher.js`, `relatorio.js` e `documento.js`: os arquivos `~$` do Excel só contados numa pasta (desvio 16). `test/cli/pastas.test.js` e `json.test.js`: cada extensão, o indicado pelo nome, o ignorado e os nomes parecidos que são lidos. — RF-02, RF-07, RF-08
+- [x] Conferência de aderência: cada RF e cada RNF contra o código, com o resultado nas notas do `design.md`, e o status `concluído` nos três documentos. — RF-01 a RF-15, RNF-01 a RNF-09
+- [x] Portão. — 2026-12-26: 2420 passaram e 7 foram pulados no Windows, os mesmos da Etapa 2; o teste do pacote também passou; Prettier, ESLint e `tsc` limpos.

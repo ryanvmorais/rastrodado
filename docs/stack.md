@@ -2,7 +2,7 @@
 
 Cada tecnologia que sustenta o Rastrodado: o que faz, por que foi escolhida no lugar da alternativa e os poucos conceitos que valem estudar primeiro.
 
-Este mapa cobre o que existe hoje no repositório: a página, o motor que ela usa (a leitura de CSV e de XLSX e o reconhecimento de dados pessoais nas colunas), as ferramentas de desenvolvimento e o que põe a página no ar. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
+Este mapa cobre o que existe hoje no repositório: a página, a linha de comando, o motor que as duas usam (a leitura de CSV e de XLSX e o reconhecimento de dados pessoais nas colunas), as ferramentas de desenvolvimento e o que põe a página no ar. O grafo completo de versões está no `pnpm-lock.yaml`, e o raciocínio de cada decisão, nos ADRs das [specs](../specs/).
 
 O projeto é JavaScript sem build, mais ferramentas que rodam só na máquina de quem desenvolve e no CI:
 
@@ -11,7 +11,10 @@ public/index.html + public/js/pagina/  ──►  a tela, no navegador
         │ manda os arquivos a um worker (criado de um `blob:`, para seguir a CSP)
         ▼
 public/js/motor/ (módulos ES)  ──►  o navegador e o Node carregam como está
-public/js/textos/ (as frases do resultado)  ──►  idem, e a tela as usa
+public/js/textos/ (as frases do resultado)  ──►  idem, e a tela e o comando as usam
+        ▲
+        │ importa os dois
+cli/ (só o Node)  ──►  lê do disco e escreve em texto ou em JSON
         ▲
         │ os mesmos módulos
 test/*.test.js (node:test)  ──►  leem também o índice do Git (as guardas de conteúdo)
@@ -26,6 +29,8 @@ test/navegadores/ (node:test + Playwright)  ──►  o motor e a página no Ch
         │
         ▼
 job `navegadores` do CI
+
+test/cli/ e test/pacote/ (node:test)  ──►  job `cli` do CI: Linux, Windows e macOS
 
 CI verde na `main`  ──►  `deploy.yml`: publica `public/` na Cloudflare, confere o que está no ar e mede
 ```
@@ -120,6 +125,30 @@ A planilha é lida num worker, fora da tela, que continua respondendo. A página
 
 ---
 
+## A linha de comando
+
+### Os módulos do Node, sem biblioteca
+
+O comando usa só o que vem com o Node: o `util.parseArgs` separa os argumentos, o `node:fs` percorre as pastas e lê os arquivos, e o `node:path` cuida dos caminhos. Uma classe do repositório entrega cada arquivo ao motor com a parte do `Blob` que ele usa, e só o abre na vez dele. Os padrões do `--ignorar` também são código do repositório.
+
+**Por que assim:** sem dependências, quem instala o comando recebe só arquivos que pode ler aqui. O `fs.openAsBlob` do Node foi descartado porque custa alguns milissegundos por arquivo, e o `path.matchesGlob`, porque não casa com o que está em pasta oculta. A medida e o porquê estão nos ADR-3 e 4 da [spec 007](../specs/007-linha-de-comando/design.md). Trade-off: as mensagens, os padrões e a leitura são nossos para manter.
+
+**Estudar:** `util.parseArgs` com `tokens`, `process.exitCode` no lugar de `process.exit()`, a saída padrão e a de erro, o código de saída num script.
+
+**Docs:** [Node.js: util.parseArgs (em inglês)](https://nodejs.org/api/util.html#utilparseargsconfig), [Node.js: process (em inglês)](https://nodejs.org/api/process.html).
+
+### `pre-commit` (o framework)
+
+O `.pre-commit-hooks.yaml` deixa outro repositório barrar o commit de uma planilha com dado pessoal: o [pre-commit](https://pre-commit.com/) instala o comando à parte e lhe entrega os arquivos do commit. O hook deste repositório não o usa.
+
+**Por que este:** serve a projetos de qualquer linguagem, e quem o usa não precisa instalar o Rastrodado. Alternativa descartada: só documentar um hook escrito à mão. Trade-off: a primeira instalação leva alguns segundos e usa a rede.
+
+**Estudar:** `language: node`, `files`, `require_serial`, `language_version`.
+
+**Docs:** [pre-commit: criar hooks (em inglês)](https://pre-commit.com/#new-hooks).
+
+---
+
 ## Ferramentas de desenvolvimento
 
 ### Node 26 e `node:test`
@@ -144,7 +173,7 @@ O gerenciador de pacotes. A versão fica no campo `packageManager` do `package.j
 
 ### ESLint 10 e as guardas de privacidade
 
-Encontra erro de lógica e guarda as promessas do projeto. Em `public/**`, regras do próprio ESLint recusam rede, armazenamento, console, HTML montado a partir de texto, código montado de texto e a ida a outro endereço. O `Worker` só é aceito no arquivo que o cria do jeito que segue a CSP. Em `public/js/motor/**` e em `public/js/textos/**`, recusam também o que só existe na tela ou no Node. A única regra própria, `eslint/importar-so-de.mjs`, resolve o caminho de cada `import` e recusa o que sai da pasta. O `test/guardas-lint.test.js` confere cada uma pela API do ESLint.
+Encontra erro de lógica e guarda as promessas do projeto. Em `public/**`, regras do próprio ESLint recusam rede, armazenamento, console, HTML montado a partir de texto, código montado de texto e a ida a outro endereço. O `Worker` só é aceito no arquivo que o cria do jeito que segue a CSP. Em `public/js/motor/**` e em `public/js/textos/**`, recusam também o que só existe na tela ou no Node. Em `cli/**`, recusam a rede, o console, a gravação em disco e os módulos do Node fora de uma lista curta. A única regra própria, `eslint/importar-so-de.mjs`, resolve o caminho de cada `import` e recusa o que sai da pasta. O `test/guardas-lint.test.js` confere cada uma pela API do ESLint.
 
 **Por que este:** as regras do núcleo falham no pre-commit, antes da revisão, sem acrescentar dependência. Alternativas descartadas: plugins de segurança e de imports de terceiros. Trade-off: o lint pega o uso direto, não o disfarçado (um nome montado a partir de texto).
 
@@ -208,7 +237,7 @@ O Git faz parte dos testes. As guardas de conteúdo leem o índice (`git ls-file
 
 ### GitHub Actions
 
-O CI tem o job `qualidade` (o mesmo portão do pre-commit), o job `seguranca` (`pnpm audit`, que reprova a partir de severidade alta) e o job `navegadores` (o teste do Playwright). Toda Action é fixada pelo SHA do commit, com a versão em comentário, e o runner tem versão fixa.
+O CI tem o job `qualidade` (o mesmo portão do pre-commit), o job `seguranca` (`pnpm audit`, que reprova a partir de severidade alta), o job `navegadores` (o teste do Playwright) e o job `cli` (os testes do comando e do pacote, em três sistemas). Toda Action é fixada pelo SHA do commit, com a versão em comentário, e o runner tem versão fixa.
 
 **Por que este:** é grátis em repositório público e fica ao lado do código. Alternativa descartada: fixar cada Action pela tag, que pode ser movida e trocar o código que roda no CI sem ninguém ver. Trade-off: o SHA não diz a versão, e por isso ela vai em comentário.
 

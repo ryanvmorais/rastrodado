@@ -28,7 +28,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é feito para quem cuida dessas planilhas e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo, antes de enviá-lo ou depois de um envio errado. Usá-lo não pede nenhum conhecimento técnico.
 
-> **Status:** a página está no ar, e tudo o que está em "O que ele faz" tem teste. Ela não tem versão numerada: a `main` é a versão atual, publicada a cada mudança. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** a página está no ar, e tudo o que está em "O que ele faz" tem teste. Ela não tem versão numerada: a `main` é a versão atual, publicada a cada mudança. O mesmo motor roda também [na linha de comando](#na-linha-de-comando), a partir de um clone. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -98,21 +98,76 @@ node scripts/conferir-hospedagem.mjs
 
 Atualize o clone antes. Logo depois de uma mudança na `main`, os dois diferem até o deploy dela terminar.
 
+### Na linha de comando
+
+Para quem usa o terminal, o mesmo motor analisa uma pasta inteira ou barra uma planilha antes do commit. É preciso o Node 24 ou mais novo e um clone, sem instalar mais nada:
+
+```bash
+# Analise uma pasta, com as subpastas
+node cli/rastrodado.js planilhas/
+
+# Deixe uma pasta de fora e receba o resultado em JSON
+node cli/rastrodado.js planilhas/ --ignorar "modelos/" --json
+```
+
+O resultado traz as frases da página, com o total de pessoas do conjunto, e nenhum valor das planilhas:
+
+```text
+planilhas/clientes.csv
+- 2 pessoas, contadas pelos CPFs diferentes.
+- coluna B (CPF): 2 de CPF. Na coluna inteira.
+- coluna C (Contato): 2 de E-mail. Na coluna inteira.
+
+2 pessoas, contadas pelos CPFs diferentes.
+Quem aparece em mais de um arquivo conta uma vez.
+
+2 planilhas: 1 com algum dos dados procurados, 1 sem nenhum deles.
+Procurados: CPF, CNPJ, e-mail e telefone.
+Nomes, endereços, datas de nascimento e outros dados não são procurados.
+```
+
+| Opção                | O que faz                                      |
+| -------------------- | ---------------------------------------------- |
+| `--ignorar <padrão>` | Não lê o que casa com o padrão                 |
+| `--tipos <tipos>`    | Só os achados destes tipos levam ao código `1` |
+| `--json`             | Escreve o resultado em JSON                    |
+| `--ajuda`            | Mostra todas as opções, com exemplos           |
+
+| Código de saída | Quando                                                                 |
+| --------------- | ---------------------------------------------------------------------- |
+| `0`             | Tudo foi lido, e nada do que foi procurado apareceu                    |
+| `1`             | Tudo foi lido, e há pelo menos um achado                               |
+| `2`             | Algo não foi lido por inteiro, ou o comando foi usado errado ou falhou |
+| `130`           | A análise foi interrompida com Ctrl+C                                  |
+
+Para barrar o commit de uma planilha com dado pessoal, use o [pre-commit](https://pre-commit.com/) com este `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/ryanvmorais/rastrodado
+    # Um commit do Rastrodado; `pre-commit autoupdate` o troca pelo mais novo
+    rev: c0738e32b3bbe9881ce86f80cf67166fba175f4a
+    hooks:
+      - id: rastrodado
+```
+
+O comando lê os arquivos que estão na pasta. Ele não procura no histórico do Git, não foi feito para código nem log e não traz o texto de apoio à ANPD, que fica na página. Os padrões, os hooks escritos à mão e o formato do JSON estão em [docs/linha-de-comando.md](docs/linha-de-comando.md).
+
 ## Rastrodado e outras ferramentas
 
 |                       | Rastrodado                                                          | [lgpd-lint](https://github.com/LuisHSalvadori/lgpd-lint)                     | [anonimizador-lgpd](https://github.com/pauloftcamargo/anonimizador-lgpd) |
 | --------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Como se usa           | Página no navegador                                                 | Terminal, pre-commit e GitHub Action                                         | Página no navegador                                                      |
+| Como se usa           | Página no navegador; terminal e pre-commit, a partir do repositório | Terminal, pre-commit e GitHub Action                                         | Página no navegador                                                      |
 | Feito para            | Planilhas                                                           | Código, logs e arquivos de dados                                             | Documentos (PDF, DOCX, texto) e CSV                                      |
 | Planilhas             | XLSX, XLSM, CSV, TSV e TXT                                          | CSV, até 10 MB por arquivo                                                   | CSV leve a moderado, em UTF-8                                            |
 | O que responde        | Quais colunas têm dados e de quantas pessoas                        | Cada ocorrência, com o arquivo e a linha                                     | A contagem por categoria, num relatório                                  |
 | Dados procurados      | CPF, CNPJ, e-mail e telefone                                        | Esses e também CNH, PIS, cartão, Pix, tokens e chaves privadas, entre outros | CPF, e-mail, telefone, RG, CNH, título de eleitor e nomes, entre outros  |
 | Tira ou esconde dados | Não                                                                 | Sim, em CSV, JSON, SQL e log                                                 | Sim: tarja, mascara, suprime ou troca por um código                      |
-| Onde o arquivo é lido | No seu navegador, sem nenhum pedido à rede depois de a página abrir | No seu computador, sem rede                                                  | No seu navegador; a página carrega bibliotecas de outros sites           |
+| Onde o arquivo é lido | No seu computador, sem nenhum pedido à rede durante a análise       | No seu computador, sem rede                                                  | No seu navegador; a página carrega bibliotecas de outros sites           |
 
 _Comparação conferida na documentação e no código de cada ferramenta em dezembro de 2026._
 
-Use o Rastrodado para saber o que há numa planilha e de quantas pessoas, sem programar. Para barrar um dado pessoal no código ou no CI, use o lgpd-lint. Para tarjar um documento ou trocar os valores de um CSV, use o anonimizador-lgpd.
+Use o Rastrodado para saber o que há numa planilha e de quantas pessoas, sem programar, ou para barrar uma planilha com esses dados antes do commit. Para barrar um dado pessoal no código ou num log, use o lgpd-lint. Para tarjar um documento ou trocar os valores de um CSV, use o anonimizador-lgpd.
 
 ## Escopo e limitações
 
@@ -166,7 +221,7 @@ pnpm test:navegadores
 
 Para corrigir a formatação, rode `pnpm format`.
 
-O motor que lê e analisa, em [public/js/motor/](public/js/motor/), não depende da página: roda igual no navegador e no Node, a partir do [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js).
+O motor que lê e analisa, em [public/js/motor/](public/js/motor/), não depende da página: roda igual no navegador e no Node, a partir do [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js). A linha de comando, em [cli/](cli/), o usa sem nenhuma mudança.
 
 Achou um erro? Abra uma issue. Se ele depende de uma planilha, monte uma pequena, inventada, que o reproduza, e **nunca anexe a planilha real**: a issue é pública.
 
