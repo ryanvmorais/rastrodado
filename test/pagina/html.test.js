@@ -325,15 +325,12 @@ describe("Quando usar", () => {
   it("diz as três situações, e na última, que há apoio para o formulário da ANPD", () => {
     const secao = COMECO.html.match(/<h2[^>]*>Quando usar<\/h2>\s*<ul>([\s\S]*?)<\/ul>/)?.[1] ?? "";
     const itens = [...secao.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, item = ""]) =>
-      item
-        .replaceAll(/<[^>]+>/g, "")
-        .replaceAll(/\s+/g, " ")
-        .trim(),
+      item.replaceAll(/\s+/g, " ").trim(),
     );
     assert.deepEqual(itens, [
-      "Antes de enviar uma planilha a um colega ou fornecedor.",
-      "Antes de publicar ou guardar uma planilha.",
-      "Depois de um envio errado, para saber quantas pessoas estavam nele e o que responder no formulário da ANPD sobre os dados.",
+      "<b>Antes de enviar</b> uma planilha a um colega ou fornecedor.",
+      "<b>Antes de publicar</b> ou guardar uma planilha.",
+      "<b>Depois de um envio errado,</b> para saber quantas pessoas estavam nele e o que responder no formulário da ANPD sobre os dados.",
     ]);
   });
 });
