@@ -192,7 +192,7 @@ describe("o comando com --json: o documento", () => {
     await rodarComando(pasta, ["a.csv", "b.csv", "--json"], {
       terminal: true,
       saida: (texto) => {
-        // Cada trecho precisa ser um documento inteiro, com a quebra do fim: o `parse` acusa meio.
+        // Cada trecho precisa ser um documento inteiro: metade de um não passa no `parse`.
         assert.ok(texto.endsWith("}\n"));
         escritos.push(`documento com ${JSON.parse(texto).arquivos.length}`);
       },
