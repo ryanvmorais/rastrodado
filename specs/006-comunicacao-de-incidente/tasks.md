@@ -69,12 +69,12 @@ PR: 1 de 1.
 
 Entrega: o apoio vale para o conjunto, e quem chega depois de um envio errado descobre que ele existe.
 
-- [ ] `public/js/pagina/pagina.js`: com vários arquivos, a lista entra no começo do corpo quando o total substitui o andamento, com as frases no plural. — RF-01, RF-03, RF-07, ADR-2
-- [ ] `test/navegadores/pagina-analise.navegador.js`: a lista não existe durante o andamento nem com todos recusados e aparece com o total; quem já lê o primeiro arquivo, com o foco ou só com a rolagem, continua no mesmo ponto da janela nos três navegadores. — RF-01, ADR-2
-- [ ] `public/index.html` e `test/pagina/html.test.js`: a frase nova em "Quando usar". — RF-13
-- [ ] `specs/004-pagina/requirements.md` e `design.md`: a anotação na decisão resolvida 2 e no texto de "Quando usar", que apontam para esta spec. — RF-13
-- [ ] Igual ao desenho de referência, a 390 e 1280 px, nos dois temas, elemento por elemento: vários arquivos com um recusado, vários com partes não lidas e o começo da página. — RNF-06
-- [ ] Portão.
+- [x] `public/js/pagina/pagina.js`: com vários arquivos, a lista entra no começo do corpo quando o total substitui o andamento, com as frases no plural. — RF-01, RF-03, RF-07, ADR-2
+- [x] `test/navegadores/pagina-analise.navegador.js`: a lista não existe durante o andamento nem com todos recusados e aparece com o total; quem já lê o primeiro arquivo, com o foco ou só com a rolagem, continua no mesmo ponto da janela nos três navegadores. — RF-01, ADR-2
+- [x] `public/index.html` e `test/pagina/html.test.js`: a frase nova em "Quando usar". — RF-13
+- [x] `specs/004-pagina/requirements.md` e `design.md`: a anotação na decisão resolvida 2 e no texto de "Quando usar", que apontam para esta spec. — RF-13
+- [x] Igual ao desenho de referência, a 390 e 1280 px, nos dois temas, elemento por elemento: vários arquivos com um recusado, vários com partes não lidas e o começo da página. — RNF-06
+- [x] Portão. — 2026-12-26: 1963 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 426 dos navegadores também.
 
 ## Etapa 4 — Conferência à mão, documentação e fechamento
 

@@ -332,7 +332,7 @@ Nenhuma.
 ## Decisões resolvidas
 
 1. A hospedagem fica fora. A página funciona em qualquer servidor estático, e a CSP vai nela mesma.
-2. O texto para a ANPD fica fora. A comunicação pede informações que uma planilha não dá, como quantos dos titulares são crianças, adolescentes ou idosos, e um resumo parcial apresentado como pronto enganaria.
+2. O texto para a ANPD fica fora. A comunicação pede informações que uma planilha não dá, como quantos dos titulares são crianças, adolescentes ou idosos, e um resumo parcial apresentado como pronto enganaria. A [spec 006](../006-comunicacao-de-incidente/requirements.md) criou depois um texto de apoio ao preenchimento, e não a comunicação pronta: o que a planilha não responde aparece nele como pergunta.
 3. O resultado sai por cópia de texto, sem arquivo para baixar: o texto serve a um e-mail, a um relatório ou a um chamado, e não deixa outro arquivo no computador.
 4. O nome do arquivo entra no resumo, porque sem ele o encarregado não sabe de qual planilha se trata. Ele só é omitido quando contém um dos dados procurados. Na tela, aparece como é: foi a própria pessoa que acabou de escolher o arquivo.
 5. Os arquivos são analisados todos de uma vez, sem acrescentar um ao resultado pronto. O total do conjunto conta uma vez quem se repete, e para isso o motor precisa ler todos na mesma análise.
