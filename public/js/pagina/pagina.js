@@ -7,6 +7,7 @@
 
 // @ts-check
 
+import { escreverComunicacao, montarConteudo } from "./comunicacao.js";
 import { criar, criarFrase } from "./elementos.js";
 import { ligarArrasto, ligarCampo } from "./escolha.js";
 import { montarExemplo } from "./exemplo.js";
@@ -14,10 +15,12 @@ import { fraseDaLeitura, SO_ARQUIVOS } from "./frases.js";
 import { criarLeitura } from "./leitura.js";
 import { escreverResumo } from "./resumo.js";
 import {
+  COPIA_DA_COMUNICACAO,
   COPIA_DO_RESUMO,
   criarEsperaDeVarios,
   faixaDeVarios,
   montarCopia,
+  montarListaDaComunicacao,
   telaDaEspera,
   telaDaFalha,
   telaDaRecusa,
@@ -43,14 +46,25 @@ const pegar = (id, Classe) => {
   return elemento;
 };
 
+/**
+ * Tira do HTML um link que espera escondido ali, porque nenhum nasce no código (ADR-6 da spec 004).
+ *
+ * @param {string} id O `id` dele.
+ * @returns {HTMLAnchorElement} O link, já fora do documento e pronto para entrar numa tela.
+ */
+const tirarLink = (id) => {
+  const link = pegar(id, HTMLAnchorElement);
+  link.remove();
+  link.hidden = false;
+  return link;
+};
+
 const comeco = pegar("comeco", HTMLElement);
 const lugarDaTela = pegar("tela", HTMLElement);
 const anuncio = pegar("anuncio", HTMLElement);
 const botaoDeEscolher = pegar("escolher", HTMLButtonElement);
-const recarregar = pegar("recarregar", HTMLAnchorElement);
-// Escondido, ele só esperava no HTML. Fora do documento, já pode ficar pronto para a tela da falha.
-recarregar.remove();
-recarregar.hidden = false;
+const recarregar = tirarLink("recarregar");
+const linkDaAnpd = tirarLink("link-da-anpd");
 // O que a página diz de uma pasta solta.
 const recado = criar("p", { class: "aviso" }, SO_ARQUIVOS);
 
@@ -161,6 +175,23 @@ const copiar = async (texto, botoes, resposta) => {
 };
 
 /**
+ * Monta a lista do apoio à comunicação de incidente.
+ *
+ * @param {string[]} nomes Os nomes dos arquivos, na ordem.
+ * @param {ItemDeArquivo[]} itens O resultado de cada um, na mesma ordem.
+ * @param {ItemConjunto} conjunto O total deles.
+ * @param {boolean} exemplo Se é a planilha de exemplo.
+ * @returns {HTMLElement | null} A lista, fechada; `null` se nada foi achado.
+ */
+const montarComunicacao = (nomes, itens, conjunto, exemplo) => {
+  const conteudo = montarConteudo(nomes, itens, conjunto, exemplo);
+  if (conteudo === null) return null;
+  return montarListaDaComunicacao(conteudo, linkDaAnpd, (botoes) => {
+    void copiar(escreverComunicacao(conteudo), botoes, COPIA_DA_COMUNICACAO);
+  });
+};
+
+/**
  * Analisa os arquivos e mostra a espera e, depois, o que houve.
  *
  * @param {File[]} arquivos Os escolhidos, pelo menos um.
@@ -225,7 +256,13 @@ const analisar = (arquivos, temPasta, exemplo = false) => {
         const tela =
           unico.tipo === "recusa"
             ? telaDaRecusa(nome, unico.motivo, acoes)
-            : telaDoResultado(nome, unico, doResultado, exemplo);
+            : telaDoResultado(
+                nome,
+                unico,
+                doResultado,
+                montarComunicacao(nomes, itens, total, exemplo),
+                exemplo,
+              );
         terminar(tela, "Análise terminada");
       }
       if (temPasta) mostrarRecado();

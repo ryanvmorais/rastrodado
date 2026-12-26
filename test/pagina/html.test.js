@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { ENDERECO_DA_ANPD } from "../../public/js/pagina/comunicacao.js";
 import { origemPublica } from "../../scripts/hospedagem.mjs";
 
 const PUBLIC = new URL("../../public/", import.meta.url);
@@ -219,21 +220,27 @@ for (const { arquivo, aberta, inicio, html, marcas } of [COMECO, ERRO]) {
     const links = marcas.filter(({ nome }) => nome === "a").map(({ atributos }) => atributos);
     const paraFora = links.filter(({ href }) => href !== inicio);
 
-    it("só levam ao começo da página ou ao repositório", () => {
+    it("só levam ao começo da página, ao repositório ou à página da ANPD", () => {
+      const daAnpd = paraFora.filter(({ href }) => href === ENDERECO_DA_ANPD);
       const doRepositorio = paraFora.filter(
         ({ href }) => href === REPOSITORIO || href === `${REPOSITORIO}/blob/main/LICENSE`,
       );
-      assert.deepEqual(doRepositorio, paraFora);
+      assert.equal(daAnpd.length + doRepositorio.length, paraFora.length);
+      // O mesmo endereço do texto de apoio, e só em quem o mostra.
+      assert.equal(daAnpd.length, arquivo === "404.html" ? 0 : 1);
       // O nome no cabeçalho e um botão: o da página de erro ou o de recarregar, da falha.
       assert.equal(links.length - paraFora.length, 2);
-      assert.equal(paraFora.length, arquivo === "404.html" ? 2 : 4);
+      assert.equal(paraFora.length, arquivo === "404.html" ? 2 : 5);
     });
 
     it("os que saem abrem em nova aba e avisam disso ao leitor de tela", () => {
       for (const { target, rel } of paraFora) {
         assert.deepEqual({ target, rel }, { target: "_blank", rel: "noopener" });
       }
-      const avisos = html.match(/<span class="oculto-visual">&nbsp;\(abre em nova aba\)<\/span>/g);
+      // O Prettier pode quebrar a linha dentro da marca.
+      const avisos = html.match(
+        /<span class="oculto-visual"\s*>&nbsp;\(abre em nova aba\)<\/span\s*>/g,
+      );
       assert.equal(avisos?.length, paraFora.length);
     });
   });

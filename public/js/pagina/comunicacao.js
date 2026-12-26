@@ -49,9 +49,9 @@ const CONFERIDO_EM = "25/12/2026";
 export const ENDERECO_DA_ANPD =
   "https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis/comunicacao-de-incidentes-de-seguranca";
 
-const PERGUNTA_DOS_TIPOS = "Quais os demais tipos de dados pessoais violados?";
-const PERGUNTA_DA_DESCRICAO = "Descreva os tipos de dados pessoais não sensíveis violados";
-const PERGUNTA_DOS_TITULARES = "Total de titulares afetados";
+export const PERGUNTA_DOS_TIPOS = "Quais os demais tipos de dados pessoais violados?";
+export const PERGUNTA_DA_DESCRICAO = "Descreva os tipos de dados pessoais não sensíveis violados";
+export const PERGUNTA_DOS_TITULARES = "Total de titulares afetados";
 
 const DOCUMENTOS = "Número de documentos de identificação oficial";
 const CONTATO = "Dados de contato";
@@ -69,6 +69,23 @@ const OPCAO_DO_TIPO = {
   email: CONTATO,
   telefone: CONTATO,
 };
+
+// ---------------------------------------------------------------------------
+// O QUE NÃO MUDA COM O RESULTADO
+// A tela e o texto copiado usam as mesmas frases (ADR-1 da spec 006).
+// ---------------------------------------------------------------------------
+
+export const TITULO_DOS_NAO_LIDOS = "O que não foi lido";
+export const TITULO_DA_FALTA = "O que falta você responder";
+
+export const QUEM_SAO_OS_TITULARES = "Titulares são as pessoas a quem os dados se referem.";
+export const EFEITO_DOS_NAO_LIDOS =
+  "No que não foi lido, pode haver outros tipos de dados e outros titulares.";
+export const RESTO_DO_FORMULARIO =
+  "As outras partes do formulário, como datas, causa, riscos e medidas de segurança, também dependem de você.";
+export const REGISTRO_INTERNO =
+  "Os tipos de dados e o número de titulares também servem ao registro interno do incidente, que o regulamento pede mesmo quando não há comunicação.";
+export const FONTE = `Os prazos e os casos em que é preciso comunicar estão na página da ANPD. O formulário foi conferido em ${CONFERIDO_EM} e pode ter mudado.`;
 
 // ---------------------------------------------------------------------------
 // O CONTEÚDO
@@ -340,7 +357,7 @@ export const montarConteudo = (nomes, itens, { pessoas, procurados }, exemplo = 
  */
 const escreverTitulares = ({ total, contagem, linhasFora }) => {
   const conta = `${total}${total === SEM_COMO_CONTAR ? "." : ","} ${contagem}`;
-  const frases = [conta, "Titulares são as pessoas a quem os dados se referem."];
+  const frases = [conta, QUEM_SAO_OS_TITULARES];
   if (linhasFora !== null) frases.push(linhasFora);
   return frases.join(" ");
 };
@@ -356,10 +373,10 @@ const escreverNaoLidos = (naoLidos) =>
   naoLidos.length === 0
     ? []
     : [
-        "O QUE NÃO FOI LIDO",
+        TITULO_DOS_NAO_LIDOS.toUpperCase(),
         "",
         ...naoLidos.map((trechos) => `- ${juntarTrechos(trechos)}`),
-        "No que não foi lido, pode haver outros tipos de dados e outros titulares.",
+        EFEITO_DOS_NAO_LIDOS,
         "",
       ];
 
@@ -402,13 +419,13 @@ export const escreverComunicacao = (conteudo) =>
     escreverTitulares(conteudo.titulares),
     "",
     ...escreverNaoLidos(conteudo.naoLidos),
-    "O QUE FALTA VOCÊ RESPONDER",
+    TITULO_DA_FALTA.toUpperCase(),
     "",
     ...conteudo.falta.map(escreverFalta),
     "",
-    "As outras partes do formulário, como datas, causa, riscos e medidas de segurança, também dependem de você.",
-    "Os tipos de dados e o número de titulares também servem ao registro interno do incidente, que o regulamento pede mesmo quando não há comunicação.",
+    RESTO_DO_FORMULARIO,
+    REGISTRO_INTERNO,
     "",
-    `Os prazos e os casos em que é preciso comunicar estão na página da ANPD. O formulário foi conferido em ${CONFERIDO_EM} e pode ter mudado.`,
+    FONTE,
     ENDERECO_DA_ANPD,
   ].join("\n");

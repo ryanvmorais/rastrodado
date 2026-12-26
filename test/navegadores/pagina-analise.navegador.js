@@ -354,6 +354,14 @@ const HOSTIL = arquivo(
   ),
 );
 
+// O apoio à comunicação de incidente, escrito aqui de novo.
+const TITULO_DA_COMUNICACAO = "Houve um incidente com este arquivo?";
+const COPIAR_APOIO = "Copiar texto de apoio";
+const APOIO_COPIADO = "Texto de apoio copiado";
+const COPIA_RECUSADA = "O navegador não deixou copiar. Selecione o texto e copie:";
+const PAGINA_DA_ANPD =
+  "https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis/comunicacao-de-incidentes-de-seguranca";
+
 // O que a tela diz quando nada foi achado, escrito aqui de novo.
 const NADA = "Nenhum CPF, CNPJ, e-mail ou telefone encontrado";
 const PROCURADOS = [
@@ -719,16 +727,16 @@ const lerContornos = async (pagina) => {
         const caixa = controle.getBoundingClientRect();
         const cortadoPor = [];
         for (let no = controle.parentElement; no && no !== document.body; no = no.parentElement) {
-          if (getComputedStyle(no).overflow === "visible") continue;
-          const { left, top } = no.getBoundingClientRect();
-          // O corte é na parte de dentro da borda.
-          const esquerda = left + no.clientLeft;
-          const alto = top + no.clientTop;
+          const estilo = getComputedStyle(no);
+          if (estilo.overflow === "visible") continue;
+          const { left, top, right, bottom } = no.getBoundingClientRect();
+          // O corte é na parte de dentro da borda. O `clientHeight` não serve: ele arredonda, e
+          // acusaria um corte numa lista de altura quebrada.
           const cabe =
-            caixa.left - folga >= esquerda &&
-            caixa.top - folga >= alto &&
-            caixa.right + folga <= esquerda + no.clientWidth &&
-            caixa.bottom + folga <= alto + no.clientHeight;
+            caixa.left - folga >= left + parseFloat(estilo.borderLeftWidth) &&
+            caixa.top - folga >= top + parseFloat(estilo.borderTopWidth) &&
+            caixa.right + folga <= right - parseFloat(estilo.borderRightWidth) &&
+            caixa.bottom + folga <= bottom - parseFloat(estilo.borderBottomWidth);
           if (!cabe) cortadoPor.push(no.className || no.localName);
         }
         return {
@@ -761,7 +769,29 @@ const conferirLarguras = async (pagina) => {
 };
 
 /**
- * Abre todas as listas da tela. A das colunas sem achado só é preenchida quando abre.
+ * Abre a lista do apoio à comunicação de incidente, que só então é montada.
+ *
+ * @param {Page} pagina A página, com um resultado que tem achado.
+ * @returns {Promise<import("playwright").Locator>} O que há dentro dela.
+ */
+const abrirComunicacao = async (pagina) => {
+  await pagina.getByText(TITULO_DA_COMUNICACAO).click();
+  const ficha = pagina.locator(".apoio-anpd > .ficha");
+  await ficha.getByRole("button", { name: COPIAR_APOIO }).waitFor();
+  return ficha;
+};
+
+/**
+ * Junta os espaços de um texto, para comparar o da tela, partido em linhas, com o copiado.
+ *
+ * @param {string} texto O texto.
+ * @returns {string} O mesmo, numa linha só.
+ */
+const juntarEspacos = (texto) => texto.replace(/\s+/g, " ").trim();
+
+/**
+ * Abre todas as listas da tela. A das colunas sem achado e a do apoio só são preenchidas quando
+ * abrem.
  *
  * @param {Page} pagina A página.
  * @returns {Promise<void>} Quando nenhuma estiver vazia.
@@ -770,7 +800,7 @@ const abrirListas = async (pagina) => {
   await pagina.locator("#tela details").evaluateAll((listas) => {
     for (const lista of listas) lista.setAttribute("open", "");
   });
-  await pagina.locator("#tela details > ul:empty").first().waitFor({ state: "detached" });
+  await pagina.locator("#tela details > :empty").first().waitFor({ state: "detached" });
 };
 
 /**
@@ -939,7 +969,7 @@ for (const { nome, motor } of NAVEGADORES) {
       ]);
 
       // As colunas sem achado ficam recolhidas, com a quantidade à vista.
-      const lista = pagina.locator("details");
+      const lista = pagina.locator(".aba details");
       assert.equal(await lista.locator("ul").isVisible(), false);
       await lista.getByText("2 colunas sem os dados procurados").click();
       await lista.locator("li").last().waitFor();
@@ -1194,11 +1224,16 @@ for (const { nome, motor } of NAVEGADORES) {
       await pagina.locator("#tela textarea").waitFor();
       for (const estado of ["fechadas", "abertas"]) {
         const contornos = await lerContornos(pagina);
-        // As duas "Ver as linhas" e a das colunas sem achado.
+        // As duas "Ver as linhas", a das colunas sem achado e a do apoio.
         const listas = contornos.filter(({ controle }) =>
-          /^Ver as linhas|sem os dados/.test(controle),
+          /^Ver as linhas|sem os dados|^Houve um incidente/.test(controle),
         );
-        assert.equal(listas.length, 3);
+        assert.equal(listas.length, 4);
+        // Aberta, a do apoio traz os controles dela.
+        const doApoio = contornos.filter(({ controle }) =>
+          /^Copiar texto de apoio|^Página da ANPD/.test(controle),
+        );
+        assert.equal(doApoio.length, estado === "abertas" ? 2 : 0);
         for (const { controle, estilo, cortadoPor } of contornos) {
           assert.equal(estilo, "solid", controle);
           assert.deepEqual(cortadoPor, [], `"${controle}", com as listas ${estado}`);
@@ -1380,8 +1415,13 @@ for (const { nome, motor } of NAVEGADORES) {
         // Na faixa, que é onde está o total.
         const caixa = tela.locator(".faixa .falta");
         assert.deepEqual(await caixa.locator("h2, p, li").allInnerTexts(), falta);
-        assert.deepEqual(await tela.locator("h2:not(.falta *)").allInnerTexts(), abas);
-        assert.deepEqual(await tela.locator("summary").allInnerTexts(), listas);
+        assert.deepEqual(
+          await tela.locator("h2:not(.falta *, .apoio-anpd *)").allInnerTexts(),
+          abas,
+        );
+        assert.deepEqual(await tela.locator("summary:not(.apoio-anpd *)").allInnerTexts(), listas);
+        // O apoio à comunicação de incidente só aparece com algum achado.
+        assert.equal(await tela.locator(".apoio-anpd").count(), dados.length > 0 ? 1 : 0);
         assert.deepEqual(await tela.locator(".dado").allInnerTexts(), dados);
         assert.deepEqual(
           await tela.locator("button, a").allInnerTexts(),
@@ -1460,8 +1500,8 @@ for (const { nome, motor } of NAVEGADORES) {
       assert.deepEqual(await tela.locator("td .apoio").allTextContents(), [
         ".\xa02 tinham perdido os zeros do começo",
       ]);
-      await tela.locator("summary").click();
-      await tela.locator("details li").last().waitFor();
+      await tela.locator(".aba summary").click();
+      await tela.locator(".aba details li").last().waitFor();
       assert.deepEqual(await tela.locator("details .apoio").allTextContents(), [
         ".\xa01 número passa no cálculo do CPF ou do CNPJ por acaso e não foi contado",
       ]);
@@ -1492,7 +1532,9 @@ for (const { nome, motor } of NAVEGADORES) {
       await esperarTitulo(pagina, "3 pessoas");
       // A coluna com o CPF no nome não tem achado: está na lista, que só é montada ao abrir.
       await abrirListas(pagina);
-      assert.match(await pagina.locator("#tela details").innerText(), /nome omitido/);
+      assert.match(await pagina.locator("#tela .aba details").innerText(), /nome omitido/);
+      // A do apoio também está aberta, com a posição no lugar do nome da aba.
+      assert.match(await pagina.locator("#tela .apoio-anpd").innerText(), /aba 1, coluna A/);
       const tudo = `${await pagina.content()} ${await pagina.title()} ${pagina.url()}`;
       assert.deepEqual(
         PLANTADOS.filter((valor) => tudo.includes(valor)),
@@ -1664,14 +1706,13 @@ for (const { nome, motor } of NAVEGADORES) {
         await soltar(pagina, "footer", CLIENTES);
         await esperarTitulo(pagina, "3 pessoas");
         const copiar = pagina.getByRole("button", { name: "Copiar resumo" });
-        const frase = "O navegador não deixou copiar. Selecione o texto e copie:";
-        const campo = pagina.getByRole("textbox", { name: frase });
+        const campo = pagina.getByRole("textbox", { name: COPIA_RECUSADA });
         for (let vez = 0; vez < 2; vez++) {
           await copiar.click();
           await campo.waitFor();
           assert.equal(await campo.count(), 1);
         }
-        assert.equal(await pagina.getByRole("status").innerText(), frase);
+        assert.equal(await pagina.getByRole("status").innerText(), COPIA_RECUSADA);
         assert.equal(await pagina.getByText("Resumo copiado").count(), 0);
 
         const texto = await campo.inputValue();
@@ -1705,6 +1746,192 @@ for (const { nome, motor } of NAVEGADORES) {
       assert.equal(await status.innerText(), "Resumo copiado");
     });
 
+    // --- O apoio à comunicação de incidente ---
+
+    it("o apoio só existe com algum achado, e fechado até a pessoa o abrir", async (t) => {
+      const { pagina } = await abrir(t);
+      const lista = pagina.locator("#tela .apoio-anpd");
+      await soltar(pagina, "footer", ESTOQUE);
+      await esperarTitulo(pagina, NADA);
+      assert.equal(await lista.count(), 0);
+      await soltar(pagina, "footer", VAZIA);
+      await esperarTitulo(pagina, "vazia.csv não foi lido");
+      assert.equal(await lista.count(), 0);
+
+      // Controle: com um CPF, ela é a primeira coisa depois da faixa.
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+      assert.equal(await pagina.locator("#tela .corpo > .apoio-anpd:first-child").count(), 1);
+      assert.equal(await lista.getAttribute("open"), null);
+      assert.equal(
+        await lista.locator("summary").textContent(),
+        `${TITULO_DA_COMUNICACAO}\xa0Se ele vazou ou foi para a pessoa errada, veja o que responder no formulário da ANPD.`,
+      );
+      // Fechada, ainda não foi montada; fechar e abrir de novo não a repete.
+      const botao = lista.locator("button");
+      assert.equal(await botao.count(), 0);
+      await abrirComunicacao(pagina);
+      await lista.locator("summary").click();
+      await botao.waitFor({ state: "hidden" });
+      await abrirComunicacao(pagina);
+      assert.equal(await botao.count(), 1);
+    });
+
+    for (const [caso, planilha, titulo, deCadaCaso] of /** @type {const} */ ([
+      // Com o CPF mascarado, há mais uma pergunta.
+      ["só CPF mascarado", SERVIDORES, "Não há como contar as pessoas", [7, 0]],
+      ["só CNPJ", EMPRESAS, "Não há como contar as pessoas", [6, 0]],
+      ["o total parcial", PELA_METADE, "Pelo menos 3 pessoas", [6, 2]],
+      ["dado fora da tabela", COM_TITULO, "2 pessoas", [6, 0]],
+    ])) {
+      it(`o texto de apoio copiado está todo na tela: ${caso}`, async (t) => {
+        const { pagina, erros } = await abrir(t, recusarCopia);
+        await soltar(pagina, "footer", planilha);
+        await esperarTitulo(pagina, titulo);
+        const ficha = await abrirComunicacao(pagina);
+        const naTela = juntarEspacos(await ficha.innerText()).toLowerCase();
+        await ficha.getByRole("button", { name: COPIAR_APOIO }).click();
+        const texto = await ficha.getByRole("textbox", { name: COPIA_RECUSADA }).inputValue();
+
+        // O título e o nome do arquivo estão na faixa; o endereço, no link.
+        const linhas = texto
+          .split("\n")
+          .filter(
+            (linha) => linha !== "" && !/^(Rastrodado:|Arquivo analisado:|https:)/.test(linha),
+          );
+        assert.ok(linhas.length >= 20, `só ${linhas.length} linhas`);
+        // No texto, a linha tem a marca da lista e o que liga a pergunta à ajuda; na tela, não.
+        const partes = linhas.flatMap((linha) =>
+          linha
+            .replace(/^ *- (Marque )?/, "")
+            .replaceAll('"', "")
+            .split(
+              /(?<=\?) |: (?=[A-Z])|(?<=^(?:Não há como contar as pessoas))\. |(?<=pessoas?), /,
+            ),
+        );
+        assert.deepEqual(
+          partes
+            .map((parte) => juntarEspacos(parte).toLowerCase())
+            .filter((p) => !naTela.includes(p)),
+          [],
+        );
+        const [perguntas, naoLidos] = deCadaCaso;
+        assert.equal(await ficha.locator(".pendencias li").count(), perguntas);
+        const campoDosNaoLidos = ficha.locator(".campo", { hasText: "O que não foi lido" });
+        assert.equal(await campoDosNaoLidos.locator("li").count(), naoLidos);
+        await conferirLarguras(pagina);
+        assert.deepEqual(erros, []);
+      });
+    }
+
+    it("copia o texto de apoio, sem nenhum pedido, com e sem internet", async (t) => {
+      const permissions = motor.name() === "chromium" ? ["clipboard-write"] : [];
+      const { pagina, erros } = await abrir(t, anotarCopia, { permissions });
+      pedidos = [];
+      for (const semInternet of [false, true]) {
+        await pagina.context().setOffline(semInternet);
+        await soltar(pagina, "footer", CLIENTES);
+        await esperarTitulo(pagina, "3 pessoas");
+        const ficha = await abrirComunicacao(pagina);
+        // Duas vezes: a segunda confirmação toma o lugar da primeira.
+        for (let vez = 0; vez < 2; vez++) {
+          await pagina.getByRole("status").evaluate((no) => no.replaceChildren());
+          await ficha.getByRole("button", { name: COPIAR_APOIO }).click();
+          await pagina.getByRole("status").getByText(APOIO_COPIADO).waitFor();
+          assert.deepEqual(await ficha.locator(".acoes .copia").allInnerTexts(), [APOIO_COPIADO]);
+        }
+        // A resposta fica ao lado do botão acionado, e não do outro.
+        assert.equal(await pagina.locator("#tela .faixa .copia").count(), 0);
+        const texto = await pagina.evaluate((onde) => String(Reflect.get(globalThis, onde)), COPIA);
+        assert.ok(texto.startsWith("Rastrodado: apoio à comunicação de incidente à ANPD\n"));
+        assert.ok(texto.includes("\nArquivo analisado: clientes.csv\n"));
+        assert.ok(texto.endsWith(`\n${PAGINA_DA_ANPD}`));
+      }
+      assert.deepEqual(pedidos, []);
+      assert.deepEqual(erros, []);
+    });
+
+    it("com as duas cópias recusadas, cada campo tem o seu texto", async (t) => {
+      const { pagina } = await abrir(t, recusarCopia);
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+      const ficha = await abrirComunicacao(pagina);
+      await pagina.getByRole("button", { name: "Copiar resumo" }).click();
+      await ficha.getByRole("button", { name: COPIAR_APOIO }).click();
+      const campos = pagina.getByRole("textbox", { name: COPIA_RECUSADA });
+      await campos.nth(1).waitFor();
+      const textos = await campos.evaluateAll((nos) =>
+        nos.map((no) => /** @type {HTMLTextAreaElement} */ (no).value.split("\n")[0]),
+      );
+      assert.deepEqual(textos, [
+        "Rastrodado: resumo da análise",
+        "Rastrodado: apoio à comunicação de incidente à ANPD",
+      ]);
+      assert.equal(await pagina.getByRole("status").innerText(), COPIA_RECUSADA);
+      const ids = await campos.evaluateAll((nos) => nos.map(({ id }) => id));
+      assert.equal(new Set(ids).size, 2);
+    });
+
+    it("só com o teclado, abre o apoio, copia e chega à página da ANPD", async (t) => {
+      const { pagina } = await abrir(t, recusarCopia);
+      // O WebKit pode pular todos os links no Tab, conforme o sistema. O primeiro da página, o do
+      // cabeçalho, diz se é o caso.
+      await pagina.keyboard.press("Tab");
+      const passaPorLinks = await pagina.evaluate(() => document.activeElement?.localName === "a");
+      assert.ok(passaPorLinks || motor.name() === "webkit");
+
+      await soltar(pagina, "footer", CLIENTES);
+      await esperarTitulo(pagina, "3 pessoas");
+      await pagina.getByRole("button", { name: "Analisar outros" }).focus();
+      await pagina.keyboard.press("Tab");
+      assert.match(await lerFoco(pagina), /^Houve um incidente com este arquivo\?/);
+      await pagina.keyboard.press("Enter");
+      await pagina.getByRole("button", { name: COPIAR_APOIO }).waitFor();
+      await pagina.keyboard.press("Tab");
+      assert.equal(await lerFoco(pagina), COPIAR_APOIO);
+      await pagina.keyboard.press("Enter");
+      await pagina.locator(".ficha textarea").waitFor();
+      if (passaPorLinks) await pagina.keyboard.press("Tab");
+      else await pagina.locator(".ficha a").focus();
+      const link = await pagina.evaluate(() => {
+        const { href, target, rel } = /** @type {HTMLAnchorElement} */ (document.activeElement);
+        return { href, target, rel };
+      });
+      assert.deepEqual(link, { href: PAGINA_DA_ANPD, target: "_blank", rel: "noopener" });
+      await pagina
+        .getByRole("link", { name: "Página da ANPD sobre incidentes (abre em nova aba)" })
+        .waitFor();
+    });
+
+    it("16.384 lugares entram no apoio em blocos, um por quadro", async (t) => {
+      const { pagina, erros } = await abrir(t);
+      await pagina.locator("#campo").setInputFiles(ENORMES);
+      await esperarTitulo(pagina, "1 pessoa");
+      // As linhas da tabela e os lugares usam a mesma fila: ela espera a tabela acabar.
+      await pagina.waitForFunction(
+        (total) => document.querySelectorAll("#tela tbody tr").length === total,
+        MAXIMO_DE_COLUNAS,
+        { timeout: 3 * PRAZO_DA_TELA },
+      );
+      await anotarQuadros(pagina, ".descricao li li");
+      await abrirComunicacao(pagina);
+      await pagina.waitForFunction(
+        (total) => document.querySelectorAll(".descricao li li").length === total,
+        MAXIMO_DE_COLUNAS,
+        { timeout: 3 * PRAZO_DA_TELA },
+      );
+      const quadros = await lerQuadros(pagina);
+      assert.equal(quadros[0], POR_BLOCO);
+      assert.equal(quadros.at(-1), MAXIMO_DE_COLUNAS);
+      const saltos = quadros.map((quantos, i) => quantos - (quadros[i - 1] ?? 0));
+      assert.ok(Math.max(...saltos) <= POR_BLOCO, `até ${Math.max(...saltos)} lugares num quadro`);
+      const nomes = await pagina
+        .locator(".descricao li li bdi")
+        .evaluateAll((nos) => nos.map((no) => no.textContent));
+      assert.deepEqual(nomes, NOMES_DE_COLUNA);
+      assert.deepEqual(erros, []);
+    });
+
     // --- A planilha de exemplo ---
 
     it("o exemplo sai marcado na tela e no resumo, sem internet, e o arquivo seguinte não", async (t) => {
@@ -1714,7 +1941,12 @@ for (const { nome, motor } of NAVEGADORES) {
       const origem = pagina.locator("#tela .faixa p").first();
       const lerResumo = async () => {
         await pagina.getByRole("button", { name: "Copiar resumo" }).click();
-        return (await pagina.getByRole("textbox").inputValue()).split("\n");
+        return (await pagina.locator(".faixa textarea").inputValue()).split("\n");
+      };
+      const lerApoio = async () => {
+        const ficha = await abrirComunicacao(pagina);
+        await ficha.getByRole("button", { name: COPIAR_APOIO }).click();
+        return (await ficha.getByRole("textbox").inputValue()).split("\n");
       };
 
       await pagina.getByRole("button", { name: "Ver com uma planilha de exemplo" }).click();
@@ -1724,12 +1956,15 @@ for (const { nome, motor } of NAVEGADORES) {
       const resumo = await lerResumo();
       assert.equal(resumo[0], "Rastrodado: resumo da análise de uma planilha de exemplo");
       assert.equal(resumo[2], "391 pessoas, contadas pelos CPFs diferentes.");
+      const doApoio = "Rastrodado: apoio à comunicação de incidente à ANPD";
+      assert.equal((await lerApoio())[0], `${doApoio}, com uma planilha de exemplo`);
       await conferirLarguras(pagina);
 
       await soltar(pagina, "footer", CLIENTES);
       await esperarTitulo(pagina, "3 pessoas");
       assert.equal(await origem.innerText(), "clientes.csv");
       assert.equal((await lerResumo())[0], "Rastrodado: resumo da análise");
+      assert.equal((await lerApoio())[0], doApoio);
       assert.deepEqual(pedidos, []);
       assert.deepEqual(erros, []);
     });
@@ -2045,6 +2280,9 @@ for (const { nome, motor } of NAVEGADORES) {
       assert.deepEqual(aceitos, ["class"]);
     });
 
+    // Nas outras telas, o teste abre todas as listas antes de medir.
+    const deixarFechadas = async () => {};
+
     for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
       for (const [
         tela,
@@ -2057,7 +2295,8 @@ for (const { nome, motor } of NAVEGADORES) {
         ["o exemplo", "391 pessoas", async () => {}, 0, null],
         ["a espera", "Analisando 1 arquivo", segurarPedidos, 0],
         ["o resultado", "3 pessoas", async () => {}, 0],
-        ["o resumo para copiar à mão", "3 pessoas", recusarCopia, 0],
+        ["o resultado com as listas fechadas", "3 pessoas", deixarFechadas, 0],
+        ["os dois textos para copiar à mão", "3 pessoas", recusarCopia, 0],
         ["a falha", "A análise não terminou", segurarPedidos, 1],
         ["o pedido para recarregar", "A análise não terminou", segurarPedidos, 2],
         ["a recusa", "vazia.csv não foi lido", async () => {}, 0, VAZIA],
@@ -2102,7 +2341,11 @@ for (const { nome, motor } of NAVEGADORES) {
             await pagina.getByRole("button", { name: "Copiar resumo" }).click();
             await pagina.getByRole("textbox").waitFor();
           }
-          await abrirListas(pagina);
+          if (preparar !== deixarFechadas) await abrirListas(pagina);
+          if (preparar === recusarCopia) {
+            await pagina.getByRole("button", { name: COPIAR_APOIO }).click();
+            await pagina.locator(".ficha textarea").waitFor();
+          }
           for (const width of [390, 1280]) {
             await pagina.setViewportSize({ width, height: 800 });
             const { falhas, conferidas } = await pagina.evaluate(async () => {
@@ -2130,7 +2373,7 @@ for (const { nome, motor } of NAVEGADORES) {
 
       await soltar(pagina, "footer", HOSTIL);
       await esperarTitulo(pagina, "1 pessoa");
-      assert.deepEqual(await tela.locator("h2").allInnerTexts(), [
+      assert.deepEqual(await tela.locator(".aba h2").allInnerTexts(), [
         `Aba ${MARCACAO}`,
         "Aba Vendas",
         `Aba ${cortado}`,
