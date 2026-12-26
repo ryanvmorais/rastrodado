@@ -25,6 +25,7 @@ const NADA_DE_FORA = {
   ignorados: { arquivos: 0, pastas: 0 },
   padroesSemUso: [],
   txt: 0,
+  temporarios: 0,
   links: 0,
   naoAbertos: [],
 };
@@ -93,6 +94,7 @@ describe("o comando com --json: o documento", () => {
       "dados/clientes.csv": COM_CPF,
       "dados/modelo.tsv": LIMPO,
       "dados/notas.txt": "x",
+      "dados/~$clientes.xlsx": "x",
       "dados/testes/a.csv": LIMPO,
     });
     const argumentos = [
@@ -126,6 +128,7 @@ describe("o comando com --json: o documento", () => {
       ignorados: { arquivos: 1, pastas: 1 },
       padroesSemUso: ["*.cvs"],
       txt: 1,
+      temporarios: 1,
       links: 0,
       naoAbertos: [{ caminho: "sumiu.csv", motivo: "nao-existe" }],
     });
@@ -302,7 +305,7 @@ describe("os campos do JSON, versão 1", () => {
     const escolha = {
       arquivos: [{ caminho: "a.csv", posicao: 1, arquivo }],
       fechados: [],
-      fora: { ignorados: { arquivos: 0, pastas: 0 }, txt: 0, links: 0 },
+      fora: { ignorados: { arquivos: 0, pastas: 0 }, txt: 0, temporarios: 0, links: 0 },
       semUso: [],
     };
     return JSON.parse(escreverDocumento(itens, conjunto, escolha, null));
@@ -394,6 +397,7 @@ describe("os campos do JSON, versão 1", () => {
       "ignorados.pastas",
       "padroesSemUso",
       "txt",
+      "temporarios",
       "links",
       "naoAbertos",
       "naoAbertos[].caminho",

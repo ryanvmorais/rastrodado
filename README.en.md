@@ -28,7 +28,7 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is made for people who look after these spreadsheets and for the data protection officer (DPO) who needs to know what was in a file, before sending it or after sending it to the wrong person. Using it takes no technical knowledge.
 
-> **Status:** the page is live, and everything under "What it does" is tested. It has no version number: `main` is the current version, published with every change. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** the page is live, and everything under "What it does" is tested. It has no version number: `main` is the current version, published with every change. The same engine also runs [on the command line](#on-the-command-line), from a clone. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 
@@ -98,21 +98,76 @@ node scripts/conferir-hospedagem.mjs
 
 Update the clone first. Right after a change to `main`, the two differ until its deploy finishes.
 
+### On the command line
+
+If you use the terminal, the same engine analyzes a whole folder or stops a spreadsheet before it is committed. You need Node 24 or newer and a clone, with nothing else to install. The options and the output are in Portuguese:
+
+```bash
+# Analyze a folder and its subfolders
+node cli/rastrodado.js planilhas/
+
+# Leave a folder out and get the result as JSON
+node cli/rastrodado.js planilhas/ --ignorar "modelos/" --json
+```
+
+The result uses the same sentences as the page, with the total number of people in the whole set and no value from the spreadsheets. In this one, two people, counted by their different CPFs, are in one of the two spreadsheets:
+
+```text
+planilhas/clientes.csv
+- 2 pessoas, contadas pelos CPFs diferentes.
+- coluna B (CPF): 2 de CPF. Na coluna inteira.
+- coluna C (Contato): 2 de E-mail. Na coluna inteira.
+
+2 pessoas, contadas pelos CPFs diferentes.
+Quem aparece em mais de um arquivo conta uma vez.
+
+2 planilhas: 1 com algum dos dados procurados, 1 sem nenhum deles.
+Procurados: CPF, CNPJ, e-mail e telefone.
+Nomes, endereços, datas de nascimento e outros dados não são procurados.
+```
+
+| Option               | What it does                                       |
+| -------------------- | -------------------------------------------------- |
+| `--ignorar <padrão>` | Does not read whatever matches the pattern         |
+| `--tipos <tipos>`    | Only findings of these types lead to exit code `1` |
+| `--json`             | Writes the result as JSON                          |
+| `--ajuda`, `--help`  | Shows every option, with examples                  |
+
+| Exit code | When                                                               |
+| --------- | ------------------------------------------------------------------ |
+| `0`       | Everything was read, and nothing it looks for was found            |
+| `1`       | Everything was read, and there is at least one finding             |
+| `2`       | Something was not fully read, or the command was misused or failed |
+| `130`     | The analysis was interrupted with Ctrl+C                           |
+
+To stop a spreadsheet with personal data from being committed, use [pre-commit](https://pre-commit.com/) with this `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/ryanvmorais/rastrodado
+    # A Rastrodado commit; `pre-commit autoupdate` replaces it with the latest one
+    rev: c0738e32b3bbe9881ce86f80cf67166fba175f4a
+    hooks:
+      - id: rastrodado
+```
+
+The command reads the files that are in the folder. It does not search the Git history, is not made for code or logs, and does not include the ANPD support text, which stays on the page. The patterns, hand-written hooks and the JSON format are described in [docs/linha-de-comando.md](docs/linha-de-comando.md) (in Portuguese).
+
 ## Rastrodado and other tools
 
-|                        | Rastrodado                                                     | [lgpd-lint](https://github.com/LuisHSalvadori/lgpd-lint)                       | [anonimizador-lgpd](https://github.com/pauloftcamargo/anonimizador-lgpd)      |
-| ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| How you use it         | A page in the browser                                          | Terminal, pre-commit and GitHub Action                                         | A page in the browser                                                         |
-| Made for               | Spreadsheets                                                   | Code, logs and data files                                                      | Documents (PDF, DOCX, text) and CSV                                           |
-| Spreadsheets           | XLSX, XLSM, CSV, TSV and TXT                                   | CSV, up to 10 MB per file                                                      | Light to moderate CSV, in UTF-8                                               |
-| What it answers        | Which columns have data and how many people it belongs to      | Each occurrence, with the file and the line                                    | The count per category, in a report                                           |
-| Data it looks for      | CPF, CNPJ, email and phone number                              | These plus CNH, PIS, payment cards, Pix, tokens and private keys, among others | CPF, email, phone number, RG, CNH, voter registration and names, among others |
-| Removes or hides data  | No                                                             | Yes, in CSV, JSON, SQL and logs                                                | Yes: it redacts, masks, removes or replaces it with a code                    |
-| Where the file is read | In your browser, with no network request once the page is open | On your computer, offline                                                      | In your browser; the page loads libraries from other sites                    |
+|                        | Rastrodado                                                          | [lgpd-lint](https://github.com/LuisHSalvadori/lgpd-lint)                       | [anonimizador-lgpd](https://github.com/pauloftcamargo/anonimizador-lgpd)      |
+| ---------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| How you use it         | A page in the browser; terminal and pre-commit, from the repository | Terminal, pre-commit and GitHub Action                                         | A page in the browser                                                         |
+| Made for               | Spreadsheets                                                        | Code, logs and data files                                                      | Documents (PDF, DOCX, text) and CSV                                           |
+| Spreadsheets           | XLSX, XLSM, CSV, TSV and TXT                                        | CSV, up to 10 MB per file                                                      | Light to moderate CSV, in UTF-8                                               |
+| What it answers        | Which columns have data and how many people it belongs to           | Each occurrence, with the file and the line                                    | The count per category, in a report                                           |
+| Data it looks for      | CPF, CNPJ, email and phone number                                   | These plus CNH, PIS, payment cards, Pix, tokens and private keys, among others | CPF, email, phone number, RG, CNH, voter registration and names, among others |
+| Removes or hides data  | No                                                                  | Yes, in CSV, JSON, SQL and logs                                                | Yes: it redacts, masks, removes or replaces it with a code                    |
+| Where the file is read | On your computer, with no network request during the analysis       | On your computer, offline                                                      | In your browser; the page loads libraries from other sites                    |
 
 _Comparison checked against each tool's documentation and code in December 2026._
 
-Use Rastrodado to find out what is in a spreadsheet and how many people it belongs to, without writing code. To stop personal data in your code or in CI, use lgpd-lint. To redact a document or replace the values in a CSV, use anonimizador-lgpd.
+Use Rastrodado to find out what is in a spreadsheet and how many people it belongs to, without writing code, or to stop a spreadsheet with this data before it is committed. To stop personal data in code or in a log, use lgpd-lint. To redact a document or replace the values in a CSV, use anonimizador-lgpd.
 
 ## Scope and limitations
 
@@ -166,7 +221,7 @@ pnpm test:navegadores
 
 To fix the formatting, run `pnpm format`.
 
-The engine that reads and analyzes, in [public/js/motor/](public/js/motor/), does not depend on the page: it runs the same way in the browser and in Node, starting from [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js).
+The engine that reads and analyzes, in [public/js/motor/](public/js/motor/), does not depend on the page: it runs the same way in the browser and in Node, starting from [analisar-planilhas.js](public/js/motor/analise/analisar-planilhas.js). The command line, in [cli/](cli/), uses it unchanged.
 
 Found a bug? Open an issue. If it depends on a spreadsheet, make a small, invented one that reproduces it, and **never attach the real spreadsheet**: the issue is public.
 

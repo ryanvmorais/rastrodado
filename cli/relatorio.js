@@ -138,7 +138,7 @@ const escreverSemEfeito = (tipos) => {
  * @param {ForaDaAnalise} fora Quanto há de cada coisa.
  * @returns {string[]} A linha, ou nada se nada ficou.
  */
-const escreverFora = ({ ignorados, txt, links }) => {
+const escreverFora = ({ ignorados, txt, temporarios, links }) => {
   const partes = [
     {
       quantos: ignorados.arquivos,
@@ -150,6 +150,11 @@ const escreverFora = ({ ignorados, txt, links }) => {
       quantos: txt,
       um: "arquivo TXT (indique-o pelo nome para lê-lo)",
       varios: "arquivos TXT (indique cada um pelo nome para lê-lo)",
+    },
+    {
+      quantos: temporarios,
+      um: "arquivo temporário do Excel (criado com a planilha aberta)",
+      varios: "arquivos temporários do Excel (criados com a planilha aberta)",
     },
     {
       quantos: links,

@@ -60,6 +60,7 @@ export const escreverDocumento = (itens, conjunto, escolha, tipos) => {
       ignorados: fora.ignorados,
       padroesSemUso: semUso.map((padrao) => escreverCaminho(padrao)),
       txt: fora.txt,
+      temporarios: fora.temporarios,
       links: fora.links,
       naoAbertos: fechados.map(({ caminho, posicao, motivo }) => ({
         caminho: escreverCaminho(caminho, posicao, total),

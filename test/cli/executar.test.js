@@ -929,7 +929,8 @@ describe("o comando: ajuda e versão", () => {
       // As partes que o RF-13 pede, cada uma por uma linha dela.
       for (const linha of [
         "Uso: rastrodado [opções] <arquivo ou pasta>...",
-        "são só contados; indique cada um pelo nome para lê-lo. As pastas .git e node_modules ficam de fora.",
+        "são só contados; indique cada um pelo nome para lê-lo. Também são só contados os arquivos ~$ que o",
+        "Excel cria com uma planilha aberta. As pastas .git e node_modules ficam de fora.",
         "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
         "  --ignorar <padrão>   não lê o que casa com o padrão; pode se repetir",
         '  "testes/"       terminado em barra, a pasta inteira, em qualquer lugar',

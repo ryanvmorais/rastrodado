@@ -13,7 +13,8 @@ Uso: rastrodado [opções] <arquivo ou pasta>...
 Lê XLSX, XLSM, CSV, TSV e TXT. Não lê XLS antigo, XLSB, ODS nem arquivo com senha: esses saem como
 não lidos. No XLSX, só as células são lidas, também as ocultas.
 De uma pasta e das subpastas dela, são lidos os XLSX, XLSM, CSV e TSV. Os TXT e os links simbólicos
-são só contados; indique cada um pelo nome para lê-lo. As pastas .git e node_modules ficam de fora.
+são só contados; indique cada um pelo nome para lê-lo. Também são só contados os arquivos ~$ que o
+Excel cria com uma planilha aberta. As pastas .git e node_modules ficam de fora.
 Com vários arquivos, quem está em mais de um conta uma vez no total de pessoas.
 Nomes, endereços, datas de nascimento e outros dados não são procurados.
 

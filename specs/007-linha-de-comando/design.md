@@ -1,6 +1,6 @@
 ---
 feature: Linha de comando que analisa planilhas e pastas inteiras com o mesmo motor da página
-status: aprovado
+status: concluído
 date: 2026-12-26
 related:
   - 007-linha-de-comando/requirements.md
@@ -408,3 +408,52 @@ Todos os arquivos dos testes são montados na hora, numa pasta temporária, com 
 13. **O `devEngines` avisa, e não recusa (ADR-7).** O npm o confere também ao montar o pacote e ao instalar dentro de um clone. Com a recusa, nenhum dos dois funcionava no Node 24, que o comando aceita.
 14. **O script que liga o hook deste repositório mudou de nome (ADR-9).** Era `prepare`. Quando ele existe, o npm instala as ferramentas de desenvolvimento antes de instalar o comando a partir de um endereço do Git, que é como o `pre-commit` faz. O `pnpm:devPreinstall` é só do pnpm e roda na mesma hora para quem desenvolve.
 15. **A instalação isolada não troca o Node antigo no Linux e no macOS (ADR-9).** Neles, o `pre-commit` usa o Node da máquina, se há um. Com um anterior ao 24, o commit é barrado com a frase da versão, e a saída é escolher outra com o `language_version`. No Windows, ele sempre baixa um Node à parte.
+16. **Os temporários do Excel são só contados numa pasta (RF-02, RF-08).** Com uma planilha aberta, o Excel cria ao lado dela um arquivo `~$`, com extensão de planilha e só o nome de quem a abriu. Pela regra das extensões, ele saía como não lido, e a pasta inteira terminava em `2` por uma planilha que estava ali e tinha sido lida. Ele agora entra na linha "Fora da análise" e no campo `temporarios` do JSON. A regra vale só para as extensões do Excel, e indicado pelo nome ele continua a ser lido.
+17. **A execução no macOS não é exigida na `main` (RNF-04).** O GitHub às vezes não tem uma máquina livre em 15 minutos, e a execução é cancelada sem ter rodado: exigida, ela travaria um merge sem haver falha. Ela continua a rodar em todo PR. As duas do Linux e a do Windows são exigidas.
+
+## Notas de implementação
+
+Medidas de 2026-12-26, no Windows, num notebook com 8 GB de memória, com o Node 24.24.0 e o 26.15.1. O tempo é o do processo inteiro, e a memória, o pico do conjunto de trabalho. As planilhas são sintéticas, com 7 colunas, e todas têm CPF, e-mail e telefone.
+
+| Medida                                | Node 24       | Node 26       | Meta          |
+| ------------------------------------- | ------------- | ------------- | ------------- |
+| 100 mil linhas, em três rodadas       | 3,4 a 3,6 s   | 3,2 s         | 5 s (RNF-05)  |
+| 1 milhão de linhas, tempo             | 32,9 s        | 31,3 s        | sem meta      |
+| 1 milhão de linhas, memória           | 783 MiB       | 720 MiB       | 1 GB (RNF-06) |
+| Pasta com 500 planilhas de 100 linhas | 172 MiB       | 125 MiB       | não crescer   |
+| Pasta com 2.000 das mesmas            | 186 MiB       | 135 MiB       | não crescer   |
+| 1 planilha de 100 mil linhas          | 251 a 260 MiB | 210 a 213 MiB | referência    |
+| Pasta com 6 das mesmas                | 329 MiB       | 270 MiB       | não crescer   |
+
+- **A memória de uma pasta (RNF-06):** com quatro vezes mais planilhas, o pico subiu 14 e 10 MiB. Com seis planilhas grandes no lugar de uma, subiu cerca de um quarto, e não seis vezes.
+- **O terminal do Windows:** num console de verdade, com 40 colunas, os nomes acentuados do arquivo e da pasta saíram certos, e nenhuma parte do texto se perdeu: é o terminal que quebra as linhas. O Ctrl+C no meio de uma pasta, em texto e com `--json`, escreveu a frase da interrupção, sem nenhum total nem documento, e terminou em `130`.
+- **O leitor de tela:** o NVDA 2026.3.2 leu o resultado inteiro, na ordem e uma linha por vez, com os acentos. No andamento, ele diz a frase na primeira vez e, depois, só o número que mudou.
+- **Os hooks da documentação:** o do `pre-commit`, com o repositório público, instalou o comando, barrou uma planilha com e-mail e respeitou o `exclude`; o `pre-commit autoupdate` pôs no `rev` o commit mais novo, sem haver tags. O escrito à mão aceitou um commit sem planilha, com uma limpa e com uma apagada, e barrou uma com e-mail, também com a extensão em maiúsculas e com o nome começado por hífen.
+- **A conferência de aderência:** o que prova cada requisito. Sem outra pasta, o arquivo fica em `test/cli/`.
+
+  | Requisito | Onde está a prova                                                                                                                                  |
+  | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | RF-01     | `executar.test.js`: uma e várias planilhas, cada recusa e o mesmo arquivo por dois caminhos.                                                       |
+  | RF-02     | `pastas.test.js`: as extensões, os formatos recusados, os TXT, os temporários, os links, `.git`, `node_modules` e a ordem.                         |
+  | RF-03     | `executar.test.js`: o que não existe. `pastas.test.js`: sem permissão, com a pasta aberta como controle, e sem nenhuma planilha.                   |
+  | RF-04     | `padroes.test.js`: cada regra. `pastas.test.js`: a contagem, o indicado pelo nome e o padrão sem uso.                                              |
+  | RF-05     | `executar.test.js`: o texto inteiro de cada caso. As frases, em `test/textos/`.                                                                    |
+  | RF-06     | `executar.test.js`: o total do conjunto, o "pelo menos" e o que ele não inclui.                                                                    |
+  | RF-07     | `json.test.js`: o documento inteiro, os campos e o erro de uso fora dele.                                                                          |
+  | RF-08     | `codigo.test.js`: cada combinação. `json.test.js`: o mesmo código nas duas formas. `processo.test.js`: o do processo.                              |
+  | RF-09     | `executar.test.js`: cada tipo com e sem a opção, e o que não existe.                                                                               |
+  | RF-10     | `executar.test.js`: o andamento, só num terminal. `processo.test.js`: o Ctrl+C, no Linux e no macOS. À mão, no Windows, acima.                     |
+  | RF-11     | `privacidade.test.js`: os valores plantados não aparecem, e a mesma busca os acha na entrada; os caracteres de controle.                           |
+  | RF-12     | `hook.test.js`: o commit barrado, o aceito e o filtro. À mão, os dois hooks da documentação, acima. O aviso sobre o arquivo da pasta, por leitura. |
+  | RF-13     | `executar.test.js`: a ajuda, a versão, a chamada sem caminhos e a opção errada.                                                                    |
+  | RF-14     | `test/pacote/instalar.pacote.js`: o pacote instalado sem rede e a lista do conteúdo.                                                               |
+  | RF-15     | `test/readmes.test.js`: as seções dos dois README. O texto deles e o do `docs/linha-de-comando.md`, por leitura.                                   |
+  | RNF-01    | `test/guardas-lint.test.js`: a rede, a gravação e os módulos recusados em `cli/`.                                                                  |
+  | RNF-02    | `json.test.js`: o item do comando igual ao do motor, em CSV e em XLSX.                                                                             |
+  | RNF-03    | `test/pacote/instalar.pacote.js`: nenhuma dependência.                                                                                             |
+  | RNF-04    | O job `cli`: Linux com o Node 24 e o 26, Windows e macOS com o 26.                                                                                 |
+  | RNF-05    | A medida acima.                                                                                                                                    |
+  | RNF-06    | As medidas acima. `arquivo-do-disco.test.js`: nenhum arquivo continua aberto.                                                                      |
+  | RNF-07    | `test/textos/frases.test.js`: as frases com quem fala. `executar.test.js`: as mensagens de uso.                                                    |
+  | RNF-08    | O texto não tem cor. À mão, a janela estreita e o leitor de tela, acima.                                                                           |
+  | RNF-09    | `test/dados-pessoais.test.js`: os CPFs e os CNPJs de todo arquivo do repositório.                                                                  |

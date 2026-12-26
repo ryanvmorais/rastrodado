@@ -250,6 +250,60 @@ describe("o comando numa pasta: o que é lido", () => {
 });
 
 // ---------------------------------------------------------------------------
+// OS TEMPORÁRIOS DO EXCEL
+// ---------------------------------------------------------------------------
+
+describe("o comando numa pasta com uma planilha aberta no Excel", () => {
+  // Como o de verdade: o tamanho do nome de quem a abriu, o nome e zeros. Só texto seria um CSV.
+  const DO_EXCEL = Buffer.concat([Buffer.from([9]), Buffer.from("Ana Prado"), Buffer.alloc(155)]);
+
+  for (const extensao of ["xlsx", "xlsm", "xls", "xlsb", "XLSX"]) {
+    it(`não lê o ~$ de um .${extensao}, e a saída o conta`, async (t) => {
+      const temporario = `~$loja.${extensao}`;
+      const pasta = gravarArquivos(t, { [`sub/${temporario}`]: DO_EXCEL, "estoque.csv": LIMPO });
+
+      assert.deepEqual(await rodarComando(pasta, ["."]), {
+        codigo: 0,
+        saida: esperar(
+          "1 planilha, sem nenhum dos dados procurados.",
+          "Fora da análise: 1 arquivo temporário do Excel (criado com a planilha aberta).",
+        ),
+        erro: "",
+      });
+      // Controle: indicado pelo nome, ele é lido, recusado e sai da contagem.
+      const { codigo, saida } = await rodarComando(pasta, [".", `sub/${temporario}`]);
+      assert.equal(codigo, 2);
+      assert.ok(saida.includes("1 não lida.\n") && !saida.includes("Fora da análise"));
+    });
+  }
+
+  for (const nome of ["~$loja.csv", "~loja.xlsx", "$loja.xlsx", "loja~$.xlsx"]) {
+    it(`lê ${nome}, que não é um deles`, async (t) => {
+      const conteudo = nome.endsWith("csv") ? COM_CPF : XLSX;
+      const { codigo, saida } = await rodarComando(gravarArquivos(t, { [nome]: conteudo }), ["."]);
+      assert.deepEqual([codigo, listarLidos(saida)], [1, [nome]]);
+    });
+  }
+
+  it("mais de um, com um ignorado, que conta só como ignorado", async (t) => {
+    const pasta = gravarArquivos(t, {
+      "~$a.xlsx": "x",
+      "~$b.xlsx": "x",
+      "modelo/~$c.xlsx": "x",
+      "~$d.xls": "x",
+    });
+
+    const { codigo, saida } = await rodarComando(pasta, [".", "--ignorar", "*.xls"]);
+
+    assert.equal(codigo, 0);
+    assert.equal(
+      saida,
+      "Nada foi analisado.\nFora da análise: 1 arquivo ignorado, 3 arquivos temporários do Excel (criados com a planilha aberta).\n",
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
 // NENHUMA PLANILHA
 // ---------------------------------------------------------------------------
 
