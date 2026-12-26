@@ -11,8 +11,8 @@
 **Use it now:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). There is nothing to install and no account to create. The page itself is in Portuguese. If you would rather run it from your own computer, see [From a clone](#from-a-clone).
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-em-planilha-parada.png">
-  <img alt="Four steps in Rastrodado, whose interface is in Portuguese: the sample spreadsheet button; the result, with 391 people (391 pessoas) counted by their different CPFs and the table of columns with data; the CPFs in the middle of the notes, the hidden column and the hidden sheet; and the copied summary" src="docs/imagens/rastrodado-dados-pessoais-em-planilha-demo.gif">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-parada.png">
+  <img alt="Four steps in Rastrodado, whose interface is in Portuguese: the sample spreadsheet button; the result, with 391 people (391 pessoas) counted by their different CPFs, the question about an incident with the file and the start of the table of columns with data; the CPFs in the middle of the notes, the hidden column and the hidden sheet; and the copied summary" src="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-demo.gif">
 </picture>
 
 _An analysis from start to finish on the real page, with the sample spreadsheet it offers. The data is fictitious._
@@ -20,7 +20,7 @@ _An analysis from start to finish on the real page, with the sample spreadsheet 
 <details>
 <summary>See the full result page</summary>
 
-![The full result page of the sample spreadsheet, in Portuguese: 391 people, counted by their different CPFs, and another 59 rows with personal data but no CPF; the Clientes sheet, with whole columns of CPFs, email addresses and phone numbers, three CPFs in the middle of the notes and a hidden column of masked CPFs; and the hidden Fornecedores sheet, with CNPJs, phone numbers and two CPFs in the company names](docs/imagens/rastrodado-dados-pessoais-em-planilha-pagina-inteira.png)
+![The full result page of the sample spreadsheet, in Portuguese: 391 people, counted by their different CPFs, and another 59 rows with personal data but no CPF; the closed list "Houve um incidente com este arquivo?" (was there an incident with this file?), about the ANPD form; the Clientes sheet, with whole columns of CPFs, email addresses and phone numbers, three CPFs in the middle of the notes and a hidden column of masked CPFs; and the hidden Fornecedores sheet, with CNPJs, phone numbers and two CPFs in the company names](docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-pagina-inteira.png)
 
 </details>
 
@@ -40,6 +40,7 @@ How many people does the data in this spreadsheet belong to, and where is it? Th
 - **What was not read.** A rejected file comes with the reason and how to fix it. If part of it could not be read, the total becomes "at least".
 - **Several files together.** Each one gets its own result, and the total for the whole set counts anyone who appears in more than one file once.
 - **A summary to take away.** "Copiar resumo" (copy summary) puts the result on the clipboard as text, without any value from the spreadsheet, for an email, a report or a ticket.
+- **Support after an incident.** If the spreadsheet leaked or went to the wrong person, the result shows what it answers in the incident report form of the ANPD, the Brazilian data protection authority, in the form's own words: the options to tick, the description of the data and the total number of data subjects. Next to it, it lists the questions about the data that are left for you. "Copiar texto de apoio" (copy support text) puts both parts on the clipboard as text, also without any value from the spreadsheet.
 
 What it looks for:
 
@@ -123,6 +124,7 @@ Rastrodado points out where four types of data are. For each limit, here is what
 - **It does not open old XLS, XLSB, ODS or password-protected files.** _Instead:_ open the file in your spreadsheet program and save a copy as XLSX, without a password.
 - **Huge spreadsheets have a limit.** One with 1 million rows and 7 columns takes about 30 seconds on a laptop with 8 GB of memory. Whatever goes over the reader's limits is read up to that point and marked as incomplete. _Instead:_ split the spreadsheet and analyze the parts together.
 - **The total is a count, not a legal opinion.** Someone with two email addresses counts twice if the count is by email, and the page does not say what the law requires. _Instead:_ take the summary to your data protection officer.
+- **The support text is neither the report to the ANPD nor legal advice.** It covers part of the form and is only valid if the files you analyzed are the ones the incident affected. Sensitive data, children and teenagers, categories of data subjects, dates, cause, risks and measures are left for you, and it does not say whether you must report or by when. _Instead:_ answer what is missing with your data protection officer and check the rules on the [ANPD page](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis/comunicacao-de-incidentes-de-seguranca) (in Portuguese).
 
 ## Development
 

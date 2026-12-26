@@ -1,6 +1,6 @@
 ---
 feature: Texto de apoio que leva o resultado da análise aos campos da comunicação de incidente à ANPD
-status: em andamento
+status: concluído
 date: 2026-12-25
 related:
   - 006-comunicacao-de-incidente/requirements.md
@@ -277,3 +277,30 @@ Os rótulos comparados com o formulário da ANPD, o teclado, um leitor de tela, 
 - **Etapa 2, 16.384 lugares:** a lista se enche em 4,1 s no Chromium, 1,4 s no Firefox e 10,4 s no WebKit, e o quadro mais longo leva 126, 23 e 157 ms. A tabela das mesmas colunas leva 2,0, 2,1 e 12,9 s, com quadros de até 52, 42 e 211 ms.
 - **Etapa 3, a tela comparada com o desenho de referência:** igual, elemento por elemento, em 12 comparações: vários arquivos com um recusado, vários com partes não lidas e o começo da página, a 390 e 1280 px, nos dois temas. Três mudanças feitas de propósito foram acusadas.
 - **Etapa 3, a rolagem quando o total chega:** no celular, o total e a lista empurram os resultados 358 px para baixo. Para quem já rolou até um deles, a ancoragem da rolagem do navegador compensa. O Safari só a tem a partir do 27, e a página atende desde o 17.5: onde ela falta, o `pagina.js` mede o deslocamento e rola o mesmo tanto. Com e sem ela, o ponto que a pessoa lê muda menos de 1 px nos três navegadores dos testes.
+- **Etapa 4, o formulário conferido de novo, em 2026-12-26:** a ANPD publica o mesmo DOCX, salvo em 26 de setembro de 2025, e as 11 perguntas e opções que o texto cita estão nele, letra por letra. A data no texto continua a de 25/12/2026. O endereço da ANPD leva à página oficial por um redirecionamento do próprio site, como o link da página inicial dela.
+- **Etapa 4, o peso depois do deploy da Etapa 3:** o Lighthouse contou de 323 a 325 kB nas seis medições, com 100 em acessibilidade. O limite continua em 350 kB.
+- **Etapa 4, o uso no endereço público:** no Chromium, com a internet desligada depois de abrir, só com o teclado, com um e com vários arquivos e nos dois temas: abrir a lista, copiar, a cópia recusada e chegar ao link. O foco ficou à vista em cada parada, a resposta da cópia foi anunciada, nenhum pedido saiu e nenhum valor apareceu no texto. Com a internet de volta, o link abriu a página da ANPD em outra aba, e o resultado continuou na dele. No alto contraste, claro e escuro, a lista, as opções marcadas, o campo da cópia e o foco continuam visíveis.
+- **Etapa 4, o leitor de tela:** com o NVDA 2026.3.2 e o Chrome, no endereço público, com a planilha de exemplo e a cópia simulada, para não mudar a área de transferência de quem testa. Ele lê a lista como um botão, com o título e o convite, e diz que ela se expandiu; anuncia a cópia; e, pelas setas, lê as duas colunas na ordem da tela, com os níveis dos títulos, "Marque:" antes de cada opção e as sete perguntas que faltam. Nenhum texto saiu colado.
+- **Etapa 4, a conferência de aderência:** o que prova cada requisito. O `comunicacao.test.js`, o `html.test.js` e o `resumo.test.js` ficam em `test/pagina/`, e os `*.navegador.js`, em `test/navegadores/`.
+
+  | Requisito | Onde está a prova                                                                                                                                            |
+  | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | RF-01     | `pagina-analise.navegador.js`: a lista só com achado, fechada, e com vários só depois do total. `resumo.test.js`: o resumo é o mesmo de antes.               |
+  | RF-02     | `pagina-analise.navegador.js`: a cópia aceita e a recusada, também com a do resumo recusada.                                                                 |
+  | RF-03     | `comunicacao.test.js`: o texto inteiro, com a ressalva no alto, os arquivos e o nome omitido.                                                                |
+  | RF-04     | `comunicacao.test.js`: as opções em cada caso e a pergunta que só o CPF mascarado traz. O `tsc`: um tipo sem lugar na tabela reprova.                        |
+  | RF-05     | `comunicacao.test.js`: cada tipo, com o total e os lugares, e a frase do CNPJ.                                                                               |
+  | RF-06     | `comunicacao.test.js`: o total exato, o parcial, as linhas fora da conta e o motivo de não haver um número.                                                  |
+  | RF-07     | `comunicacao.test.js`: o arquivo recusado e a parte que faltou. `pagina-analise.navegador.js`: os dois também na tela.                                       |
+  | RF-08     | `comunicacao.test.js`: todas as perguntas em cada caso. `pagina-analise.navegador.js`: quantas há na tela.                                                   |
+  | RF-09     | `comunicacao.test.js`: a data e o endereço. `html.test.js`: o mesmo endereço no link. À mão, o link aberto. Por leitura: nem a página nem o texto dão prazo. |
+  | RF-10     | `comunicacao.test.js`: a linha do registro interno, no texto inteiro.                                                                                        |
+  | RF-11     | `comunicacao.test.js`: o título com e sem a planilha de exemplo.                                                                                             |
+  | RF-12     | `readmes.test.js`: as seções dos dois README. O texto deles, por leitura.                                                                                    |
+  | RF-13     | `html.test.js`: a frase de "Quando usar".                                                                                                                    |
+  | RNF-01    | `comunicacao.test.js` e `pagina-analise.navegador.js`: os valores plantados não aparecem, e a mesma busca os acha na entrada.                                |
+  | RNF-02    | `pagina-analise.navegador.js`: nenhum pedido ao abrir a lista e copiar, também sem internet. `html.test.js`: o link fixo.                                    |
+  | RNF-03    | `comunicacao.test.js`: os rótulos por extenso. À mão, a comparação com o formulário, acima.                                                                  |
+  | RNF-04    | `comunicacao.test.js`: o texto inteiro, que explica "titular" e não traz código do motor.                                                                    |
+  | RNF-05    | `pagina-analise.navegador.js`: o teclado, o contorno do foco, a confirmação anunciada e o axe. À mão, o teclado, o alto contraste e o leitor de tela.        |
+  | RNF-06    | As comparações com o desenho de referência das Etapas 2 e 3, acima.                                                                                          |

@@ -1,6 +1,6 @@
 ---
 feature: Texto de apoio que leva o resultado da análise aos campos da comunicação de incidente à ANPD
-status: em andamento
+status: concluído
 date: 2026-12-25
 related:
   - 006-comunicacao-de-incidente/requirements.md
@@ -83,12 +83,12 @@ PR: 1 de 1.
 
 Entrega: o apoio foi conferido por uma pessoa, os documentos o descrevem, e a spec é fechada.
 
-- [ ] Os rótulos comparados de novo com o formulário publicado pela ANPD, e o link aberto. Se algo mudou, os rótulos, a data e o teste mudam juntos. — RF-09, RNF-03, ADR-5
-- [ ] À mão, no endereço público: o fluxo só com o teclado, com um leitor de tela, no alto contraste e com a internet desligada. O que falhar é corrigido aqui. — RF-01, RF-02, RNF-02, RNF-05
-- [ ] O peso medido pelo deploy da Etapa 3, nas notas do `design.md`. Se passou de 350 kB, o limite de `.github/lighthouse/` sobe, com um desvio registrado. — ADR-7 da spec 005
-- [ ] Os dois README: o apoio entre o que a página faz, e que ele não é a comunicação nem um parecer entre o que ela não faz. — RF-12
-- [ ] `docs/imagens/`: as três imagens da página com a lista à vista, e a descrição delas nos dois README. — RF-12
-- [ ] `CLAUDE.md`: o `comunicacao.js` na visão geral e em "Vai mexer em…", com o cuidado dos rótulos e da data. — RF-12, ADR-5
-- [ ] Conferência de aderência: cada requisito com o teste ou a medida que o prova, e as diferenças em "Desvios" do `design.md`. — todos os RF e RNF
-- [ ] `status: concluído` nos três documentos e no roadmap de `specs/README.md`. — RF-12
-- [ ] Portão.
+- [x] Os rótulos comparados de novo com o formulário publicado pela ANPD, e o link aberto. Se algo mudou, os rótulos, a data e o teste mudam juntos. — RF-09, RNF-03, ADR-5
+- [x] À mão, no endereço público: o fluxo só com o teclado, com um leitor de tela, no alto contraste e com a internet desligada. O que falhar é corrigido aqui. — RF-01, RF-02, RNF-02, RNF-05
+- [x] O peso medido pelo deploy da Etapa 3, nas notas do `design.md`. Se passou de 350 kB, o limite de `.github/lighthouse/` sobe, com um desvio registrado. — ADR-7 da spec 005
+- [x] Os dois README: o apoio entre o que a página faz, e que ele não é a comunicação nem um parecer entre o que ela não faz. — RF-12
+- [x] `docs/imagens/`: as três imagens da página com a lista à vista, e a descrição delas nos dois README. — RF-12
+- [x] `CLAUDE.md`: o `comunicacao.js` na visão geral e em "Vai mexer em…", com o cuidado dos rótulos e da data. — RF-12, ADR-5
+- [x] Conferência de aderência: cada requisito com o teste ou a medida que o prova, e as diferenças em "Desvios" do `design.md`. — todos os RF e RNF
+- [x] `status: concluído` nos três documentos e no roadmap de `specs/README.md`. — RF-12
+- [x] Portão. — 2026-12-26: 1963 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 426 dos navegadores também.

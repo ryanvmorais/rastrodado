@@ -11,8 +11,8 @@
 **Use agora:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). Não é preciso instalar nada nem criar conta. Se preferir rodar a página do seu computador, veja [A partir de um clone](#a-partir-de-um-clone).
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-em-planilha-parada.png">
-  <img alt="Quatro passos no Rastrodado: o botão da planilha de exemplo; o resultado, com 391 pessoas contadas pelos CPFs diferentes e a tabela das colunas com dados; os CPFs no meio das observações, a coluna e a aba ocultas; e o resumo copiado" src="docs/imagens/rastrodado-dados-pessoais-em-planilha-demo.gif">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-parada.png">
+  <img alt="Quatro passos no Rastrodado: o botão da planilha de exemplo; o resultado, com 391 pessoas contadas pelos CPFs diferentes, a pergunta sobre um incidente com o arquivo e o começo da tabela das colunas com dados; os CPFs no meio das observações, a coluna e a aba ocultas; e o resumo copiado" src="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-demo.gif">
 </picture>
 
 _Uma análise do começo ao fim na página real, com a planilha de exemplo que ela oferece. Os dados são fictícios._
@@ -20,7 +20,7 @@ _Uma análise do começo ao fim na página real, com a planilha de exemplo que e
 <details>
 <summary>Ver a página inteira do resultado</summary>
 
-![A página inteira do resultado da planilha de exemplo: 391 pessoas, contadas pelos CPFs diferentes, e outras 59 linhas com dado pessoal sem CPF; a aba Clientes, com CPF, e-mail e telefone em colunas inteiras, três CPFs no meio das observações e uma coluna oculta de CPF mascarado; e a aba oculta Fornecedores, com CNPJ, telefone e dois CPFs na razão social](docs/imagens/rastrodado-dados-pessoais-em-planilha-pagina-inteira.png)
+![A página inteira do resultado da planilha de exemplo: 391 pessoas, contadas pelos CPFs diferentes, e outras 59 linhas com dado pessoal sem CPF; a lista fechada "Houve um incidente com este arquivo?", sobre o formulário da ANPD; a aba Clientes, com CPF, e-mail e telefone em colunas inteiras, três CPFs no meio das observações e uma coluna oculta de CPF mascarado; e a aba oculta Fornecedores, com CNPJ, telefone e dois CPFs na razão social](docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-pagina-inteira.png)
 
 </details>
 
@@ -40,6 +40,7 @@ De quantas pessoas são os dados desta planilha, e onde eles estão? O resultado
 - **O que não foi lido.** Um arquivo recusado diz o motivo e como resolver. Se faltou ler uma parte, o total vira "pelo menos".
 - **Vários arquivos juntos.** Cada um tem o seu resultado, e o total do conjunto conta uma vez quem aparece em mais de um.
 - **Um resumo para levar.** "Copiar resumo" põe o resultado em texto na área de transferência, sem nenhum valor da planilha, para um e-mail, um relatório ou um chamado.
+- **Um apoio depois de um incidente.** Se a planilha vazou ou foi para a pessoa errada, o resultado mostra o que ela responde no formulário de comunicação de incidente da Agência Nacional de Proteção de Dados (ANPD), com as palavras dele: as opções a marcar, a descrição dos dados e o total de titulares. Ao lado, lista as perguntas sobre os dados que ficam com você. "Copiar texto de apoio" leva as duas partes em texto, também sem nenhum valor da planilha.
 
 O que ele procura:
 
@@ -123,6 +124,7 @@ O Rastrodado aponta onde estão quatro tipos de dado. Para cada limite, o que us
 - **Ele não abre XLS antigo, XLSB, ODS nem arquivo com senha.** _Em vez disso:_ abra o arquivo no programa de planilhas e salve uma cópia em XLSX, sem senha.
 - **Planilha enorme tem limite.** Uma de 1 milhão de linhas e 7 colunas leva cerca de 30 segundos num notebook com 8 GB de memória. O que passa dos limites do leitor é lido até ali e sai marcado como incompleto. _Em vez disso:_ divida a planilha e analise as partes juntas.
 - **O total é uma contagem, não um parecer.** Uma pessoa com dois e-mails conta duas vezes se a conta é por e-mail, e a página não diz o que a lei exige. _Em vez disso:_ leve o resumo ao encarregado de dados.
+- **O texto de apoio não é a comunicação à ANPD nem orientação jurídica.** Ele cobre uma parte do formulário e só vale se os arquivos analisados forem os que o incidente afetou. Dados sensíveis, crianças e adolescentes, categorias de titulares, datas, causa, riscos e medidas ficam com você, e ele não diz se é preciso comunicar nem em que prazo. _Em vez disso:_ responda ao que falta com o encarregado de dados e confira as regras na [página da ANPD](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis/comunicacao-de-incidentes-de-seguranca).
 
 ## Desenvolvimento
 
