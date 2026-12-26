@@ -48,6 +48,7 @@ describe("o comando num processo", () => {
     { argumentos: ["ação.csv"], codigo: 0 },
     { argumentos: ["clientes.csv"], codigo: 1 },
     { argumentos: ["clientes.csv", "estoque.csv"], codigo: 1 },
+    { argumentos: ["clientes.csv", "ação.csv", "--json"], codigo: 1 },
     { argumentos: ["nada.csv"], codigo: 2 },
     { argumentos: [], codigo: 2 },
     { argumentos: ["--ajuda"], codigo: 0 },

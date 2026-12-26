@@ -35,9 +35,9 @@ const SEM_ACHADO = await analisarUm(new Blob(["Produto;Preço\nLápis;3,90\n"]))
 
 describe("decidirCodigo", () => {
   it("controle: sem recusa, é 0 sem achados e 1 com eles", () => {
-    assert.equal(decidirCodigo([SEM_ACHADO], 0), 0);
-    assert.equal(decidirCodigo([COM_ACHADO], 0), 1);
-    assert.equal(decidirCodigo([SEM_ACHADO, COM_ACHADO, SEM_ACHADO], 0), 1);
+    assert.equal(decidirCodigo([SEM_ACHADO], 0, null), 0);
+    assert.equal(decidirCodigo([COM_ACHADO], 0, null), 1);
+    assert.equal(decidirCodigo([SEM_ACHADO, COM_ACHADO, SEM_ACHADO], 0, null), 1);
   });
 
   for (const [motivo, codigo] of Object.entries(MOTIVOS)) {
@@ -47,14 +47,14 @@ describe("decidirCodigo", () => {
         arquivo: 1,
         motivo: /** @type {MotivoDeRecusa} */ (motivo),
       };
-      assert.equal(decidirCodigo([recusa], 0), codigo);
-      assert.equal(decidirCodigo([COM_ACHADO, recusa, SEM_ACHADO], 0), codigo);
+      assert.equal(decidirCodigo([recusa], 0, null), codigo);
+      assert.equal(decidirCodigo([COM_ACHADO, recusa, SEM_ACHADO], 0, null), codigo);
     });
   }
 
   it("é 2 com um caminho que não pôde ser aberto, mesmo com um achado", () => {
-    assert.equal(decidirCodigo([], 1), 2);
-    assert.equal(decidirCodigo([COM_ACHADO], 1), 2);
+    assert.equal(decidirCodigo([], 1, null), 2);
+    assert.equal(decidirCodigo([COM_ACHADO], 1, null), 2);
   });
 
   it("com valores distintos demais, continua 1: tudo foi lido, e só a conta é parcial", async () => {
@@ -62,6 +62,6 @@ describe("decidirCodigo", () => {
     const item = await analisarUm(new Blob([`CPF\n${cpfs}\n`]), { valoresGuardados: 10 });
     assert.deepEqual(item.avisos, [{ codigo: "limite-de-distintos" }]);
 
-    assert.equal(decidirCodigo([item], 0), 1);
+    assert.equal(decidirCodigo([item], 0, null), 1);
   });
 });

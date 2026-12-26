@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { escreverCaminho } from "../../cli/caminhos.js";
+import { escreverCaminho, temNomeOmitido } from "../../cli/caminhos.js";
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { montarCnpjs, montarCpfs, pontuarCnpj, pontuarCpf } from "../ajudas/montar-documentos.js";
@@ -77,6 +77,52 @@ describe("o comando: nenhum valor da planilha sai", () => {
     assert.deepEqual([codigo, erro], [1, ""]);
     assert.ok(saida.startsWith("lojas/[nome omitido]/[nome omitido]\n"), "o caminho saiu errado");
     assert.deepEqual(achar([A, NA_PASTA, NO_ARQUIVO], saida), []);
+  });
+
+  it("em JSON, nem da planilha, nem do arquivo e da pasta, nem do que ficou de fora", async (t) => {
+    const pasta = gravarArquivos(t, {
+      "clientes.xlsx": xlsx,
+      [`lojas/${NA_PASTA}/ficha ${NO_ARQUIVO}.csv`]: `CPF\n${A}\n`,
+    });
+    const argumentos = [
+      "clientes.xlsx",
+      "lojas",
+      `lojas/${NO_ARQUIVO}`,
+      "--json",
+      "--ignorar",
+      `lojas/${NA_OPCAO}*`,
+    ];
+
+    const { codigo, saida, erro } = await rodarComando(pasta, argumentos);
+
+    assert.equal(codigo, 2);
+    // Lido, e não só o texto: um valor escapado passaria pela busca.
+    const documento = JSON.parse(saida);
+    const lido = JSON.stringify(documento);
+    assert.deepEqual(achar([...valores, NA_PASTA, NO_ARQUIVO, NA_OPCAO], saida + lido + erro), []);
+    // Os três lugares estão mesmo no documento, com o aviso de que o nome foi omitido.
+    const { arquivos, foraDaAnalise } = documento;
+    const [ficha] = arquivos[0].tabelas;
+    assert.ok(
+      [ficha, ficha.colunas[4]].every(
+        ({ nome, nomeOmitido }) => nome === null && nomeOmitido === "contem-dado",
+      ),
+      "o nome da aba ou o da coluna não foi omitido",
+    );
+    const caminhos = arquivos.map(
+      (/** @type {{ caminho: string, caminhoOmitido: boolean }} */ um) =>
+        `${um.caminho}: ${um.caminhoOmitido}`,
+    );
+    assert.ok(
+      caminhos.join("\n") ===
+        "clientes.xlsx: false\nlojas/[nome omitido]/[nome omitido] (arquivo 2 de 3): true",
+      "os caminhos saíram errados",
+    );
+    assert.ok(
+      foraDaAnalise.naoAbertos[0].caminho === "lojas/[nome omitido] (arquivo 3 de 3)" &&
+        foraDaAnalise.padroesSemUso[0] === "lojas/[nome omitido]",
+      "o que ficou de fora saiu errado",
+    );
   });
 
   it("com vários arquivos, a posição na lista vem ao lado do nome omitido", async (t) => {
@@ -166,6 +212,12 @@ describe("o comando: nenhum valor da planilha sai", () => {
       argumentos: [`--procurar=${NA_OPCAO}`],
       esperado: "Não conheço a opção --procurar. Veja as opções com: rastrodado --ajuda\n",
     },
+    {
+      caso: "do tipo que não existe",
+      argumentos: ["a.csv", "--tipos", `cpf,${NA_OPCAO}`],
+      esperado:
+        "Não conheço o tipo [nome omitido]. Os tipos são: cpf, cpf-mascarado, cnpj, email e telefone.\n",
+    },
   ]) {
     it(`nem ${caso}`, async (t) => {
       const { codigo, saida, erro } = await rodarComando(gravarArquivos(t), argumentos);
@@ -224,6 +276,12 @@ describe("escreverCaminho", () => {
       assert.ok(escreverCaminho(caminho) === escrito, "o caminho não saiu como devia");
     });
   }
+
+  it("um nome que se parece com o aviso não é um nome omitido", () => {
+    assert.equal(temNomeOmitido("lojas/[nome omitido].csv"), false);
+    assert.equal(escreverCaminho("lojas/[nome omitido]", 2, 3), "lojas/[nome omitido]");
+    assert.equal(temNomeOmitido(`lojas/${EMAIL}/a.csv`), true);
+  });
 
   it("a posição só aparece com um nome omitido e mais de um arquivo na lista", () => {
     assert.equal(escreverCaminho("lojas/a.csv", 3, 40), "lojas/a.csv");
