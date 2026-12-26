@@ -34,26 +34,27 @@ Entrega: nada muda para quem usa a página. As frases ficam prontas para servir 
 ## Etapa 1 — Arquivos indicados pelo nome
 
 Bloqueada por: Etapa 0.
-PR: 2 (1a: um arquivo, do comando ao código de saída; 1b: vários arquivos, nomes com dados, andamento e interrupção).
+PR: 2 (1a: um arquivo, do comando ao código de saída, sem nenhum dado num nome; 1b: vários arquivos, andamento e interrupção).
 
 Entrega: `node cli/rastrodado.js clientes.xlsx` diz o que há na planilha, com as frases da página, e devolve o código certo.
 
-- [ ] `package.json`: `version`, `bin`, `engines` e `devEngines`. — RF-13, RNF-04, ADR-7, ADR-8
-- [ ] `eslint.config.mjs` e `test/guardas-lint.test.js`: as guardas de `cli/**`, com um caso recusado e um aceito de cada proibição: rede, gravação, `console`, módulo fora da lista, `import()` e comentário que tenta desligar a regra. — RNF-01
-- [ ] `cli/opcoes.js` e `cli/ajuda.js`: os caminhos, `--ajuda`, `--help`, `--versao`, `--version`, `--` e os erros de uso. — RF-13, RNF-07
-- [ ] `cli/arquivo-do-disco.js`: os quatro membros que o motor usa, a leitura só na vez do arquivo, o fechamento depois dela e a conferência de tamanho e data. — RF-03, RNF-06, ADR-3
-- [ ] `cli/codigo.js`: `0`, `1` ou `2`, a partir dos itens e do que não foi aberto. — RF-08
-- [ ] `cli/relatorio.js`, `cli/executar.js` e `cli/rastrodado.js`: um arquivo, das opções ao texto e ao código, com a versão do Node conferida antes e a frase fixa do erro inesperado. — RF-01, RF-05, RF-08, RF-11
-- [ ] `test/cli/executar.test.js`: o texto inteiro de um CSV e de um XLSX com achados, de um sem nenhum, de um lido em parte e de um com aviso em que nada se perdeu; cada motivo de recusa em `2`; o caminho que não existe e a chamada sem caminhos; a ajuda e a versão; o erro inesperado sem a mensagem dele. — RF-01, RF-03, RF-05, RF-08, RF-13
-- [ ] `test/cli/arquivo-do-disco.test.js`, pelo `executar`: um arquivo alterado entre as duas leituras sai como não lido; depois da análise, nenhum arquivo continua aberto. — RF-03, RNF-06, ADR-3
-- [ ] `test/cli/processo.test.js`: o comando num processo à parte, com a saída padrão, a de erro e o código; e a saída fechada antes do fim. — RF-08, RF-10
-- [ ] `.github/workflows/ci.yml`: o job `cli`, no Linux com o Node 24 e o 26 e no Windows e no macOS com o 26, com um nome fixo para cada execução. — RNF-04
-- [ ] Portão da parte 1a. —
+- [x] `package.json`: `version`, `bin`, `engines` e `devEngines`. — RF-13, RNF-04, ADR-7, ADR-8
+- [x] `eslint.config.mjs` e `test/guardas-lint.test.js`: as guardas de `cli/**`, com um caso recusado e um aceito de cada proibição: rede, gravação, `console`, módulo fora da lista, `import()` e comentário que tenta desligar a regra. — RNF-01
+- [x] `cli/opcoes.js` e `cli/ajuda.js`: os caminhos, `--ajuda`, `--help`, `--versao`, `--version`, `--` e os erros de uso. — RF-13, RNF-07
+- [x] `cli/arquivo-do-disco.js`: os quatro membros que o motor usa, a leitura só na vez do arquivo, o fechamento depois dela e a conferência de tamanho e data. — RF-03, RNF-06, ADR-3
+- [x] `cli/codigo.js`: `0`, `1` ou `2`, a partir dos itens e do que não foi aberto. — RF-08
+- [x] `cli/relatorio.js`, `cli/executar.js` e `cli/rastrodado.js`: um arquivo, das opções ao texto e ao código, com a versão do Node conferida antes e a frase fixa do erro inesperado. — RF-01, RF-05, RF-08, RF-11
+- [x] `test/cli/executar.test.js`: o texto inteiro de um CSV e de um XLSX com achados, de um sem nenhum, de um lido em parte e de um com aviso em que nada se perdeu; cada motivo de recusa em `2`; o caminho que não existe e a chamada sem caminhos; a ajuda e a versão; o erro inesperado sem a mensagem dele. — RF-01, RF-03, RF-05, RF-08, RF-13
+- [x] `test/cli/arquivo-do-disco.test.js`, pelo `executar`: um arquivo alterado entre as duas leituras sai como não lido; depois da análise, nenhum arquivo continua aberto. — RF-03, RNF-06, ADR-3
+- [x] `test/cli/processo.test.js`: o comando num processo à parte, com a saída padrão, a de erro e o código; e a saída fechada antes do fim. — RF-08, RF-10
+- [x] `.github/workflows/ci.yml`: o job `cli`, no Linux com o Node 24 e o 26 e no Windows e no macOS com o 26, com um nome fixo para cada execução. — RNF-04
+- [x] `cli/caminhos.js`: o nome com um dado omitido e os caracteres de controle fora, em toda mensagem que cita um caminho ou um argumento. — RF-11
+- [x] `test/cli/privacidade.test.js`: valores plantados na célula, no cabeçalho, no nome da aba, no do arquivo, no da pasta e numa opção errada não aparecem em nenhuma das duas saídas, e a mesma busca os acha na entrada; um nome com sequências de controle sai sem elas. — RF-11
+- [x] Portão da parte 1a. — 2026-12-26: 2265 passaram e 1 foi pulado, o do dispositivo em `/dev`, que o Windows não tem; Prettier, ESLint e `tsc` limpos.
 - [ ] `cli/executar.js` e `relatorio.js`: vários arquivos, cada um escrito quando fica pronto, os limpos só na contagem, o total do conjunto no fim e o arquivo repetido uma vez só. — RF-01, RF-05, RF-06, ADR-5
-- [ ] `cli/caminhos.js`: o nome com um dado omitido, com a posição ao lado, e os caracteres de controle fora, em toda mensagem que cita um caminho ou um argumento. — RF-11
+- [ ] `cli/caminhos.js`: a posição do arquivo na lista ao lado do nome omitido. — RF-11
 - [ ] `executar.js` e `rastrodado.js`: o andamento na saída de erro, só num terminal, e o Ctrl+C. — RF-10
 - [ ] `test/cli/executar.test.js`: vários arquivos com um recusado, o total que não o inclui e o "pelo menos"; o mesmo arquivo por dois caminhos; o andamento só quando a saída de erro é um terminal. — RF-01, RF-05, RF-06, RF-10
-- [ ] `test/cli/privacidade.test.js`: valores plantados na célula, no cabeçalho, no nome da aba, no do arquivo, no da pasta e numa opção errada não aparecem em nenhuma das duas saídas, e a mesma busca os acha na entrada; um nome com sequências de controle sai sem elas. — RF-11
 - [ ] `test/cli/processo.test.js`: o Ctrl+C no meio da análise, com o código `130`, a frase e nenhum total; pulado no Windows, com o motivo escrito. — RF-10
 - [ ] Portão da parte 1b. —
 

@@ -5,7 +5,8 @@
  * `../a.js` é certo numa subpasta do motor e errado na raiz dele. A regra resolve o endereço como
  * o navegador o resolve e confere se o resultado continua na pasta.
  *
- * Opção: `{ raiz: "<pasta>" }`, relativa à pasta do `eslint.config.mjs`.
+ * Opções: `{ raiz: "<pasta>", modulos: ["node:<nome>"] }`. A raiz é relativa à pasta do
+ * `eslint.config.mjs`; `modulos` são os de fora dela que o arquivo também pode importar.
  */
 
 // @ts-check
@@ -47,13 +48,19 @@ export default {
     schema: [
       {
         type: "object",
-        properties: { raiz: { type: "string", minLength: 1 } },
+        properties: {
+          raiz: { type: "string", minLength: 1 },
+          modulos: { type: "array", items: { type: "string" }, uniqueItems: true },
+        },
         required: ["raiz"],
         additionalProperties: false,
       },
     ],
     messages: {
       fora: 'Importe só módulos de {{raiz}}/, por caminho relativo: "{{origem}}" não é um deles.',
+      foraDaLista:
+        "Importe só módulos do repositório, por caminho relativo, e {{modulos}}: " +
+        '"{{origem}}" não é um deles.',
       semTextoFixo:
         "Escreva a origem do import() como texto fixo: montada ao rodar, ela pode apontar para " +
         "fora de {{raiz}}/.",
@@ -61,7 +68,7 @@ export default {
   },
 
   create(context) {
-    const { raiz } = context.options[0];
+    const { raiz, modulos = [] } = context.options[0];
     const arquivo = pathToFileURL(context.filename);
     // Com a barra no fim, a pasta vizinha de nome parecido (`motor-antigo/`) não passa por ela.
     const pasta = pathToFileURL(join(context.cwd, raiz) + sep).href;
@@ -81,7 +88,10 @@ export default {
       }
       // A classe URL desfaz o que uma comparação de texto não vê, como `%2e%2e` no lugar de `..`.
       if (RELATIVO.test(origem) && new URL(origem, arquivo).href.startsWith(pasta)) return;
-      context.report({ node: source, messageId: "fora", data: { raiz, origem } });
+      if (modulos.includes(origem)) return;
+      const messageId = modulos.length === 0 ? "fora" : "foraDaLista";
+      const data = { raiz, origem, modulos: modulos.join(", ") };
+      context.report({ node: source, messageId, data });
     };
 
     return {

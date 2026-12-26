@@ -1,11 +1,12 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
-# Pipeline de CI (GitHub Actions). Três jobs independentes, para a falha de um não esconder a
-# dos outros. Os três são exigidos na `main`, pelo nome do job:
+# Pipeline de CI (GitHub Actions). Jobs independentes, para a falha de um não esconder a dos
+# outros. Os três primeiros são exigidos na `main`, pelo nome do job:
 #   qualidade    o mesmo portão do pre-commit local (.githooks/pre-commit): Prettier, ESLint, tsc e
 #                os testes, num ambiente instalado a partir do lockfile
 #   seguranca    `pnpm audit --audit-level high` sobre o lockfile
 #   navegadores  a página usada da escolha do arquivo ao resumo e as mesmas planilhas lidas no
 #                Chromium, no Firefox e no WebKit; é o único que prova que nada sai da página
+#   cli          os testes da linha de comando, nas versões do Node e nos sistemas que ela atende
 name: CI
 
 on:
@@ -121,3 +122,44 @@ jobs:
 
       - name: Testes nos navegadores
         run: pnpm test:navegadores
+
+  cli:
+    # Um nome fixo por execução: é por ele que a `main` pode exigir cada uma.
+    name: ${{ matrix.nome }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      # A falha num sistema não esconde a dos outros.
+      fail-fast: false
+      matrix:
+        include:
+          # O Node mais antigo que o `engines` do package.json aceita.
+          - nome: cli (Linux, Node 24)
+            runner: ubuntu-26.04
+            node: 24
+          - nome: cli (Linux, Node 26)
+            runner: ubuntu-26.04
+            node: 26
+          # Fora do Linux, mudam os caminhos, os canais de saída e as permissões.
+          - nome: cli (Windows, Node 26)
+            runner: windows-2025
+            node: 26
+          - nome: cli (macOS, Node 26)
+            runner: macos-26
+            node: 26
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nenhum passo seguinte precisa do token do GitHub; ele não fica no disco.
+          persist-credentials: false
+
+      - name: Instalar o Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Testes da linha de comando
+        # Sem instalar as dependências: estes testes usam só o Node e o Git, e as ferramentas de
+        # desenvolvimento pedem o Node 26.
+        run: node --test "test/cli/*.test.js"

@@ -1,8 +1,9 @@
 /**
- * @file Testes das guardas do código: o que o lint recusa e o que ele deixa passar em `public/`.
+ * @file Testes das guardas do código: o que o lint recusa e o que ele deixa passar em `public/` e
+ * em `cli/`.
  *
- * Cada trecho passa pelo ESLint com a configuração do repositório e um caminho de `public/`, sem
- * que o arquivo exista. As listas daqui são escritas à mão, e não importadas da configuração: um
+ * Cada trecho passa pelo ESLint com a configuração do repositório e um caminho da pasta, sem que o
+ * arquivo exista. As listas daqui são escritas à mão, e não importadas da configuração: um
  * nome retirado de lá derruba o caso dele.
  */
 
@@ -17,11 +18,12 @@ import { ESLint } from "eslint";
 const eslint = new ESLint({ cwd: fileURLToPath(new URL("..", import.meta.url)) });
 
 // Um caminho para cada conjunto de regras: a página, o arquivo dela que cria o worker, o motor, os
-// textos e o código que roda no Node.
+// textos, o comando e o código que roda no Node sem guardas.
 const ARQUIVO_SITE = "public/js/exemplo.js";
 const ARQUIVO_LEITURA = "public/js/pagina/leitura.js";
 const ARQUIVO_MOTOR = "public/js/motor/exemplo.js";
 const ARQUIVO_TEXTOS = "public/js/textos/exemplo.js";
+const ARQUIVO_COMANDO = "cli/exemplo.js";
 const ARQUIVO_TESTE = "test/exemplo.test.js";
 
 // O trecho entra depois de uma linha de comentário: a linha 1 poderia sair por acaso.
@@ -391,11 +393,115 @@ describe("guardas do lint: o conferir-navegador.js roda em navegador antigo", ()
 });
 
 // ---------------------------------------------------------------------------
+// O QUE O COMANDO RECUSA (RNF-01 da spec 007)
+// Um caso por nome proibido, e ao lado o que ele usa de verdade.
+// ---------------------------------------------------------------------------
+
+describe("guardas do lint: o comando só lê do disco", () => {
+  for (const { trecho, regra, dica } of [
+    ...recusados("no-restricted-globals", /não faz conexão de rede/, [
+      "export const f = () => fetch('/x');",
+      "export const f = () => globalThis.fetch('/x');",
+      "export const f = () => new WebSocket('wss://exemplo.invalid');",
+      "export const f = () => new globalThis.EventSource('/x');",
+    ]),
+    ...recusados("no-restricted-globals", /não grava nada/, [
+      "export const f = () => localStorage;",
+      "export const f = () => sessionStorage;",
+    ]),
+    ...recusados("no-restricted-globals", /o console contorna/, [
+      "export const f = () => console.log('x');",
+      "export const f = () => globalThis.console.error('x');",
+    ]),
+    ...recusados("no-restricted-globals", /escapa do lint/, [
+      "export const f = () => require('node:http');",
+      "export const f = () => module;",
+    ]),
+    ...recusados("no-restricted-properties", /escapa do lint/, [
+      "export const f = () => process.getBuiltinModule('node:http');",
+      "export const f = () => globalThis.process.getBuiltinModule('node:http');",
+      "export const f = () => process.binding('fs');",
+      "export const f = () => process.dlopen({}, 'x');",
+      "export const f = () => process.mainModule;",
+      "export const f = () => process.execve('x');",
+    ]),
+    ...recusados("no-restricted-properties", /não grava nada/, [
+      "export const f = () => process.report.writeReport();",
+    ]),
+    ...recusados("no-restricted-syntax", /escapa do lint/, [
+      "export const f = () => import('./outro.js');",
+    ]),
+    ...recusados("no-restricted-syntax", /não grava nada/, [
+      "import { open } from 'node:fs'; export const f = (a, g) => open(a, g);",
+      "import { open } from 'node:fs'; export const f = (a, g) => open(a, 'w', g);",
+      "import { open } from 'node:fs'; export const f = (a, modo, g) => open(a, modo, g);",
+      "import { open } from 'node:fs'; export const f = (g) => g(open);",
+    ]),
+    ...recusados("no-restricted-imports", /não grava nada/, [
+      "import { writeFile } from 'node:fs'; writeFile;",
+      "import { rmSync } from 'node:fs'; rmSync;",
+      "import { promises } from 'node:fs'; promises;",
+      "import { writeFile as ler } from 'node:fs'; ler;",
+      "import fs from 'node:fs'; fs;",
+      "import * as fs from 'node:fs'; fs;",
+      "export { writeFile } from 'node:fs';",
+      "export * from 'node:fs';",
+    ]),
+    ...recusados("local/importar-so-de", /Importe só módulos do repositório/, [
+      "import 'node:http';",
+      "import 'node:net';",
+      "import 'node:child_process';",
+      "import 'node:module';",
+      "import 'node:process';",
+      "import 'node:fs/promises';",
+      "import 'fs';",
+      "import 'pacote';",
+      "import '../../fora.js';",
+      "export * from 'node:http';",
+    ]),
+    ...CODIGO_DE_TEXTO,
+  ]) {
+    it(`recusa: ${trecho}`, async () => {
+      const mensagens = await lintar(trecho, ARQUIVO_COMANDO);
+
+      assert.deepEqual(resumir(mensagens), [[regra, LINHA_DO_TRECHO, ERRO]]);
+      assert.match(mensagens[0]?.message ?? "", dica);
+    });
+  }
+
+  for (const trecho of [
+    "import { close, fstat, open, read, stat } from 'node:fs'; [close, fstat, open, read, stat];",
+    "import { open } from 'node:fs'; export const f = (a, g) => open(a, 'r', g);",
+    "import { stat } from 'node:fs'; export const f = (g) => g(stat);",
+    "import { resolve } from 'node:path'; resolve('x');",
+    "import { fileURLToPath } from 'node:url'; fileURLToPath;",
+    "import { parseArgs } from 'node:util'; parseArgs;",
+    "import './outro.js';",
+    "import '../public/js/motor/digitos.js';",
+    "import pacote from '../package.json' with { type: 'json' }; pacote.version;",
+    "export const f = () => [process.argv, process.cwd(), process.versions.node];",
+    "export const f = (texto) => process.stdout.write(texto);",
+    // Um método com o nome da função, num objeto que não é o `node:fs`.
+    "export const f = (caixa) => caixa.open();",
+  ]) {
+    it(`aceita: ${trecho}`, async () => {
+      assert.deepEqual(await lintar(trecho, ARQUIVO_COMANDO), []);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // ONDE AS GUARDAS VALEM
 // ---------------------------------------------------------------------------
 
 describe("guardas do lint: alcance", () => {
-  for (const caminho of ["public/inicio.js", "public/js/telas/a/b.js", "public/js/leitor.mjs"]) {
+  for (const caminho of [
+    "public/inicio.js",
+    "public/js/telas/a/b.js",
+    "public/js/leitor.mjs",
+    "cli/a/b.js",
+    "cli/leitor.mjs",
+  ]) {
     it(`valem em ${caminho}`, async () => {
       assert.deepEqual(resumir(await lintar("fetch('/x');", caminho)), [
         ["no-restricted-globals", LINHA_DO_TRECHO, ERRO],
@@ -416,7 +522,7 @@ describe("guardas do lint: alcance", () => {
     }
   }
 
-  for (const caminho of [ARQUIVO_SITE, ARQUIVO_MOTOR, ARQUIVO_TEXTOS]) {
+  for (const caminho of [ARQUIVO_SITE, ARQUIVO_MOTOR, ARQUIVO_TEXTOS, ARQUIVO_COMANDO]) {
     it(`em ${caminho}, um comentário não desliga a guarda`, async () => {
       const mensagens = await lintar("fetch('/x'); // eslint-disable-line", caminho);
 

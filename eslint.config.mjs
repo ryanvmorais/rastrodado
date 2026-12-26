@@ -7,7 +7,8 @@
  * O código de `public/` leva as guardas de privacidade: nada de rede, de navegação, de
  * armazenamento, de console, de HTML montado de texto nem de código montado de texto. O motor, em
  * `public/js/motor/`, e os textos, em `public/js/textos/`, levam as mesmas e ainda ficam isolados
- * da tela e do Node. As guardas pegam o uso direto, não o disfarçado.
+ * da tela e do Node. O comando, em `cli/`, só lê do disco: nada de rede, de gravação nem de
+ * console. As guardas pegam o uso direto, não o disfarçado.
  */
 
 // @ts-check
@@ -32,6 +33,9 @@ const TEXTOS = "public/js/textos/**";
 
 // O único arquivo que cria um worker.
 const LEITURA = "public/js/pagina/leitura.js";
+
+// O comando. Roda só no Node, com guardas próprias.
+const COMANDO = "cli/**";
 
 // ---------------------------------------------------------------------------
 // O QUE O SITE NÃO USA
@@ -131,6 +135,48 @@ const DOCUMENTO_PELO_GLOBAL = [
   },
 ];
 
+// ---------------------------------------------------------------------------
+// O QUE O COMANDO NÃO USA (RNF-01 da spec 007)
+// ---------------------------------------------------------------------------
+
+const MSG_REDE_DO_COMANDO = "A planilha não sai do computador: o comando não faz conexão de rede.";
+const MSG_GRAVACAO = "O comando não grava nada: ele só lê do disco e escreve nas duas saídas.";
+const MSG_CONSOLE_DO_COMANDO =
+  "Escreva pela `saida` ou pelo `erro` que o `executar` recebe: o console contorna as duas.";
+const MSG_MODULO =
+  "Importe no começo do arquivo: um módulo carregado de outro jeito escapa do lint.";
+
+// O que o comando usa do `node:fs`: nenhuma destas grava, desde que o `open` abra só para leitura.
+const FUNCOES_DO_DISCO = ["close", "fstat", "open", "read", "stat"];
+
+const GLOBAIS_DO_COMANDO = [
+  ...proibir(MSG_REDE_DO_COMANDO, ["fetch", "WebSocket", "EventSource"]),
+  ...proibir(MSG_GRAVACAO, ["localStorage", "sessionStorage"]),
+  ...proibir(MSG_CONSOLE_DO_COMANDO, ["console"]),
+  ...proibir(MSG_MODULO, ["require", "module"]),
+];
+
+const PROPRIEDADES_DO_COMANDO = [
+  { property: "getBuiltinModule", message: MSG_MODULO },
+  { property: "binding", message: MSG_MODULO },
+  { property: "dlopen", message: MSG_MODULO },
+  { property: "mainModule", message: MSG_MODULO },
+  // Troca o processo por outro programa.
+  { property: "execve", message: MSG_MODULO },
+  { property: "writeReport", message: MSG_GRAVACAO },
+];
+
+const SINTAXE_DO_COMANDO = [
+  { selector: "ImportExpression", message: MSG_MODULO },
+  // Com outro modo, o `open` grava, cria ou esvazia o arquivo.
+  {
+    selector: "CallExpression[callee.name='open']:not([arguments.1.value='r'])",
+    message: MSG_GRAVACAO,
+  },
+  // Entregue a outra função, como o `promisify`, o modo deixaria de ser visto aqui.
+  { selector: "CallExpression > Identifier.arguments[name='open']", message: MSG_GRAVACAO },
+];
+
 /**
  * Monta a opção da `no-restricted-globals`.
  *
@@ -224,6 +270,30 @@ export default [
     files: [TEXTOS],
     rules: {
       "local/importar-so-de": ["error", { raiz: "public/js" }],
+    },
+  },
+  {
+    files: [COMANDO],
+    // Como em `public/`: liberar uma guarda é mudar esta configuração.
+    linterOptions: { noInlineConfig: true },
+    plugins: { local: { rules: { "importar-so-de": importarSoDe } } },
+    rules: {
+      "no-restricted-globals": semGlobais(GLOBAIS_DO_COMANDO),
+      "no-restricted-properties": ["error", ...PROPRIEDADES_DO_COMANDO],
+      "no-restricted-syntax": ["error", ...SINTAXE_DO_COMANDO],
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "node:fs", allowImportNames: FUNCOES_DO_DISCO, message: MSG_GRAVACAO }],
+        },
+      ],
+      "local/importar-so-de": [
+        "error",
+        { raiz: ".", modulos: ["node:fs", "node:path", "node:url", "node:util"] },
+      ],
+      "no-eval": "error",
+      "no-new-func": "error",
+      "no-implied-eval": "error",
     },
   },
 ];
