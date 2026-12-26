@@ -54,3 +54,28 @@ export const criarPadrao = (texto) => {
   const expressao = new RegExp(`^${comeco}${partes.join("")}${ehPasta ? "/" : "$"}`, "su");
   return (caminho) => expressao.test(caminho);
 };
+
+/**
+ * Prepara a conferência de vários padrões e anota quais serviram para algo.
+ *
+ * @param {readonly string[]} textos Os padrões, como foram escritos.
+ * @returns {{ casa: (caminho: string) => boolean, semUso: () => string[] }} A conferência de um
+ *   caminho, na forma que o `criarPadrao` pede, e os padrões que não casaram com nenhum.
+ */
+export const prepararPadroes = (textos) => {
+  const padroes = new Map(textos.map((texto) => [texto, criarPadrao(texto)]));
+  const semUso = new Set(textos);
+  return {
+    casa: (caminho) => {
+      let algum = false;
+      // Todos, mesmo depois do primeiro que casa: o outro também não está escrito errado.
+      for (const [texto, casa] of padroes) {
+        if (!casa(caminho)) continue;
+        semUso.delete(texto);
+        algum = true;
+      }
+      return algum;
+    },
+    semUso: () => [...semUso],
+  };
+};

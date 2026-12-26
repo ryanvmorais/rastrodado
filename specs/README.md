@@ -44,13 +44,13 @@ Durante a implementação, um desvio que muda o comportamento de um requisito ou
 
 O projeto não tem versão numerada. A tabela ganha uma linha quando a spec é aberta.
 
-| Spec                                         | Escopo                                                                                                                                              | Status    |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| [001](001-fundacao/)                         | A fundação: portão de qualidade, guardas de privacidade, repositório sem dado pessoal, CI, cadeia de suprimentos, proteção da `main` e documentação | concluído |
-| [002](002-leitor-de-planilhas/)              | O leitor do motor: CSV e XLSX viram a mesma forma de tabela, com aviso do que não foi lido e recusa explicada                                       | concluído |
-| [003](003-reconhecimento-de-dados-pessoais/) | O reconhecimento no motor: quais colunas têm CPF, CNPJ, e-mail ou telefone, e de quantas pessoas, somando vários arquivos                           | concluído |
-| [004](004-pagina/)                           | A página: a pessoa solta as planilhas no navegador e lê onde há dado pessoal, de quantas pessoas e o que não foi lido                               | concluído |
-| [005](005-hospedagem/)                       | A hospedagem: a página num endereço público, com cabeçalhos de segurança, deploy da `main` e conferência do que está no ar                          | concluído |
-| [006](006-comunicacao-de-incidente/)         | O apoio à comunicação de incidente: o que a planilha responde no formulário da ANPD e o que fica para a pessoa responder                            | concluído |
-| [007](007-linha-de-comando/)                 | A linha de comando: analisa arquivos e pastas inteiras com o mesmo motor, em texto ou em JSON, e barra um commit pelo código de saída               | concluído |
-| [008](008-historico-do-git/)                 | O histórico do Git: analisa também as versões de planilha que foram apagadas ou alteradas e diz em que commit cada uma está                         | aprovado  |
+| Spec                                         | Escopo                                                                                                                                              | Status       |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| [001](001-fundacao/)                         | A fundação: portão de qualidade, guardas de privacidade, repositório sem dado pessoal, CI, cadeia de suprimentos, proteção da `main` e documentação | concluído    |
+| [002](002-leitor-de-planilhas/)              | O leitor do motor: CSV e XLSX viram a mesma forma de tabela, com aviso do que não foi lido e recusa explicada                                       | concluído    |
+| [003](003-reconhecimento-de-dados-pessoais/) | O reconhecimento no motor: quais colunas têm CPF, CNPJ, e-mail ou telefone, e de quantas pessoas, somando vários arquivos                           | concluído    |
+| [004](004-pagina/)                           | A página: a pessoa solta as planilhas no navegador e lê onde há dado pessoal, de quantas pessoas e o que não foi lido                               | concluído    |
+| [005](005-hospedagem/)                       | A hospedagem: a página num endereço público, com cabeçalhos de segurança, deploy da `main` e conferência do que está no ar                          | concluído    |
+| [006](006-comunicacao-de-incidente/)         | O apoio à comunicação de incidente: o que a planilha responde no formulário da ANPD e o que fica para a pessoa responder                            | concluído    |
+| [007](007-linha-de-comando/)                 | A linha de comando: analisa arquivos e pastas inteiras com o mesmo motor, em texto ou em JSON, e barra um commit pelo código de saída               | concluído    |
+| [008](008-historico-do-git/)                 | O histórico do Git: analisa também as versões de planilha que foram apagadas ou alteradas e diz em que commit cada uma está                         | em andamento |
