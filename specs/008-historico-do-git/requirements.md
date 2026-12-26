@@ -245,7 +245,7 @@ O pacote continua sem `dependencies`. O Git é o que está instalado no computad
 
 ### RNF-04 — Versões e sistemas
 
-A opção funciona nos mesmos sistemas e versões do Node que o resto do comando. A versão mínima do Git é documentada, e é a primeira em que se pode garantir que ele não busca nada na rede.
+A opção funciona nos mesmos sistemas e versões do Node que o resto do comando. A versão mínima do Git é a 2.39, e é documentada. Também nela o comando garante que ele não busca nada na rede.
 
 ### RNF-05 — Velocidade
 
