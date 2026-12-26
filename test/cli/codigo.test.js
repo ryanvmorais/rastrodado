@@ -24,6 +24,7 @@ const MOTIVOS = {
   ods: 2,
   "com-senha": 2,
   html: 2,
+  "git-lfs": 2,
   corrompido: 2,
   limite: 2,
   "leitura-interrompida": 2,

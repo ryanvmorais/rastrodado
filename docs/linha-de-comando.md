@@ -327,6 +327,7 @@ Uma contagem é um par: `total` e `parcial`. Com `parcial` em `true`, pode haver
 | `ods`                  | É o formato do LibreOffice                               |
 | `com-senha`            | Tem senha                                                |
 | `html`                 | É uma página da internet com nome de planilha            |
+| `git-lfs`              | É a referência do Git LFS, e a planilha não foi baixada  |
 | `corrompido`           | Está danificado ou incompleto                            |
 | `limite`               | Passa do tamanho que o leitor aceita                     |
 | `leitura-interrompida` | O sistema parou de o ler, ou ele mudou durante a análise |

@@ -356,6 +356,10 @@ const RECUSAS = {
     "Abra-o com a senha, salve uma cópia sem ela e analise a cópia. Depois, apague a cópia.",
   ],
   html: ["Este arquivo é uma página da internet com nome de planilha.", XLSX],
+  "git-lfs": [
+    "Este arquivo é só a referência que o Git LFS deixa no lugar da planilha.",
+    "Baixe a planilha com o comando git lfs pull e analise de novo.",
+  ],
   corrompido: [
     "O arquivo está danificado ou incompleto.",
     "Baixe ou copie o arquivo de novo. Se ele abre no Excel, salve uma cópia e analise a cópia.",
