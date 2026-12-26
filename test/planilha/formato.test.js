@@ -77,6 +77,34 @@ describe("o HTML salvo como planilha", () => {
   });
 });
 
+describe("a referência do Git LFS no lugar da planilha", () => {
+  const VERSAO = "version https://git-lfs.github.com/spec/v1";
+  const OID = `oid sha256:${"0".repeat(64)}`;
+  const REFERENCIA = `${VERSAO}\n${OID}\nsize 12345\n`;
+
+  for (const nome of ["clientes.csv", "clientes.xlsx"]) {
+    it(`é recusada com o motivo dela: ${nome}`, async () => {
+      assert.deepEqual(await listar(REFERENCIA, nome), recusa("git-lfs"));
+    });
+  }
+
+  it("é reconhecida com uma extensão do Git LFS e com as quebras de linha do Windows", async () => {
+    const texto = `${VERSAO}\next-0-foo sha256:${"1".repeat(64)}\n${OID}\nsize 12345\n`;
+    assert.deepEqual(await listar(texto.replaceAll("\n", "\r\n")), recusa("git-lfs"));
+  });
+
+  it("não é confundida com um CSV que cita o endereço dela", async () => {
+    const texto = "nome;link\nLFS;https://git-lfs.github.com/spec/v1\n";
+    const { todas } = unicaTabela(await ler(texto));
+    assert.deepEqual(todas.at(-1), linha(2, ["LFS", "https://git-lfs.github.com/spec/v1"]));
+  });
+
+  it("não é confundida com um CSV em que a primeira coluna se chama version", async () => {
+    const { todas } = unicaTabela(await ler(`version;link\n1;${VERSAO}\n`));
+    assert.deepEqual(todas.at(-1), linha(2, ["1", VERSAO]));
+  });
+});
+
 describe("o arquivo que não é planilha", () => {
   for (const { caso, conteudo } of [
     { caso: "PDF", conteudo: "%PDF-1.7\n1 0 obj\n" },
