@@ -95,12 +95,13 @@ PR: 1 de 1.
 
 Entrega: o comando se instala fora do repositório e barra um commit.
 
-- [ ] `package.json`: `files`, a descrição e o script `test:pacote`. — RF-14, RNF-03, ADR-1
-- [ ] `test/pacote/instalar.pacote.js`: o pacote montado, instalado sem rede numa pasta vazia e usado numa planilha; a lista do conteúdo igual à esperada; nenhuma dependência. O job `cli` passa a rodá-lo. — RF-14, RNF-03, ADR-10
-- [ ] `.pre-commit-hooks.yaml`: o hook `rastrodado`, com o filtro pelas sete extensões. — RF-12, ADR-9
-- [ ] `test/cli/hook.test.js`: num repositório temporário, o commit de uma planilha com dado é recusado, e o de uma sem é aceito; o filtro do `.pre-commit-hooks.yaml` casa com as sete extensões, também em maiúsculas, e não com as outras. — RF-12
-- [ ] À mão: a instalação, o bloqueio e a liberação pelo framework `pre-commit`, a partir de um clone. — RF-12, ADR-9
-- [ ] Portão. —
+- [x] `package.json`: `files`, a descrição e o script `test:pacote`. — RF-14, RNF-03, ADR-1
+- [x] `test/pacote/instalar.pacote.js`: o pacote montado, instalado sem rede numa pasta vazia e usado numa planilha; a lista do conteúdo igual à esperada; nenhuma dependência. O job `cli` passa a rodá-lo. — RF-14, RNF-03, ADR-10
+- [x] `.pre-commit-hooks.yaml`: o hook `rastrodado`, com o filtro pelas sete extensões. — RF-12, ADR-9
+- [x] `test/cli/hook.test.js`: num repositório temporário, o commit de uma planilha com dado é recusado, e o de uma sem é aceito; o filtro do `.pre-commit-hooks.yaml` casa com as sete extensões, também em maiúsculas, e não com as outras. — RF-12
+- [x] À mão: a instalação, o bloqueio e a liberação pelo framework `pre-commit`, a partir de um clone. — RF-12, ADR-9. 2026-12-26, com a versão 4.7.0: no Windows, com o Node que ele baixa e com a versão 24 escolhida na configuração; no Linux, com o Node 24 da máquina e com o 22, que barra o commit e diz qual versão é preciso.
+- [x] `package.json`, `scripts/ligar-hook.mjs` e os documentos que o citam: o `devEngines` só avisa, e o script que liga o hook deste repositório deixa de se chamar `prepare`. — RF-12, ADR-7, ADR-9
+- [x] Portão. — 2026-12-26: 2410 passaram e 7 foram pulados no Windows, os mesmos da Etapa 2; o teste do pacote também passou; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 5 — Medidas, documentação e fechamento
 
@@ -111,7 +112,7 @@ Entrega: as metas foram medidas, os documentos descrevem o comando, e a spec é 
 
 - [ ] O tempo com 100 mil linhas e o pico de memória com 1 milhão, no Node 24 e no 26, e a memória de uma pasta com milhares de planilhas, nas notas do `design.md`. Uma meta que não for cumprida é corrigida aqui. — RNF-05, RNF-06
 - [ ] À mão, no terminal do Windows: o Ctrl+C, os nomes acentuados, uma janela estreita e um leitor de tela. — RF-10, RNF-04, RNF-08
-- [ ] `docs/linha-de-comando.md`: as opções, os padrões, os códigos de saída, os hooks, com o aviso sobre o arquivo da pasta e as listas divididas, e o formato do JSON. — RF-12, RF-15
+- [ ] `docs/linha-de-comando.md`: as opções, os padrões, os códigos de saída, os hooks, com o aviso sobre o arquivo da pasta, as listas divididas e o `language_version` para quem tem um Node anterior ao 24, e o formato do JSON. — RF-12, RF-15
 - [ ] Os dois README: o uso a partir de um clone, os códigos de saída, um exemplo de hook e o que o comando não faz. — RF-15, RNF-09
 - [ ] `CLAUDE.md`, `docs/stack.md` e `specs/README.md`: a pasta `cli/`, as guardas, o job `cli` e as armadilhas novas. — RF-15
 - [ ] As quatro execuções do job `cli` entre as verificações exigidas na `main`. — RNF-04

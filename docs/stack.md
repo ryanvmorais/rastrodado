@@ -124,7 +124,7 @@ A planilha é lida num worker, fora da tela, que continua respondendo. A página
 
 ### Node 26 e `node:test`
 
-O Node roda as ferramentas e os testes. O executor nativo (`node --test`) não pede instalação. O `devEngines` do `package.json` pede o Node 26 ou mais novo, a linha LTS mais recente, a quem desenvolve, e o CI usa a mesma. O `engines` é o da linha de comando, que aceita também o 24: o job `cli` a testa nas duas versões.
+O Node roda as ferramentas e os testes. O executor nativo (`node --test`) não pede instalação. O `devEngines` do `package.json` avisa quem desenvolve com um Node anterior ao 26, a linha LTS mais recente, e o CI usa a mesma. O `engines` é o da linha de comando, que aceita também o 24: o job `cli` a testa nas duas versões.
 
 **Por que este:** vem com o Node e roda os módulos ES sem configuração. Alternativas descartadas: Vitest e Jest, que trariam uma árvore grande de dependências. Trade-off: menos recursos de relatório e de mock.
 
@@ -138,7 +138,7 @@ O gerenciador de pacotes. A versão fica no campo `packageManager` do `package.j
 
 **Por que este:** o `minimumReleaseAge` faz a instalação recusar versão publicada há menos de 7 dias, que pode estar quebrada ou comprometida, e o lockfile é estrito. Alternativa descartada: o npm, que já vem com o Node. Trade-off: uma ferramenta a mais para instalar.
 
-**Estudar:** `pnpm install --frozen-lockfile` (o que o CI roda), `pnpm audit`, `minimumReleaseAge`, o script `prepare`.
+**Estudar:** `pnpm install --frozen-lockfile` (o que o CI roda), `pnpm audit`, `minimumReleaseAge`, o script `pnpm:devPreinstall`.
 
 **Docs:** [pnpm](https://pnpm.io/pt/).
 
@@ -194,7 +194,7 @@ Outro leitor de XLSX, usado só nos testes. O `lerPartes`, de `test/ajudas/ler-x
 
 ### Git: o índice e os hooks
 
-O Git faz parte dos testes. As guardas de conteúdo leem o índice (`git ls-files` e `git cat-file --batch`), que é o que o próximo commit vai levar, e não a pasta. O hook de `.githooks/pre-commit` roda o portão antes de cada commit, e o script `prepare` o liga no `pnpm install`, com `core.hooksPath`.
+O Git faz parte dos testes. As guardas de conteúdo leem o índice (`git ls-files` e `git cat-file --batch`), que é o que o próximo commit vai levar, e não a pasta. O hook de `.githooks/pre-commit` roda o portão antes de cada commit, e o script `pnpm:devPreinstall` o liga no `pnpm install`, com `core.hooksPath`.
 
 **Por que este:** um dado pessoal que só o CI acusa já está público, e por isso a barreira é local. Alternativas descartadas: ler os arquivos da pasta, que deixaria passar o que foi corrigido no editor mas não no índice, e o Husky, uma dependência a mais. Trade-off: rodado à mão, o teste só vê o que já passou por `git add`.
 

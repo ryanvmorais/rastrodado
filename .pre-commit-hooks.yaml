@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://json.schemastore.org/pre-commit-hooks.json
+# O hook que o framework `pre-commit` oferece a quem aponta para este repositório: ele instala o
+# comando à parte e lhe entrega as planilhas de cada commit.
+
+- id: rastrodado
+  name: Dados pessoais em planilhas
+  description: Barra a planilha com CPF, CNPJ, e-mail ou telefone, e a que não pôde ser lida.
+  entry: rastrodado
+  language: node
+  # Pelo nome, porque a lista de tipos do `pre-commit` não conhece o XLSX. São as extensões que o
+  # comando procura numa pasta, também as que ele recusa: a planilha que ninguém leu barra o commit.
+  files: (?i:\.(csv|tsv|xlsx|xlsm|xls|xlsb|ods)$)
+  # Sem isto, uma lista longa abriria várias análises ao mesmo tempo.
+  require_serial: true

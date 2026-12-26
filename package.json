@@ -2,13 +2,18 @@
   "name": "rastrodado",
   "version": "0.0.0",
   "private": true,
-  "description": "Encontra dados pessoais brasileiros em planilhas CSV e XLSX, direto no navegador.",
+  "description": "Encontra dados pessoais brasileiros em planilhas CSV e XLSX, no navegador ou no terminal, sem que elas saiam do computador.",
   "license": "Apache-2.0",
   "author": "Ryan Morais",
   "type": "module",
   "bin": {
     "rastrodado": "cli/rastrodado.js"
   },
+  "files": [
+    "cli/",
+    "public/js/motor/",
+    "public/js/textos/"
+  ],
   "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=24"
@@ -17,11 +22,11 @@
     "runtime": {
       "name": "node",
       "version": ">=26",
-      "onFail": "error"
+      "onFail": "warn"
     }
   },
   "scripts": {
-    "prepare": "node scripts/ligar-hook.mjs",
+    "pnpm:devPreinstall": "node scripts/ligar-hook.mjs",
     "servir": "node scripts/servir.mjs",
     "hospedagem:conferir": "node scripts/conferir-hospedagem.mjs",
     "lint": "eslint",
@@ -29,6 +34,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.js\"",
+    "test:pacote": "node --test \"test/pacote/*.pacote.js\"",
     "test:navegadores": "node --test --test-concurrency=1 \"test/navegadores/*.navegador.js\""
   },
   "devDependencies": {

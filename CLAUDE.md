@@ -17,7 +17,7 @@ O que existe hoje é a fundação ([specs/001-fundacao/](specs/001-fundacao/)), 
 pnpm install
 
 # Liga o hook à mão (o install só o liga quando tem o que instalar)
-pnpm run prepare
+node scripts/ligar-hook.mjs
 
 # O portão de qualidade, na ordem do hook e do CI
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
@@ -37,6 +37,9 @@ pnpm servir
 # Confere a página e lê as mesmas planilhas no Chromium, no Firefox e no WebKit; na primeira vez, baixe-os antes
 pnpm exec playwright install chromium firefox webkit
 pnpm test:navegadores
+
+# Monta o pacote da linha de comando e o instala, sem rede, numa pasta vazia
+pnpm test:pacote
 
 # Compara o endereço público com a `public/` deste clone (usa a rede), para rodar na `main` depois de
 # um deploy; numa branch que muda `public/`, falha
@@ -117,8 +120,8 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 
 ## Qualidade e automação
 
-- **Pre-commit** (`.githooks/pre-commit`): o portão inteiro, em modo de verificação. O script `prepare` o liga no `pnpm install`.
-- **CI** (`ci.yml`): o job `qualidade` roda o mesmo portão, e o job `seguranca`, o `pnpm audit`, que reprova só a partir de severidade alta. O job `navegadores` roda o `pnpm test:navegadores`, o único que prova que nada sai da página. Os três são exigidos na `main`. O job `cli` roda `test/cli/` no Linux com o Node 24 e o 26 e no Windows e no macOS com o 26, sem instalar as dependências: um teste dali só importa o Node e arquivos do repositório.
+- **Pre-commit** (`.githooks/pre-commit`): o portão inteiro, em modo de verificação. O script `pnpm:devPreinstall` o liga no `pnpm install`. Não o chame de `prepare`: com ele, o npm baixaria as ferramentas de desenvolvimento na máquina de quem só instala o comando.
+- **CI** (`ci.yml`): o job `qualidade` roda o mesmo portão, e o job `seguranca`, o `pnpm audit`, que reprova só a partir de severidade alta. O job `navegadores` roda o `pnpm test:navegadores`, o único que prova que nada sai da página. Os três são exigidos na `main`. O job `cli` roda `test/cli/` e `test/pacote/` no Linux com o Node 24 e o 26 e no Windows e no macOS com o 26, sem instalar as dependências: um teste dali só importa o Node e arquivos do repositório.
 
   > Cuidado: o check exigido na `main` é preso ao nome do job. Renomear um deles trava todo PR até o ruleset ser atualizado.
 
