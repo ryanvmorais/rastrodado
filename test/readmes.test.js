@@ -24,6 +24,7 @@ const SECOES = [
   ["## O que ele faz", "## What it does"],
   ["### O que ele garante", "### What you can rely on"],
   ["## Início rápido", "## Quick start"],
+  ["### A partir de um clone", "### From a clone"],
   ["## Rastrodado e outras ferramentas", "## Rastrodado and other tools"],
   ["## Escopo e limitações", "## Scope and limitations"],
   ["## Desenvolvimento", "## Development"],

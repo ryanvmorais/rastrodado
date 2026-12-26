@@ -1,6 +1,6 @@
 ---
 feature: Hospedagem da página num endereço público, com cabeçalhos de segurança, deploy da main e conferência do que foi publicado
-status: em andamento
+status: concluído
 date: 2026-12-25
 related:
   - 005-hospedagem/requirements.md
@@ -72,7 +72,7 @@ Entrega: o merge deste PR põe a página no ar. Por isso, o que a hospedagem rec
 - [x] Medida local do Lighthouse, com o texto comprimido, nas notas do `design.md`; o limite de peso é visto falhando sem a compressão. A estimativa passou de 300 kB, e o limite aprovado passou a ser de 350 kB. — RF-10, ADR-7
 - [x] As garantias dos dois README e o escopo do `SECURITY.md`: a planilha e o resultado não saem; a hospedagem recebe o pedido de cada arquivo, com o IP; e o navegador pode avisar a Cloudflare de uma falha de rede. — RF-12, RNF-01, ADR-9
 - [x] `CLAUDE.md` e `docs/stack.md`: o deploy, o ambiente, os nomes dos segredos e as duas versões que o Dependabot não vê. — RF-12, ADR-5
-- [ ] Antes do merge: o ambiente `producao` existe, restrito à `main`, com os dois segredos, e o token só alcança uma conta e uma zona. — RF-07, RNF-02, ADR-8
+- [x] Antes do merge: o ambiente `producao` existe, restrito à `main`, com os dois segredos, e o token só alcança uma conta e uma zona. — RF-07, RNF-02, ADR-8
 - [x] Portão: verde em 2026-12-25, com 1949 testes no Node e 387 nos três navegadores. — RNF-04
 
 ## Etapa 5 — A página no ar
@@ -82,12 +82,12 @@ PR: 3 (5a: uma mudança de texto, para o exercício de volta; 5b: o revert dela;
 
 Entrega: quem recebe o link usa a página, os dois caminhos de volta foram provados, e a spec é fechada.
 
-- [ ] Primeiro deploy: o endereço abre em HTTPS, e a conferência e o Lighthouse passam. As medidas vão para as notas do `design.md`. — RF-01, RF-02, RF-04, RF-05, RF-06, RF-09, RF-10
-- [ ] À mão, no endereço público: analisar, cancelar, ver o exemplo e copiar o resumo; analisar com a internet desligada; nenhum erro no console e nenhum pedido depois de abrir. — RF-03, RNF-01
-- [ ] O endereço alternativo da plataforma não mostra a página. — RF-01
-- [ ] A prévia do link, com título, descrição e imagem, num serviço que a mostra. — RF-11
-- [ ] Os dois caminhos de volta, cada um conferido com `pnpm hospedagem:conferir`. — RF-08, ADR-8
-- [ ] Os dois README, com o endereço no "Use agora", o clone como segunda opção e como comparar o que está no ar com o código; `CLAUDE.md`, `CONTRIBUTING.md` e `docs/stack.md`, com o endereço e o que o serve. — RF-09, RF-12
-- [ ] Conferência de aderência: cada requisito com o teste ou a medida que o prova, e as diferenças em "Desvios" do `design.md`. — todos os RF e RNF
-- [ ] `status: concluído` nos três documentos e no roadmap de `specs/README.md`. — RF-12
-- [ ] Portão.
+- [x] Primeiro deploy: o endereço abre em HTTPS, e a conferência e o Lighthouse passam. As medidas vão para as notas do `design.md`. — RF-01, RF-02, RF-04, RF-05, RF-06, RF-09, RF-10
+- [x] À mão, no endereço público: analisar, cancelar, ver o exemplo e copiar o resumo; analisar com a internet desligada; nenhum erro no console e nenhum pedido depois de abrir. — RF-03, RNF-01
+- [x] O endereço alternativo da plataforma não mostra a página. — RF-01
+- [x] A prévia do link, com título, descrição e imagem, num serviço que a mostra. — RF-11
+- [x] Os dois caminhos de volta, cada um conferido com `pnpm hospedagem:conferir`. — RF-08, ADR-8
+- [x] Os dois README, com o endereço no "Use agora", o clone como segunda opção e como comparar o que está no ar com o código; `CLAUDE.md`, `CONTRIBUTING.md` e `docs/stack.md`, com o endereço e o que o serve. — RF-09, RF-12
+- [x] Conferência de aderência: cada requisito com o teste ou a medida que o prova, e as diferenças em "Desvios" do `design.md`. — todos os RF e RNF
+- [x] `status: concluído` nos três documentos e no roadmap de `specs/README.md`. — RF-12
+- [x] Portão.

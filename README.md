@@ -8,13 +8,7 @@
 
 **O Rastrodado é uma página que encontra CPF, CNPJ, e-mail e telefone em planilhas do Excel e CSV: você solta o arquivo e vê em quais colunas estão esses dados e de quantas pessoas são, sem que a planilha saia do seu computador.**
 
-**Use agora:** com o [Node](https://nodejs.org/pt/download) 26 ou mais novo e o Git, rode os comandos abaixo e abra [http://127.0.0.1:8000](http://127.0.0.1:8000) no navegador. Não é preciso instalar mais nada nem criar conta.
-
-```bash
-git clone https://github.com/ryanvmorais/rastrodado.git
-cd rastrodado
-node scripts/servir.mjs
-```
+**Use agora:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). Não é preciso instalar nada nem criar conta. Se preferir rodar a página do seu computador, veja [A partir de um clone](#a-partir-de-um-clone).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-em-planilha-parada.png">
@@ -32,9 +26,9 @@ _Uma análise do começo ao fim na página real, com a planilha de exemplo que e
 
 Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando alguém pergunta o que havia nela, a resposta costuma sair de uma leitura a olho, coluna por coluna: o CPF escrito no meio das observações passa despercebido, a aba oculta vai junto, e ninguém sabe dizer de quantas pessoas eram os dados. Enviar o arquivo a um serviço que faça essa conta é expor os mesmos dados outra vez.
 
-Ele é feito para quem cuida dessas planilhas e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo, antes de enviá-lo ou depois de um envio errado. Abrir a página pede os três comandos acima; usá-la não pede nenhum conhecimento técnico.
+Ele é feito para quem cuida dessas planilhas e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo, antes de enviá-lo ou depois de um envio errado. Usá-lo não pede nenhum conhecimento técnico.
 
-> **Status:** a página funciona, e tudo o que está em "O que ele faz" tem teste. Ela não tem versão numerada: a `main` é a versão atual, e vai ao ar a cada mudança. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** a página está no ar, e tudo o que está em "O que ele faz" tem teste. Ela não tem versão numerada: a `main` é a versão atual, publicada a cada mudança. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -63,7 +57,7 @@ CPF e CNPJ passam pela conta dos dígitos verificadores. Ela não prova que o do
 - **A planilha e o resultado não saem do computador.** A política de segurança da página (CSP) manda o navegador recusar qualquer conexão, envio de formulário e arquivo de outro endereço, também na parte que lê a planilha. Para conferir, abra a página, desligue a internet e analise um arquivo: funciona do mesmo jeito.
 - **Nada fica guardado.** A página não usa cookies nem armazenamento do navegador. Fechou a aba, o resultado some.
 - **Nenhum valor aparece no resultado.** Ele traz posições e contagens. O nome de uma coluna ou aba que contém um dos dados é trocado pela posição.
-- **O arquivo do repositório é o que roda.** São módulos JavaScript sem biblioteca e sem build, que qualquer pessoa pode ler.
+- **O arquivo do repositório é o que roda.** São módulos JavaScript sem biblioteca e sem build, que qualquer pessoa pode ler. Cada deploy compara o que está no ar com o repositório, e você pode [repetir a comparação](#a-partir-de-um-clone).
 - **Nenhuma planilha de verdade no repositório.** Um teste reprova planilha fora de `test/planilhas/` e qualquer CPF ou CNPJ válido que não seja um dos [fictícios do projeto](test/ajudas/ficticios.js).
 
 **O que a hospedagem recebe:** no endereço público, [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/), quem entrega a página é a Cloudflare. Como em todo site, ela recebe o pedido de cada arquivo da página, com o endereço IP de quem a abre. Se um desses pedidos falha na rede ou volta com erro, o navegador pode avisar a Cloudflare, com o endereço pedido e o tipo da falha. Nada disso traz a planilha, o nome dela ou o resultado.
@@ -72,19 +66,36 @@ Cada garantia tem um teste ou uma regra de lint, que rodam no CI a cada mudança
 
 ## Início rápido
 
-1. **Abra a página.** Na pasta do repositório, rode o servidor local, que só atende o seu computador, e abra [http://127.0.0.1:8000](http://127.0.0.1:8000):
-
-   ```bash
-   node scripts/servir.mjs
-   ```
-
-   Se a porta 8000 estiver em uso, escolha outra, como em `node scripts/servir.mjs 8001`.
-
+1. **Abra a página:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/).
 2. **Solte a planilha** em qualquer ponto da página ou use "Escolher planilhas". Pode ser mais de uma: XLSX, XLSM, CSV, TSV ou TXT com colunas separadas. Sem uma à mão, use "Ver com uma planilha de exemplo".
 3. **Leia o resultado:** primeiro o total de pessoas, depois cada aba, com as colunas que têm dados. As linhas citadas são as que você deve revisar.
-4. **Copie o resumo** ou analise outros arquivos. Para encerrar o servidor, use Ctrl+C no terminal.
+4. **Copie o resumo** ou analise outros arquivos.
 
 A página funciona no Chrome 123, no Firefox 120 e no Safari 17.5 ou mais novos, e segue o tema claro ou escuro do sistema.
+
+### A partir de um clone
+
+Com o [Node](https://nodejs.org/pt/download) 26 ou mais novo e o Git, a mesma página roda no seu computador, sem instalar mais nada:
+
+```bash
+# Baixe o repositório
+git clone https://github.com/ryanvmorais/rastrodado.git
+cd rastrodado
+
+# Abra a página em http://127.0.0.1:8000, só neste computador
+node scripts/servir.mjs
+```
+
+Se a porta 8000 estiver em uso, escolha outra, como em `node scripts/servir.mjs 8001`. Para encerrar o servidor, use Ctrl+C no terminal.
+
+O clone serve também para conferir se a página no ar é a do repositório:
+
+```bash
+# Compare cada arquivo do endereço público com o do clone (usa a rede)
+node scripts/conferir-hospedagem.mjs
+```
+
+Atualize o clone antes. Logo depois de uma mudança na `main`, os dois diferem até o deploy dela terminar.
 
 ## Rastrodado e outras ferramentas
 

@@ -1,6 +1,6 @@
 ---
 feature: Hospedagem da página num endereço público, com cabeçalhos de segurança, deploy da main e conferência do que foi publicado
-status: em andamento
+status: concluído
 date: 2026-12-25
 related:
   - 005-hospedagem/requirements.md
@@ -287,3 +287,29 @@ O `robots.txt` permite tudo e aponta o `sitemap.xml`, que lista só a página in
 - **Etapa 4, a medida local do peso, em 2026-12-25:** os 47 arquivos que a página pede ao abrir somam 244 kB, com o texto em brotli de nível 4. Num servidor local em HTTP/2, com `ETag` e os cabeçalhos da plataforma, o Lighthouse conta 274 kB. Em dois sites na mesma plataforma, quase todas as respostas vieram por HTTP/3, com cerca de 930 bytes de cabeçalho cada, ou 870 num 304: para as 81 respostas daqui, a estimativa é de 320 kB. Sem a compressão são 551 kB, e o limite reprova.
 - **Etapa 4, as notas na medida local:** 100 em desempenho, acessibilidade e boas práticas, e 92 em SEO, pelo motivo do ADR-7.
 - **Etapa 4, medir sem `ETag` engana:** o segundo worker baixa o motor de novo, e o peso sobe para 398 kB. A plataforma manda `ETag` e responde 304.
+- **Etapa 5, o primeiro deploy, em 2026-12-25:** passou na primeira tentativa, já com o certificado do domínio novo. O Lighthouse contou de 312 a 315 kB em 81 respostas, quase todas por HTTP/3, contra a estimativa de 320 kB. As notas foram 100 em desempenho, acessibilidade e boas práticas, e 92 em SEO, pelo motivo do ADR-7. O maior elemento apareceu em 0,9 s no celular e em 0,2 s no computador, e nada mudou de lugar.
+- **Etapa 5, o uso no endereço público:** no Chromium, o exemplo, a cópia do resumo, o cancelamento e a análise com a internet desligada funcionam. Nenhum pedido saiu depois de a página abrir, nenhum foi a outra origem, e o console, os cookies e o armazenamento ficaram vazios.
+- **Etapa 5, o endereço alternativo e a prévia:** o `workers.dev` está desligado no painel, na produção e nas versões prévias, e responde 404. A prévia do link foi conferida num serviço que a mostra.
+- **Etapa 5, os dois caminhos de volta:** provados com duas versões que só diferem num comentário da `404.html`. Na plataforma, cada troca de versão valeu em segundos. Depois de cada uma, as regras da conferência aceitaram o commit que estava no ar e recusaram o outro, só pelos bytes da página de erro. Com o revert na `main`, o deploy republicou o estado anterior sem outro passo.
+- **Etapa 5, a conferência de aderência:** o que prova cada requisito. Os testes ficam na raiz de `test/`, menos os `*.navegador.js`, em `test/navegadores/`, e o `html.test.js`, em `test/pagina/`. "A conferência" é o `pnpm hospedagem:conferir`, que roda em cada deploy.
+
+  | Requisito | Onde está a prova                                                                                                                                                                       |
+  | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | RF-01     | `hospedagem.test.js`: só `public/`, num endereço só. A conferência: a página em HTTPS e o `http://` redirecionado. À mão, o endereço alternativo.                                       |
+  | RF-02     | `servir.test.js`: a página de erro, também em subpasta. A conferência: o status 404 e os bytes no endereço público.                                                                     |
+  | RF-03     | `pagina-analise.navegador.js`, nos três navegadores com os cabeçalhos. À mão, no endereço público, com e sem internet.                                                                  |
+  | RF-04     | A conferência: o cache de cada arquivo. `conferir-hospedagem.test.js`: um cache longo reprova.                                                                                          |
+  | RF-05     | `hospedagem.test.js`: cada cabeçalho e a CSP comparada com a da `<meta>`. `pagina.navegador.js`: a página recusada dentro de outro site. A conferência: os cabeçalhos em cada resposta. |
+  | RF-06     | `deploy.test.js`: os gatilhos, a fila e a ponta da `main`. Os deploys da Etapa 5, cada um com o seu commit.                                                                             |
+  | RF-07     | `deploy.test.js`: o ambiente, o único passo com o segredo e a versão fixa. À mão, o alcance do token e o ambiente restrito à `main`.                                                    |
+  | RF-08     | À mão, os dois caminhos de volta, acima.                                                                                                                                                |
+  | RF-09     | `conferir-hospedagem.test.js`: cada defeito que ela acusa, a repetição e o código de saída.                                                                                             |
+  | RF-10     | `deploy.test.js`: os limites e as três medições de cada forma. As medidas do primeiro deploy, acima.                                                                                    |
+  | RF-11     | `html.test.js` e `descoberta.test.js`: o `<head>`, o `robots.txt`, o mapa e o endereço comparado com o `wrangler.json`. À mão, a prévia.                                                |
+  | RF-12     | `readmes.test.js`: as seções dos dois README. O texto deles e o do `SECURITY.md`, por leitura. `deploy.test.js`: só os nomes dos segredos.                                              |
+  | RNF-01    | `pagina-analise.navegador.js`: nenhum pedido depois de abrir. A conferência: nenhum cookie e nenhum byte a mais.                                                                        |
+  | RNF-02    | Por leitura: a plataforma não cobra por arquivo estático, nem o GitHub pelas Actions de um repositório público.                                                                         |
+  | RNF-03    | O `wrangler.json`, o `public/_headers`, o `deploy.yml` e o `scripts/conferir-hospedagem.mjs`.                                                                                           |
+  | RNF-04    | `html.test.js`: a CSP da `<meta>`. `servir.test.js`: a página no servidor local.                                                                                                        |
+  | RNF-05    | Os testes da conferência usam respostas montadas, e os da página, o servidor local.                                                                                                     |
+  | RNF-06    | `deploy.test.js`: as versões exatas e a carência do `npx`, igual à do pnpm.                                                                                                             |

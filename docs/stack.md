@@ -217,7 +217,7 @@ O CI tem o job `qualidade` (o mesmo portão do pre-commit), o job `seguranca` (`
 
 ### Cloudflare Workers Static Assets e `wrangler`
 
-A hospedagem: a Cloudflare entrega a pasta `public/` como está, sem código de servidor. O `wrangler.json` diz o endereço, a pasta e a página de erro, e o `public/_headers`, os cabeçalhos. Quando o CI termina verde na `main`, o `deploy.yml` publica com o `wrangler`, a ferramenta de linha de comando da plataforma, e compara o que está no ar com o repositório. Os segredos `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` ficam no ambiente `producao` do GitHub, restrito à `main`, e entram só no passo que publica. A conferência e a medição rodam em outro job, numa máquina que não recebeu os segredos.
+A hospedagem: a Cloudflare entrega a pasta `public/` como está, sem código de servidor, em [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). O `wrangler.json` diz o endereço, a pasta e a página de erro, e o `public/_headers`, os cabeçalhos. Quando o CI termina verde na `main`, o `deploy.yml` publica com o `wrangler`, a ferramenta de linha de comando da plataforma, e compara o que está no ar com o repositório. Os segredos `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` ficam no ambiente `producao` do GitHub, restrito à `main`, e entram só no passo que publica. A conferência e a medição rodam em outro job, numa máquina que não recebeu os segredos.
 
 A plataforma acrescenta os cabeçalhos `NEL` e `Report-To`: se um pedido à página falha na rede ou volta com erro, o navegador pode avisar a Cloudflare. O aviso não leva nada da planilha, e o porquê de deixá-lo ligado está no ADR-9 da [spec 005](../specs/005-hospedagem/design.md).
 

@@ -8,13 +8,7 @@
 
 **Rastrodado is a page that finds Brazilian personal data in Excel and CSV spreadsheets: you drop the file and see which columns hold CPFs, CNPJs, email addresses and phone numbers, and how many people they belong to, without the spreadsheet leaving your computer.**
 
-**Use it now:** with [Node](https://nodejs.org/en/download) 26 or newer and Git, run the commands below and open [http://127.0.0.1:8000](http://127.0.0.1:8000) in your browser. There is nothing else to install and no account to create. The page itself is in Portuguese.
-
-```bash
-git clone https://github.com/ryanvmorais/rastrodado.git
-cd rastrodado
-node scripts/servir.mjs
-```
+**Use it now:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). There is nothing to install and no account to create. The page itself is in Portuguese. If you would rather run it from your own computer, see [From a clone](#from-a-clone).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-em-planilha-parada.png">
@@ -32,9 +26,9 @@ _An analysis from start to finish on the real page, with the sample spreadsheet 
 
 A spreadsheet of customers, students or suppliers passes through many hands. When someone asks what was in it, the answer usually comes from reading it by eye, column by column: the CPF (the Brazilian individual taxpayer number) written in the middle of the notes goes unnoticed, the hidden sheet goes along, and nobody can say how many people the data belonged to. Sending the file to a service that does the counting exposes the same data all over again.
 
-It is made for people who look after these spreadsheets and for the data protection officer (DPO) who needs to know what was in a file, before sending it or after sending it to the wrong person. Opening the page takes the three commands above; using it takes no technical knowledge.
+It is made for people who look after these spreadsheets and for the data protection officer (DPO) who needs to know what was in a file, before sending it or after sending it to the wrong person. Using it takes no technical knowledge.
 
-> **Status:** the page works, and everything under "What it does" is tested. It has no version number: `main` is the current version, and goes live with every change. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** the page is live, and everything under "What it does" is tested. It has no version number: `main` is the current version, published with every change. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 
@@ -63,7 +57,7 @@ CPFs and CNPJs go through the check-digit calculation. It does not prove that th
 - **The spreadsheet and the result never leave the computer.** The page's security policy (CSP) tells the browser to refuse any connection, form submission and file from another address, including in the part that reads the spreadsheet. To check it yourself, open the page, turn off the internet and analyze a file: it works the same way.
 - **Nothing is stored.** The page uses neither cookies nor browser storage. Close the tab and the result is gone.
 - **No value appears in the result.** It has positions and counts. The name of a column or sheet that contains any of this data is replaced by its position.
-- **The file in the repository is the one that runs.** It is JavaScript modules with no libraries and no build step, which anyone can read.
+- **The file in the repository is the one that runs.** It is JavaScript modules with no libraries and no build step, which anyone can read. Every deploy compares what is live with the repository, and you can [repeat the comparison](#from-a-clone).
 - **No real spreadsheet in the repository.** A test rejects any spreadsheet outside `test/planilhas/` and any valid CPF or CNPJ that is not one of the project's [fictitious numbers](test/ajudas/ficticios.js).
 
 **What the hosting receives:** at the public address, [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/), the page is delivered by Cloudflare. As with any site, it receives the request for each file of the page, with the IP address of whoever opens it. If one of those requests fails on the network or comes back with an error, the browser may report it to Cloudflare, with the requested address and the type of failure. None of this carries the spreadsheet, its name or the result.
@@ -72,19 +66,36 @@ Each guarantee has a test or a lint rule, run in CI on every change. The CSP doe
 
 ## Quick start
 
-1. **Open the page.** In the repository folder, run the local server, which only serves your own computer, and open [http://127.0.0.1:8000](http://127.0.0.1:8000):
-
-   ```bash
-   node scripts/servir.mjs
-   ```
-
-   If port 8000 is in use, choose another one, as in `node scripts/servir.mjs 8001`.
-
+1. **Open the page:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/).
 2. **Drop the spreadsheet** anywhere on the page or use "Escolher planilhas" (choose spreadsheets). It can be more than one: XLSX, XLSM, CSV, TSV or TXT with separated columns. If you do not have one at hand, use "Ver com uma planilha de exemplo" (see it with a sample spreadsheet).
 3. **Read the result:** first the total number of people, then each sheet, with the columns that have data. The rows it lists are the ones you should review.
-4. **Copy the summary** or analyze other files. To stop the server, press Ctrl+C in the terminal.
+4. **Copy the summary** or analyze other files.
 
 The page works in Chrome 123, Firefox 120 and Safari 17.5 or newer, and follows the system's light or dark theme.
+
+### From a clone
+
+With [Node](https://nodejs.org/en/download) 26 or newer and Git, the same page runs on your computer, with nothing else to install:
+
+```bash
+# Download the repository
+git clone https://github.com/ryanvmorais/rastrodado.git
+cd rastrodado
+
+# Open the page at http://127.0.0.1:8000, on this computer only
+node scripts/servir.mjs
+```
+
+If port 8000 is in use, choose another one, as in `node scripts/servir.mjs 8001`. To stop the server, press Ctrl+C in the terminal.
+
+The clone also lets you check that the live page is the one in the repository:
+
+```bash
+# Compare each file at the public address with the one in the clone (uses the network)
+node scripts/conferir-hospedagem.mjs
+```
+
+Update the clone first. Right after a change to `main`, the two differ until its deploy finishes.
 
 ## Rastrodado and other tools
 
