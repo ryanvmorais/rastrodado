@@ -472,6 +472,7 @@ describe("guardas do lint: o comando só lê do disco", () => {
   for (const trecho of [
     "import { close, fstat, open, read } from 'node:fs'; [close, fstat, open, read];",
     "import { realpath, stat } from 'node:fs'; [realpath.native, stat];",
+    "import { lstat, readdir } from 'node:fs'; [lstat, readdir];",
     "import { open } from 'node:fs'; export const f = (a, g) => open(a, 'r', g);",
     "import { stat } from 'node:fs'; export const f = (g) => g(stat);",
     "import { resolve } from 'node:path'; resolve('x');",

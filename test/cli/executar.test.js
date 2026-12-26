@@ -674,11 +674,6 @@ describe("o comando: o que não pôde ser aberto termina em 2", () => {
       erro: "Não encontrei estoque.csv/nada.csv.\n",
     },
     {
-      caso: "uma pasta",
-      caminho: "planilhas",
-      erro: "planilhas é uma pasta, e o comando só analisa arquivos.\n",
-    },
-    {
       // O sistema recusa o caractere nulo num caminho, seja qual for ele: a falha não é a de um
       // arquivo que não existe.
       caso: "o que o sistema não deixa ver",
@@ -687,7 +682,7 @@ describe("o comando: o que não pôde ser aberto termina em 2", () => {
     },
   ]) {
     it(caso, async (t) => {
-      const pasta = gravarArquivos(t, { "estoque.csv": LIMPO, "planilhas/a.csv": LIMPO });
+      const pasta = gravarArquivos(t, { "estoque.csv": LIMPO });
 
       assert.deepEqual(await rodarComando(pasta, [caminho]), { codigo: 2, saida: "", erro });
       // Controle: na mesma pasta, o arquivo que existe termina em 0.
@@ -713,7 +708,9 @@ describe("o comando: o que não pôde ser aberto termina em 2", () => {
 // ---------------------------------------------------------------------------
 
 describe("o comando: o uso errado termina em 2, e nada é analisado", () => {
-  const SEM_CAMINHO = `Indique um arquivo. Exemplo: rastrodado clientes.xlsx\n${VER_AS_OPCOES}\n`;
+  const SEM_CAMINHO = `Indique um arquivo ou uma pasta. Exemplo: rastrodado planilhas/\n${VER_AS_OPCOES}\n`;
+  const SEM_VALOR =
+    "A opção --ignorar precisa de um valor. Veja como usá-la com: rastrodado --ajuda\n";
 
   for (const { caso, argumentos, erro } of [
     { caso: "sem nenhum argumento", argumentos: [], erro: SEM_CAMINHO },
@@ -743,6 +740,26 @@ describe("o comando: o uso errado termina em 2, e nada é analisado", () => {
       caso: "com uma opção desconhecida ao lado da ajuda",
       argumentos: ["--ajuda", "--jsn"],
       erro: `Não conheço a opção --jsn. ${VER_AS_OPCOES}\n`,
+    },
+    {
+      caso: "com o --ignorar no fim, sem o padrão",
+      argumentos: ["estoque.csv", "--ignorar"],
+      erro: SEM_VALOR,
+    },
+    {
+      caso: "com o padrão vazio",
+      argumentos: ["estoque.csv", "--ignorar="],
+      erro: SEM_VALOR,
+    },
+    {
+      caso: "com outra opção no lugar do padrão",
+      argumentos: ["estoque.csv", "--ignorar", "--ajuda"],
+      erro: SEM_VALOR,
+    },
+    {
+      caso: "só com o --ignorar: o padrão não é um caminho",
+      argumentos: ["--ignorar", "estoque.csv"],
+      erro: SEM_CAMINHO,
     },
   ]) {
     it(caso, async (t) => {
@@ -776,8 +793,11 @@ describe("o comando: ajuda e versão", () => {
       assert.ok(saida.startsWith("Rastrodado: diz em quais colunas"));
       // As partes que o RF-13 pede, cada uma por uma linha dela.
       for (const linha of [
-        "Uso: rastrodado [opções] <arquivo>...",
+        "Uso: rastrodado [opções] <arquivo ou pasta>...",
+        "são só contados; indique cada um pelo nome para lê-lo. As pastas .git e node_modules ficam de fora.",
         "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
+        "  --ignorar <padrão>   não lê o que casa com o padrão; pode se repetir",
+        '  "testes/"       terminado em barra, a pasta inteira, em qualquer lugar',
         "  --ajuda, --help      mostra esta ajuda",
         "  --versao, --version  mostra a versão",
         "  0    tudo foi lido, e nada do que foi procurado apareceu",

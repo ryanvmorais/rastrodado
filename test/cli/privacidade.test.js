@@ -104,6 +104,52 @@ describe("o comando: nenhum valor da planilha sai", () => {
     assert.deepEqual(achar([A, NA_PASTA, NO_ARQUIVO], saida + erro), []);
   });
 
+  it("nem do nome de uma subpasta, no resultado e no aviso do que não foi aberto", async (t) => {
+    const pasta = gravarArquivos(t, {
+      "estoque.csv": "Produto;Preço\nLápis;3,90\n",
+      [`lojas/${NA_PASTA}/clientes.csv`]: `CPF\n${A}\n`,
+    });
+
+    const { codigo, saida, erro } = await rodarComando(pasta, [".", `lojas/${NO_ARQUIVO}`]);
+
+    assert.equal(codigo, 2);
+    assert.ok(
+      erro === "Não encontrei lojas/[nome omitido] (arquivo 3 de 3).\n",
+      "a mensagem de erro não é a esperada",
+    );
+    assert.ok(
+      saida.startsWith("lojas/[nome omitido]/clientes.csv (arquivo 2 de 3)\n"),
+      "o caminho saiu errado",
+    );
+    assert.deepEqual(achar([A, NA_PASTA, NO_ARQUIVO], saida + erro), []);
+  });
+
+  it("nem do nome da pasta em que não havia nenhuma planilha", async (t) => {
+    const pasta = gravarArquivos(t, { [`${NA_PASTA}/leia.md`]: "x" });
+
+    const { codigo, saida, erro } = await rodarComando(pasta, [NA_PASTA]);
+
+    assert.deepEqual([codigo, erro], [0, ""]);
+    assert.ok(
+      saida === "Nenhuma planilha encontrada em [nome omitido]. Nada foi analisado.\n",
+      "a mensagem não é a esperada",
+    );
+  });
+
+  it("nem do padrão do --ignorar que não serviu para nada", async (t) => {
+    const pasta = gravarArquivos(t, { "estoque.csv": "Produto;Preço\nLápis;3,90\n" });
+    const argumentos = ["estoque.csv", "--ignorar", `lojas/${NA_OPCAO}*`];
+
+    const { codigo, erro } = await rodarComando(pasta, argumentos);
+
+    assert.equal(codigo, 0);
+    assert.ok(
+      erro ===
+        "Nenhum arquivo casou com --ignorar lojas/[nome omitido]. Confira se ele está escrito certo.\n",
+      "a mensagem de erro não é a esperada",
+    );
+  });
+
   for (const { caso, argumentos, esperado } of [
     {
       caso: "do caminho que não existe",

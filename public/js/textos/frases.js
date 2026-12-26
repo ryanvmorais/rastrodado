@@ -89,7 +89,7 @@ const contar = (quantidade, um, varios) =>
  *   ponto do milhar, como o programa de planilhas o mostra.
  * @returns {string} Os itens, com "e" antes do último.
  */
-const enumerar = (itens) =>
+export const enumerar = (itens) =>
   itens.length === 1 ? String(itens[0]) : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`;
 
 /**
