@@ -17,10 +17,9 @@ import { juntarAnalise } from "../ajudas/juntar-analise.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { montarCnpjs, montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
 import {
-  celulaDeTexto,
   cortarNoMeio,
   estragarParte,
-  montarFolha,
+  montarConteudo,
   montarZip,
   partesComAbas,
 } from "../ajudas/montar-xlsx.js";
@@ -41,27 +40,6 @@ const resumir = async (arquivos) => {
   );
   return escreverResumo(Object.keys(arquivos), itens, conjunto);
 };
-
-/**
- * Monta o conteúdo de uma aba.
- *
- * @param {string[][]} linhas As células de cada linha, a partir da A1.
- * @param {string} [descricao=""] A descrição das colunas, para esconder uma.
- * @returns {string} A folha.
- */
-const montarConteudo = (linhas, descricao = "") =>
-  montarFolha(
-    linhas
-      .map((valores, i) => {
-        const celulas = valores.map((valor, j) =>
-          celulaDeTexto(`${String.fromCharCode(65 + j)}${i + 1}`, valor),
-        );
-        return `<row r="${i + 1}">${celulas.join("")}</row>`;
-      })
-      .join(""),
-    "",
-    descricao,
-  );
 
 /**
  * Completa o texto esperado com o que todo resumo tem.

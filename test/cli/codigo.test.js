@@ -1,0 +1,67 @@
+/**
+ * @file Testes do código de saída nos casos que nenhum arquivo pequeno produz: cada motivo de
+ * recusa e o limite de valores distintos. Os outros são os do `executar.test.js`.
+ */
+
+// @ts-check
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { decidirCodigo } from "../../cli/codigo.js";
+import { analisarUm } from "../ajudas/juntar-analise.js";
+import { montarCpfs } from "../ajudas/montar-documentos.js";
+
+/** @import { MotivoDeRecusa } from "../../public/js/motor/planilha/avisos.js" */
+
+// Uma entrada por motivo: o `tsc` reprova a tabela a que faltar um.
+/** @type {Record<MotivoDeRecusa, 2>} */
+const MOTIVOS = {
+  vazio: 2,
+  "tipo-desconhecido": 2,
+  "xls-antigo": 2,
+  xlsb: 2,
+  ods: 2,
+  "com-senha": 2,
+  html: 2,
+  corrompido: 2,
+  limite: 2,
+  "leitura-interrompida": 2,
+  "falha-interna": 2,
+};
+
+const COM_ACHADO = await analisarUm(new Blob([`CPF\n${montarCpfs(3).join("\n")}\n`]));
+const SEM_ACHADO = await analisarUm(new Blob(["Produto;Preço\nLápis;3,90\n"]));
+
+describe("decidirCodigo", () => {
+  it("controle: sem recusa, é 0 sem achados e 1 com eles", () => {
+    assert.equal(decidirCodigo([SEM_ACHADO], 0), 0);
+    assert.equal(decidirCodigo([COM_ACHADO], 0), 1);
+    assert.equal(decidirCodigo([SEM_ACHADO, COM_ACHADO, SEM_ACHADO], 0), 1);
+  });
+
+  for (const [motivo, codigo] of Object.entries(MOTIVOS)) {
+    it(`é 2 com um arquivo recusado, mesmo entre outros: ${motivo}`, () => {
+      const recusa = {
+        tipo: /** @type {const} */ ("recusa"),
+        arquivo: 1,
+        motivo: /** @type {MotivoDeRecusa} */ (motivo),
+      };
+      assert.equal(decidirCodigo([recusa], 0), codigo);
+      assert.equal(decidirCodigo([COM_ACHADO, recusa, SEM_ACHADO], 0), codigo);
+    });
+  }
+
+  it("é 2 com um caminho que não pôde ser aberto, mesmo com um achado", () => {
+    assert.equal(decidirCodigo([], 1), 2);
+    assert.equal(decidirCodigo([COM_ACHADO], 1), 2);
+  });
+
+  it("com valores distintos demais, continua 1: tudo foi lido, e só a conta é parcial", async () => {
+    const cpfs = montarCpfs(50).join("\n");
+    const item = await analisarUm(new Blob([`CPF\n${cpfs}\n`]), { valoresGuardados: 10 });
+    assert.deepEqual(item.avisos, [{ codigo: "limite-de-distintos" }]);
+
+    assert.equal(decidirCodigo([item], 0), 1);
+  });
+});

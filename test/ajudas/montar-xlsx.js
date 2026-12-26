@@ -315,6 +315,27 @@ export const celulaDeTexto = (endereco, texto) =>
 export const celulaDaLista = (endereco, indice) => `<c r="${endereco}" t="s"><v>${indice}</v></c>`;
 
 /**
+ * Monta o conteúdo de uma aba.
+ *
+ * @param {string[][]} linhas As células de cada linha, a partir da A1.
+ * @param {string} [descricao=""] A descrição das colunas, para esconder uma.
+ * @returns {string} A folha.
+ */
+export const montarConteudo = (linhas, descricao = "") =>
+  montarFolha(
+    linhas
+      .map((valores, i) => {
+        const celulas = valores.map((valor, j) =>
+          celulaDeTexto(`${String.fromCharCode(65 + j)}${i + 1}`, valor),
+        );
+        return `<row r="${i + 1}">${celulas.join("")}</row>`;
+      })
+      .join(""),
+    "",
+    descricao,
+  );
+
+/**
  * @typedef {object} RelacaoMontada
  * @property {string} tipo O nome do tipo, como `drawing`, ou o endereço inteiro, se não é um dos
  *   comuns do Office.

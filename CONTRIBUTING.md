@@ -72,7 +72,7 @@ O caminho é o de costume: faça um fork, crie uma branch, faça os commits e ab
 
 ## Mudando uma guarda do lint
 
-O ESLint recusa, em `public/`, conexão de rede, armazenamento no navegador, console, HTML montado a partir de texto e a ida a outro endereço pelo código, e só aceita `Worker` no `leitura.js`; em `public/js/motor/` e em `public/js/textos/`, recusa também o que só existe na tela ou no Node. São as garantias do projeto. Um comentário `eslint-disable` não as desliga: liberar uma delas é mudar o [eslint.config.mjs](eslint.config.mjs) numa spec, com o motivo. Regra nova entra com um caso que falha e um que passa em `test/guardas-lint.test.js`.
+O ESLint recusa, em `public/`, conexão de rede, armazenamento no navegador, console, HTML montado a partir de texto e a ida a outro endereço pelo código, e só aceita `Worker` no `leitura.js`; em `public/js/motor/` e em `public/js/textos/`, recusa também o que só existe na tela ou no Node. Em `cli/`, recusa a rede, o console, a gravação em disco e os módulos do Node fora de uma lista curta. São as garantias do projeto. Um comentário `eslint-disable` não as desliga: liberar uma delas é mudar o [eslint.config.mjs](eslint.config.mjs) numa spec, com o motivo. Regra nova entra com um caso que falha e um que passa em `test/guardas-lint.test.js`.
 
 O lint vê só o uso direto. Um envio que ele não vê, a CSP do `index.html` e do `404.html` barra no navegador, também dentro do worker que lê a planilha. A ida a outro endereço ela não barra: só o lint e os testes nos navegadores a conferem. Afrouxar uma diretiva dela segue a mesma regra do lint, e o `test/pagina/html.test.js` muda junto.
 

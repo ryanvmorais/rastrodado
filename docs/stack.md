@@ -124,7 +124,7 @@ A planilha é lida num worker, fora da tela, que continua respondendo. A página
 
 ### Node 26 e `node:test`
 
-O Node roda as ferramentas e os testes. O executor nativo (`node --test`) não pede instalação. O `engines` do `package.json` pede o Node 26 ou mais novo, a linha LTS mais recente, e o CI usa a mesma.
+O Node roda as ferramentas e os testes. O executor nativo (`node --test`) não pede instalação. O `devEngines` do `package.json` pede o Node 26 ou mais novo, a linha LTS mais recente, a quem desenvolve, e o CI usa a mesma. O `engines` é o da linha de comando, que aceita também o 24: o job `cli` a testa nas duas versões.
 
 **Por que este:** vem com o Node e roda os módulos ES sem configuração. Alternativas descartadas: Vitest e Jest, que trariam uma árvore grande de dependências. Trade-off: menos recursos de relatório e de mock.
 
