@@ -1,9 +1,9 @@
 /**
- * @file Escreve o texto de "Copiar resumo".
+ * @file Escreve o texto de "Copiar resumo" e as partes dele.
  *
- * Sai dos mesmos itens e das mesmas frases da tela, e não toca nela. Ele vai para um e-mail ou um
- * chamado: nenhum valor da planilha está nos itens, e o nome de um arquivo que traga um dado dá
- * lugar à posição.
+ * Sai dos mesmos itens e das mesmas frases da tela, e não toca nela. As partes são exportadas para
+ * quem monta outro texto com o mesmo resultado. O resumo vai para um e-mail ou um chamado: nenhum
+ * valor da planilha está nos itens, e o nome de um arquivo que traga um dado dá lugar à posição.
  */
 
 // @ts-check
@@ -35,6 +35,7 @@ import { escreverArquivo, prepararNome } from "./nomes-de-fora.js";
 
 /** @import { ColunaAnalisada, ItemConjunto } from "../motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo, TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
+/** @import { Leitor } from "./frases.js" */
 
 // ---------------------------------------------------------------------------
 // AS PARTES DO TEXTO
@@ -57,7 +58,7 @@ const escreverColuna = (coluna) =>
  * @param {ItemConjunto} conjunto O total deles.
  * @returns {string[]} As linhas.
  */
-const escreverConta = (itens, { pessoas }) => {
+export const escreverConta = (itens, { pessoas }) => {
   const { base, total } = pessoas;
   if (base !== null && total !== null) {
     const linhas = [`${fraseDoTotal(total)}, ${fraseDaBase(base, total)}.`];
@@ -109,20 +110,29 @@ const escreverAba = (tabela) => {
  *
  * @param {ItemDeArquivo} item O resultado dele.
  * @param {boolean} entreOutros Se há mais arquivos: com um só, a conta dele já é a do começo.
+ * @param {Leitor} [leitor] Quem leu; sem ele, a página.
  * @returns {string[]} As linhas, sem a do nome.
  */
-const escreverItem = (item, entreOutros) => {
+export const escreverItem = (item, entreOutros, leitor) => {
   if (item.tipo === "recusa") {
-    const { motivo, oQueFazer } = fraseDaRecusa(item.motivo);
+    const { motivo, oQueFazer } = fraseDaRecusa(item.motivo, leitor);
     return [`Não foi lido. ${motivo} ${oQueFazer}`];
   }
   return [
-    ...frasesDoQueFaltou(item).map(({ trechos }) => `- Faltou ler: ${juntarTrechos(trechos)}`),
+    ...frasesDoQueFaltou(item, leitor).map(
+      ({ trechos }) => `- Faltou ler: ${juntarTrechos(trechos)}`,
+    ),
     ...(entreOutros || juntarAchados(item).length === 0 ? [`- ${fraseDoArquivo(item)}`] : []),
     ...item.tabelas.flatMap(escreverAba),
     ...frasesSemPerda(item.avisos, null).map(({ trechos }) => `- Aviso: ${juntarTrechos(trechos)}`),
   ];
 };
+
+// O que a análise procura e o que ela não procura: sem isso, "nenhum" passaria por "nada pessoal".
+export const O_QUE_FOI_PROCURADO = [
+  "Procurados: CPF, CNPJ, e-mail e telefone.",
+  "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
+];
 
 // ---------------------------------------------------------------------------
 // O RESUMO
@@ -150,6 +160,5 @@ export const escreverResumo = (nomes, itens, conjunto, exemplo = false) =>
       ...escreverItem(item, itens.length > 1),
     ]),
     "",
-    "Procurados: CPF, CNPJ, e-mail e telefone.",
-    "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
+    ...O_QUE_FOI_PROCURADO,
   ].join("\n");

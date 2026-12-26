@@ -11,7 +11,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
-import { escreverResumo } from "../../public/js/pagina/resumo.js";
+import { COMANDO } from "../../public/js/textos/frases.js";
+import { escreverItem, escreverResumo } from "../../public/js/textos/resumo.js";
 import { juntarAnalise } from "../ajudas/juntar-analise.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { montarCnpjs, montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
@@ -277,6 +278,31 @@ describe("escreverResumo: vários arquivos", () => {
     const resumo = await resumir({ "estoque.csv": "Produto;Preço\nLápis;3,90\n", "vazia.csv": "" });
     const [, , conta] = resumo.split("\n");
     assert.equal(conta, "Nenhum CPF, CNPJ, e-mail ou telefone na parte lida.");
+  });
+});
+
+describe("escreverItem: quando quem fala é o comando", () => {
+  it("diz o comando na recusa", async () => {
+    const { itens } = await juntarAnalise([new Blob([""])]);
+    const [item] = itens;
+    assert.ok(item?.tipo === "recusa");
+    assert.deepEqual(escreverItem({ ...item, motivo: "falha-interna" }, true, COMANDO), [
+      "Não foi lido. O comando teve um erro ao ler este arquivo. Tente de novo. Se o erro continuar, avise pelo código-fonte, sem anexar a planilha.",
+    ]);
+  });
+
+  it("diz o comando no que faltou ler", async () => {
+    const { itens } = await juntarAnalise([new Blob([`CPF\n${A}\n`])]);
+    const [item] = itens;
+    assert.ok(item?.tipo === "planilha");
+    const comFalta = {
+      ...item,
+      avisos: [{ codigo: /** @type {const} */ ("limite-de-distintos") }],
+    };
+    assert.equal(
+      escreverItem(comFalta, true, COMANDO)[0],
+      "- Faltou ler: Há mais valores diferentes do que o comando consegue guardar.",
+    );
   });
 });
 

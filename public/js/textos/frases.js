@@ -1,8 +1,9 @@
 /**
  * @file O que o motor diz em códigos e contagens, em português.
  *
- * Recebe dados e devolve texto, sem tocar na tela: as mesmas frases servem à página e ao resumo.
- * Cada tabela é tipada pelos códigos do motor, e o `tsc` reprova um código sem frase.
+ * Recebe dados e devolve texto, sem tocar na tela: as mesmas frases servem à página, ao resumo e a
+ * quem mais usar o motor. As que citam quem leu a planilha recebem um `Leitor`. Cada tabela é
+ * tipada pelos códigos do motor, e o `tsc` reprova um código sem frase.
  */
 
 // @ts-check
@@ -20,6 +21,35 @@ import { prepararNome } from "./nomes-de-fora.js";
 /** @import { Base, Pessoas } from "../motor/analise/pessoas.js" */
 /** @import { CodigoDeFalha, Conteudo, MotivoDeRecusa } from "../motor/planilha/avisos.js" */
 /** @import { OrigemDaCopia, OutroTipoDeAba } from "../motor/planilha/avisos.js" */
+
+// ---------------------------------------------------------------------------
+// QUEM FALA
+// ---------------------------------------------------------------------------
+
+/**
+ * Quem leu a planilha, para as frases que o citam. Os três vão no meio de uma frase.
+ *
+ * @typedef {object} Leitor
+ * @property {string} nome O nome, com o artigo.
+ * @property {string} pronome O pronome que o retoma.
+ * @property {string} quemLeODisco Quem entrega a ele os bytes do arquivo, com o artigo.
+ */
+
+// O padrão de todas as frases: a página não precisa dizer quem é.
+/** @type {Readonly<Leitor>} */
+const PAGINA = { nome: "a página", pronome: "ela", quemLeODisco: "o navegador" };
+
+// O da linha de comando. Mora ao lado do da página para os dois mudarem juntos.
+/** @type {Readonly<Leitor>} */
+export const COMANDO = { nome: "o comando", pronome: "ele", quemLeODisco: "o sistema" };
+
+/**
+ * Põe a maiúscula do começo de uma frase.
+ *
+ * @param {string} texto O texto, com pelo menos uma letra.
+ * @returns {string} O texto, só com a primeira letra mudada.
+ */
+const comMaiuscula = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1);
 
 // ---------------------------------------------------------------------------
 // PEÇAS DAS FRASES
@@ -377,24 +407,28 @@ export const fraseForaDaTabela = (achados) => {
 const SALVAR_COMO_XLSX =
   "Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.";
 
-/** @type {Readonly<Record<MotivoDeRecusa, FraseDaRecusa>>} */
-const RECUSAS = {
+/**
+ * Monta a frase de cada recusa.
+ *
+ * @param {Leitor} leitor Quem leu.
+ * @returns {Readonly<Record<MotivoDeRecusa, FraseDaRecusa>>} Uma frase por motivo.
+ */
+const montarRecusas = ({ nome, pronome, quemLeODisco }) => ({
   vazio: { motivo: "O arquivo está vazio.", oQueFazer: "Confira se é o arquivo certo." },
   "tipo-desconhecido": {
-    motivo: "Este arquivo não é uma planilha que a página leia.",
-    oQueFazer:
-      "Ela lê XLSX, XLSM, CSV, TSV e TXT. Se ele abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.",
+    motivo: `Este arquivo não é uma planilha que ${nome} leia.`,
+    oQueFazer: `${comMaiuscula(pronome)} lê XLSX, XLSM, CSV, TSV e TXT. Se o arquivo abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.`,
   },
   "xls-antigo": {
-    motivo: "Este é o formato antigo do Excel, que a página não lê.",
+    motivo: `Este é o formato antigo do Excel, que ${nome} não lê.`,
     oQueFazer: SALVAR_COMO_XLSX,
   },
   xlsb: {
-    motivo: "Este é o formato XLSB do Excel, que a página não lê.",
+    motivo: `Este é o formato XLSB do Excel, que ${nome} não lê.`,
     oQueFazer: SALVAR_COMO_XLSX,
   },
   ods: {
-    motivo: "Este é o formato ODS, do LibreOffice, que a página não lê.",
+    motivo: `Este é o formato ODS, do LibreOffice, que ${nome} não lê.`,
     oQueFazer: SALVAR_COMO_XLSX,
   },
   "com-senha": {
@@ -412,27 +446,28 @@ const RECUSAS = {
       "Baixe ou copie o arquivo de novo. Se ele abre no Excel, salve uma cópia e analise a cópia.",
   },
   limite: {
-    motivo: "O arquivo passa do tamanho que a página consegue ler.",
+    motivo: `O arquivo passa do tamanho que ${nome} consegue ler.`,
     oQueFazer: "Divida a planilha em arquivos menores e analise todos juntos.",
   },
   "leitura-interrompida": {
-    motivo: "O navegador não conseguiu ler o arquivo até o fim.",
+    motivo: `${comMaiuscula(quemLeODisco)} não conseguiu ler o arquivo até o fim.`,
     oQueFazer: "Veja se ele foi movido, apagado ou alterado e tente de novo.",
   },
   "falha-interna": {
-    motivo: "A página teve um erro ao ler este arquivo.",
+    motivo: `${comMaiuscula(nome)} teve um erro ao ler este arquivo.`,
     oQueFazer:
       "Tente de novo. Se o erro continuar, avise pelo código-fonte, sem anexar a planilha.",
   },
-};
+});
 
 /**
  * Explica por que um arquivo não foi lido.
  *
  * @param {MotivoDeRecusa} motivo O motivo.
+ * @param {Leitor} [leitor=PAGINA] Quem leu.
  * @returns {FraseDaRecusa} O que houve e o que fazer.
  */
-export const fraseDaRecusa = (motivo) => RECUSAS[motivo];
+export const fraseDaRecusa = (motivo, leitor = PAGINA) => montarRecusas(leitor)[motivo];
 
 // ---------------------------------------------------------------------------
 // OS AVISOS
@@ -488,26 +523,34 @@ const faltou = (...trechos) => ({ falta: true, trechos });
  */
 const nadaSePerdeu = (texto) => ({ falta: false, trechos: [texto] });
 
-const GRANDE_DEMAIS = "porque passa do tamanho que a página consegue ler";
+/**
+ * Explica por que uma parte grande não foi lida.
+ *
+ * @param {Leitor} leitor Quem leu.
+ * @returns {string} O motivo, para o fim de uma frase.
+ */
+const grandeDemais = ({ nome }) => `porque passa do tamanho que ${nome} consegue ler`;
 
 /**
- * O fim da frase de cada aba que não foi lida, e se com ela faltou algo: a que não é uma planilha
- * não tinha dados para perder.
+ * Monta o fim da frase de cada aba que não foi lida, e diz se com ela faltou algo: a que não é uma
+ * planilha não tinha dados para perder.
  *
- * @type {Readonly<Record<CodigoDeFalha | OutroTipoDeAba, { falta: boolean, fim: string }>>}
+ * @param {Leitor} leitor Quem leu.
+ * @returns {Readonly<Record<CodigoDeFalha | OutroTipoDeAba, { falta: boolean, fim: string }>>} Um
+ *   fim por motivo.
  */
-const ABAS_NAO_LIDAS = {
-  limite: { falta: true, fim: `não foi lida, ${GRANDE_DEMAIS}.` },
+const montarAbasNaoLidas = (leitor) => ({
+  limite: { falta: true, fim: `não foi lida, ${grandeDemais(leitor)}.` },
   "parte-corrompida": { falta: true, fim: "não foi lida, porque está danificada." },
   "leitura-interrompida": {
     falta: true,
-    fim: "não foi lida, porque o navegador parou de ler o arquivo antes do fim.",
+    fim: `não foi lida, porque ${leitor.quemLeODisco} parou de ler o arquivo antes do fim.`,
   },
-  "falha-interna": { falta: true, fim: "não foi lida, porque a página teve um erro." },
+  "falha-interna": { falta: true, fim: `não foi lida, porque ${leitor.nome} teve um erro.` },
   grafico: { falta: false, fim: "é só um gráfico e não tem células para ler." },
   macro: { falta: false, fim: "guarda comandos do Excel, e não dados. Ela não foi lida." },
   dialogo: { falta: false, fim: "guarda comandos do Excel, e não dados. Ela não foi lida." },
-};
+});
 
 /** @type {Readonly<Record<Conteudo, { nome: string, feminino: boolean }>>} */
 const CONTEUDOS = {
@@ -525,25 +568,31 @@ const ORIGENS = {
 
 /**
  * Uma frase por código. O segundo parâmetro é a aba ou a planilha, sem o artigo: as duas palavras
- * são femininas, e a mesma frase serve às duas.
+ * são femininas, e a mesma frase serve às duas. O terceiro é quem leu, e só as frases em que falta
+ * uma parte o citam.
  *
  * @type {{ readonly [Codigo in AvisoDoMotor["codigo"]]:
- *   (aviso: AvisoCom<Codigo>, lugar: Trecho[]) => FraseDoAviso }}
+ *   (aviso: AvisoCom<Codigo>, lugar: Trecho[], leitor: Leitor) => FraseDoAviso }}
  */
 const AVISOS = {
   // --- Falta uma parte ---
   // A tela mostra estas junto do total, longe da aba: cada uma diz de qual aba fala.
-  limite: (_, lugar) => faltou("A ", ...lugar, ` não foi lida até o fim, ${GRANDE_DEMAIS}.`),
+  limite: (_, lugar, leitor) =>
+    faltou("A ", ...lugar, ` não foi lida até o fim, ${grandeDemais(leitor)}.`),
   "parte-corrompida": (_, lugar) =>
     faltou("Uma parte da ", ...lugar, " está danificada e não foi lida."),
-  "leitura-interrompida": (_, lugar) =>
+  "leitura-interrompida": (_, lugar, { quemLeODisco }) =>
     faltou(
-      "O navegador parou de ler a ",
+      `${comMaiuscula(quemLeODisco)} parou de ler a `,
       ...lugar,
       " antes do fim. Veja se o arquivo foi movido, apagado ou alterado e tente de novo.",
     ),
-  "falha-interna": (_, lugar) =>
-    faltou("A página teve um erro e não leu a ", ...lugar, " até o fim. Tente de novo."),
+  "falha-interna": (_, lugar, { nome }) =>
+    faltou(
+      `${comMaiuscula(nome)} teve um erro e não leu a `,
+      ...lugar,
+      " até o fim. Tente de novo.",
+    ),
   "texto-ausente": ({ quantidade }, lugar) =>
     faltou(
       `${contar(quantidade, "célula", "células")} da `,
@@ -556,12 +605,12 @@ const AVISOS = {
       ...lugar,
       ` ${quantidade === 1 ? "tem" : "têm"} texto longo demais, e só o começo foi lido.`,
     ),
-  "limite-de-distintos": () =>
-    faltou("Há mais valores diferentes do que a página consegue guardar."),
+  "limite-de-distintos": (_, _lugar, { nome }) =>
+    faltou(`Há mais valores diferentes do que ${nome} consegue guardar.`),
 
   // --- Depende do motivo ---
-  "aba-nao-lida": ({ aba, motivo }) => {
-    const { falta, fim } = ABAS_NAO_LIDAS[motivo];
+  "aba-nao-lida": ({ aba, motivo }, _, leitor) => {
+    const { falta, fim } = montarAbasNaoLidas(leitor)[motivo];
     return { falta, trechos: [`A aba ${aba} ${fim}`] };
   },
 
@@ -632,14 +681,16 @@ export const lugarDaTabela = (tabela) => {
  * @param {AvisoDoMotor} aviso O aviso.
  * @param {Identificacao | null} tabela A tabela a que ele pertence; `null` se é do arquivo ou do
  *   conjunto.
+ * @param {Leitor} [leitor=PAGINA] Quem leu.
  * @returns {FraseDoAviso} A frase, e se falta uma parte da planilha.
  */
-export const fraseDoAviso = (aviso, tabela) => {
+export const fraseDoAviso = (aviso, tabela, leitor = PAGINA) => {
   // O TypeScript não liga o código do aviso à função dele; a tipagem da tabela já garantiu o par.
-  const escrever = /** @type {(aviso: AvisoDoMotor, lugar: Trecho[]) => FraseDoAviso} */ (
-    AVISOS[aviso.codigo]
-  );
-  return escrever(aviso, lugarDaTabela(tabela));
+  const escrever =
+    /** @type {(aviso: AvisoDoMotor, lugar: Trecho[], leitor: Leitor) => FraseDoAviso} */ (
+      AVISOS[aviso.codigo]
+    );
+  return escrever(aviso, lugarDaTabela(tabela), leitor);
 };
 
 // ---------------------------------------------------------------------------
@@ -652,7 +703,7 @@ const CABECALHO_INCERTO = nadaSePerdeu(
 );
 
 /**
- * Explica os avisos em que nada se perdeu.
+ * Explica os avisos em que nada se perdeu. Nenhuma destas frases cita quem leu.
  *
  * @param {readonly AvisoDoMotor[]} avisos Os avisos, com ou sem perda.
  * @param {TabelaAnalisada | null} tabela A tabela deles; `null` se são do arquivo.
@@ -669,12 +720,15 @@ export const frasesSemPerda = (avisos, tabela) => {
  * Explica o que faltou ler num arquivo.
  *
  * @param {Pick<ItemPlanilha, "tabelas" | "avisos">} item O resultado.
+ * @param {Leitor} [leitor=PAGINA] Quem leu.
  * @returns {FraseDoAviso[]} As frases, as das abas primeiro; vazia se ele foi lido inteiro.
  */
-export const frasesDoQueFaltou = ({ tabelas, avisos }) =>
+export const frasesDoQueFaltou = ({ tabelas, avisos }, leitor = PAGINA) =>
   [
-    ...tabelas.flatMap((tabela) => tabela.avisos.map((aviso) => fraseDoAviso(aviso, tabela))),
-    ...avisos.map((aviso) => fraseDoAviso(aviso, null)),
+    ...tabelas.flatMap((tabela) =>
+      tabela.avisos.map((aviso) => fraseDoAviso(aviso, tabela, leitor)),
+    ),
+    ...avisos.map((aviso) => fraseDoAviso(aviso, null, leitor)),
   ].filter(({ falta }) => falta);
 
 /**

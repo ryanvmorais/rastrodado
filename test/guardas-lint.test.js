@@ -16,11 +16,12 @@ import { ESLint } from "eslint";
 
 const eslint = new ESLint({ cwd: fileURLToPath(new URL("..", import.meta.url)) });
 
-// Um caminho para cada conjunto de regras: a página, o arquivo dela que cria o worker, o motor e o
-// código que roda no Node.
+// Um caminho para cada conjunto de regras: a página, o arquivo dela que cria o worker, o motor, os
+// textos e o código que roda no Node.
 const ARQUIVO_SITE = "public/js/exemplo.js";
 const ARQUIVO_LEITURA = "public/js/pagina/leitura.js";
 const ARQUIVO_MOTOR = "public/js/motor/exemplo.js";
+const ARQUIVO_TEXTOS = "public/js/textos/exemplo.js";
 const ARQUIVO_TESTE = "test/exemplo.test.js";
 
 // O trecho entra depois de uma linha de comentário: a linha 1 poderia sair por acaso.
@@ -28,6 +29,12 @@ const LINHA_DO_TRECHO = 2;
 
 // A severidade que faz o `pnpm lint` falhar; um aviso (1) deixaria passar.
 const ERRO = 2;
+
+// Rodam no navegador e no Node, e recusam o que é só de um dos dois.
+const SEM_TELA = /** @type {const} */ ([
+  ["no motor", ARQUIVO_MOTOR],
+  ["nos textos", ARQUIVO_TEXTOS],
+]);
 
 /**
  * Passa um trecho pelo lint do repositório.
@@ -69,8 +76,8 @@ const recusados = (regra, dica, trechos) => trechos.map((trecho) => ({ trecho, r
 
 // ---------------------------------------------------------------------------
 // O QUE O SITE INTEIRO RECUSA
-// Um caso por nome proibido. O motor recusa os mesmos: o bloco dele substitui as opções das
-// regras, e um nome esquecido ali só apareceria nestes casos.
+// Um caso por nome proibido. O motor e os textos recusam os mesmos: o bloco deles substitui as
+// opções das regras, e um nome esquecido ali só apareceria nestes casos.
 // ---------------------------------------------------------------------------
 
 const REDE = [
@@ -208,15 +215,17 @@ for (const [grupo, casos] of /** @type {const} */ ([
         assert.match(mensagens[0]?.message ?? "", dica);
       });
 
-      it(`no motor, recusa: ${trecho}`, async () => {
-        // No motor o mesmo trecho pode cair também noutra guarda (`document` é desconhecido lá):
-        // confere só a regra do caso, pela mensagem dela.
-        const mensagens = (await lintar(trecho, ARQUIVO_MOTOR)).filter(
-          (m) => m.ruleId === regra && dica.test(m.message),
-        );
+      for (const [lugar, caminho] of SEM_TELA) {
+        it(`${lugar}, recusa: ${trecho}`, async () => {
+          // Ali o mesmo trecho pode cair também noutra guarda (`document` é desconhecido): confere
+          // só a regra do caso, pela mensagem dela.
+          const mensagens = (await lintar(trecho, caminho)).filter(
+            (m) => m.ruleId === regra && dica.test(m.message),
+          );
 
-        assert.deepEqual(resumir(mensagens), [[regra, LINHA_DO_TRECHO, ERRO]]);
-      });
+          assert.deepEqual(resumir(mensagens), [[regra, LINHA_DO_TRECHO, ERRO]]);
+        });
+      }
     }
   });
 }
@@ -240,41 +249,46 @@ describe("guardas do lint: pelo objeto global da página", () => {
 });
 
 // ---------------------------------------------------------------------------
-// O QUE SÓ O MOTOR RECUSA
+// O QUE SÓ O MOTOR E OS TEXTOS RECUSAM
 // ---------------------------------------------------------------------------
 
-describe("guardas do lint: o motor isolado (RF-07)", () => {
-  for (const nome of ["document", "window", "navigator", "process", "Buffer"]) {
-    for (const uso of [nome, `globalThis.${nome}`]) {
-      it(`recusa ${uso}`, async () => {
-        const mensagens = await lintar(`export const f = () => ${uso};`, ARQUIVO_MOTOR);
+describe("guardas do lint: o motor (RF-07) e os textos (ADR-2 da spec 007) isolados", () => {
+  for (const [lugar, caminho] of SEM_TELA) {
+    for (const nome of ["document", "window", "navigator", "process", "Buffer"]) {
+      for (const uso of [nome, `globalThis.${nome}`]) {
+        it(`${lugar}, recusa ${uso}`, async () => {
+          const mensagens = await lintar(`export const f = () => ${uso};`, caminho);
 
-        const daLista = mensagens.filter((m) => m.ruleId === "no-restricted-globals");
-        assert.deepEqual(resumir(daLista), [["no-restricted-globals", LINHA_DO_TRECHO, ERRO]]);
-        assert.match(daLista[0]?.message ?? "", /igual no navegador e no Node/);
+          const daLista = mensagens.filter((m) => m.ruleId === "no-restricted-globals");
+          assert.deepEqual(resumir(daLista), [["no-restricted-globals", LINHA_DO_TRECHO, ERRO]]);
+          assert.match(daLista[0]?.message ?? "", /igual no navegador e no Node/);
+        });
+      }
+    }
+
+    // O que existe só na página ou só no Node e não está em lista nenhuma.
+    for (const nome of ["alert", "HTMLElement", "setImmediate", "require"]) {
+      it(`${lugar}, não conhece ${nome}`, async () => {
+        assert.deepEqual(resumir(await lintar(`export const f = () => ${nome};`, caminho)), [
+          ["no-undef", LINHA_DO_TRECHO, ERRO],
+        ]);
       });
     }
   }
 
-  // O que existe só na página ou só no Node e não está em lista nenhuma.
-  for (const nome of ["alert", "HTMLElement", "setImmediate", "require"]) {
-    it(`não conhece ${nome}`, async () => {
-      assert.deepEqual(resumir(await lintar(`export const f = () => ${nome};`, ARQUIVO_MOTOR)), [
-        ["no-undef", LINHA_DO_TRECHO, ERRO],
-      ]);
-    });
-  }
-
-  for (const [caminho, origem] of /** @type {const} */ ([
-    [ARQUIVO_MOTOR, "../tela.js"],
-    [ARQUIVO_MOTOR, "../motor-antigo/a.js"],
-    ["public/js/motor/leitores/exemplo.js", "../../tela.js"],
+  for (const [caminho, origem, raiz] of /** @type {const} */ ([
+    [ARQUIVO_MOTOR, "../tela.js", "public/js/motor"],
+    [ARQUIVO_MOTOR, "../motor-antigo/a.js", "public/js/motor"],
+    [ARQUIVO_MOTOR, "../textos/frases.js", "public/js/motor"],
+    ["public/js/motor/leitores/exemplo.js", "../../tela.js", "public/js/motor"],
+    [ARQUIVO_TEXTOS, "../../inicio.js", "public/js"],
+    [ARQUIVO_TEXTOS, "../../../cli/a.js", "public/js"],
   ])) {
     it(`em ${caminho}, recusa o import de ${origem}`, async () => {
       const mensagens = await lintar(`import '${origem}';`, caminho);
 
       assert.deepEqual(resumir(mensagens), [["local/importar-so-de", LINHA_DO_TRECHO, ERRO]]);
-      assert.match(mensagens[0]?.message ?? "", /^Importe só módulos de public\/js\/motor\/,/);
+      assert.ok(mensagens[0]?.message.startsWith(`Importe só módulos de ${raiz}/,`));
     });
   }
 });
@@ -312,17 +326,21 @@ describe("guardas do lint: o que a página pode usar", () => {
   }
 });
 
-describe("guardas do lint: o que o motor pode usar (RF-07)", () => {
-  for (const nome of ["Blob", "TextDecoder", "DecompressionStream"]) {
-    it(`aceita ${nome}, que existe no navegador e no Node`, async () => {
-      assert.deepEqual(await lintar(`export const f = () => ${nome};`, ARQUIVO_MOTOR), []);
-    });
+describe("guardas do lint: o que o motor e os textos podem usar (RF-07)", () => {
+  for (const [lugar, caminho] of SEM_TELA) {
+    for (const nome of ["Blob", "TextDecoder", "DecompressionStream", "Intl"]) {
+      it(`${lugar}, aceita ${nome}, que existe no navegador e no Node`, async () => {
+        assert.deepEqual(await lintar(`export const f = () => ${nome};`, caminho), []);
+      });
+    }
   }
 
   for (const [caminho, origem] of /** @type {const} */ ([
     [ARQUIVO_MOTOR, "./digitos.js"],
     [ARQUIVO_MOTOR, "./leitores/csv.js"],
     ["public/js/motor/leitores/exemplo.js", "../digitos.js"],
+    [ARQUIVO_TEXTOS, "./frases.js"],
+    [ARQUIVO_TEXTOS, "../motor/digitos.js"],
   ])) {
     it(`em ${caminho}, aceita o import de ${origem}`, async () => {
       assert.deepEqual(await lintar(`import '${origem}';`, caminho), []);
@@ -398,7 +416,7 @@ describe("guardas do lint: alcance", () => {
     }
   }
 
-  for (const caminho of [ARQUIVO_SITE, ARQUIVO_MOTOR]) {
+  for (const caminho of [ARQUIVO_SITE, ARQUIVO_MOTOR, ARQUIVO_TEXTOS]) {
     it(`em ${caminho}, um comentário não desliga a guarda`, async () => {
       const mensagens = await lintar("fetch('/x'); // eslint-disable-line", caminho);
 

@@ -14,7 +14,7 @@ import { describe, it } from "node:test";
 
 import { lerPlanilha } from "../../public/js/motor/planilha/ler-planilha.js";
 import { montarExemplo } from "../../public/js/pagina/exemplo.js";
-import { fraseDoTotal, letraDaColuna, nomeDoTipo } from "../../public/js/pagina/frases.js";
+import { fraseDoTotal, letraDaColuna, nomeDoTipo } from "../../public/js/textos/frases.js";
 import { analisarUm } from "../ajudas/juntar-analise.js";
 import { juntarEventos } from "../ajudas/juntar-eventos.js";
 import { conferirComOSegundo, foiLidoInteiro } from "../ajudas/segundo-leitor.js";

@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { prepararNome } from "../../public/js/pagina/nomes-de-fora.js";
+import { limparNome, prepararNome } from "../../public/js/textos/nomes-de-fora.js";
 
 // Escrito à mão, e não importado: mudar o corte tem de derrubar o teste.
 const MAIOR_NOME = 120;
@@ -75,6 +75,13 @@ describe("prepararNome: os caracteres de controle", () => {
 
   it("fica vazio se não sobra nada", () => {
     assert.equal(prepararNome(`${DE_TRAS_PARA_FRENTE}\n `), "");
+  });
+});
+
+describe("limparNome", () => {
+  it("tira o mesmo que o prepararNome, mas não corta", () => {
+    const longo = "a".repeat(5 * MAIOR_NOME);
+    assert.equal(limparNome(`\n${longo}${DE_TRAS_PARA_FRENTE}\u{1B}\tfim `), `${longo} fim`);
   });
 });
 

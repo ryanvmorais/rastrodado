@@ -389,3 +389,7 @@ Todos os arquivos dos testes são montados na hora, numa pasta temporária, com 
 - Tempo e memória com 100 mil e com 1 milhão de linhas, no Node 24 e no 26.
 - O Ctrl+C e os nomes acentuados no terminal do Windows.
 - A instalação e o bloqueio pelo framework `pre-commit`.
+
+## Desvios
+
+1. **Um texto da página mudou: o da recusa `tipo-desconhecido` (ADR-2).** Dito pelo comando, ele ficaria "Ele lê XLSX, XLSM, CSV, TSV e TXT. Se ele abre no Excel", com dois "ele" para coisas diferentes. "Se ele abre" passou a "Se o arquivo abre", nos dois lugares. Nos testes que já existiam, só o caso dessa frase mudou.

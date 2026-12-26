@@ -27,15 +27,15 @@ import {
   lugarDaTabela,
   nomeDoTipo,
   SEM_COMO_CONTAR,
-} from "./frases.js";
-import { escreverArquivo, prepararNome } from "./nomes-de-fora.js";
+} from "../textos/frases.js";
+import { escreverArquivo, prepararNome } from "../textos/nomes-de-fora.js";
 
 /** @import { ColunaAnalisada, ItemConjunto } from "../motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Achado } from "../motor/analise/coluna.js" */
 /** @import { Tipo } from "../motor/analise/formas.js" */
 /** @import { Pessoas } from "../motor/analise/pessoas.js" */
-/** @import { Trecho } from "./frases.js" */
+/** @import { Trecho } from "../textos/frases.js" */
 
 // ---------------------------------------------------------------------------
 // O FORMULÁRIO DA ANPD

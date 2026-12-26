@@ -13,7 +13,7 @@
 
 import { completarCnpj, completarCpf } from "../motor/digitos.js";
 import { somarCrc32 } from "../motor/planilha/xlsx/crc32.js";
-import { letraDaColuna } from "./frases.js";
+import { letraDaColuna } from "../textos/frases.js";
 
 /**
  * O valor de uma célula; `null` na que fica vazia.

@@ -64,7 +64,7 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 | uma tela (`public/js/pagina/telas.js`)              | as seções "Desenho" e "Textos" do mesmo design; `test/navegadores/pagina-analise.navegador.js`                                                        |
 | o worker (`leitura.js`, `trabalhador.js`)           | as mensagens, no mesmo design, e os ADR-1 e 2 dele; o `interrompivel.js`, para o cancelamento                                                         |
 | a planilha de exemplo (`exemplo.js`)                | o ADR-5 do mesmo design: o trecho de resultado do `index.html` muda junto, e o `test/pagina/exemplo.test.js` compara                                  |
-| uma frase da página (`public/js/pagina/frases.js`)  | a seção "Textos" do mesmo design: a frase muda nos dois e no `test/pagina/frases.test.js`                                                             |
+| uma frase do resultado (`public/js/textos/`)        | a seção "Textos" do mesmo design e o `test/textos/frases.test.js`: a frase muda nos três, e a que cita a página recebe o `Leitor`                     |
 | o apoio à ANPD (`public/js/pagina/comunicacao.js`)  | o ADR-5 do [design da spec 006](specs/006-comunicacao-de-incidente/design.md): rótulo novo pede conferir o formulário e mudar a data                  |
 | os cabeçalhos (`public/_headers`)                   | o [design da spec 005](specs/005-hospedagem/design.md): os ADR-2 e 3; `scripts/hospedagem.mjs` e `test/hospedagem.test.js`                            |
 | a conferência (`scripts/conferir-hospedagem.mjs`)   | os ADR-6 e 9 do mesmo design; um arquivo de extensão nova em `public/` pede o tipo dela no `TIPOS`, que o script não adivinha                         |
@@ -89,8 +89,8 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 - ⚠️ **Nenhum link e nenhuma ida a outro endereço saem do código.** O `criar()`, do `elementos.js`, recusa `href`, `src`, `style` e eventos.
 - ⚠️ **Texto da planilha é dado, não marcação.** A interface se monta com `createElement` e `textContent`; o lint recusa `innerHTML` e os parecidos.
 - ⚠️ **O resultado da análise não traz nenhum valor da planilha.** O único texto que sai é o nome da coluna ou da aba, e só depois de passar pelo `nomes.js`. O `test/analise/privacidade.test.js` procura no resultado inteiro.
-- ⚠️ **O motor não conhece a tela nem o Node.** Em `public/js/motor/**`, nada de `document`, `window`, `navigator`, `process`, `Buffer`, pacote ou import de fora da pasta.
-- ⚠️ **No ESLint, o bloco mais específico substitui as opções de uma regra, não as soma.** Um global proibido no site entra na lista `GLOBAIS_DA_LEITURA`, de que saem a do site e a do motor, e não direto num bloco, senão os outros perdem a proibição.
+- ⚠️ **O motor e os textos não conhecem a tela nem o Node.** Em `public/js/motor/**` e `public/js/textos/**`, nada de `document`, `window`, `navigator`, `process`, `Buffer` ou pacote. O motor só importa dele mesmo; os textos, de `public/js/`.
+- ⚠️ **No ESLint, o bloco mais específico substitui as opções de uma regra, não as soma.** Um global proibido no site entra na lista `GLOBAIS_DA_LEITURA`, de que saem a do site e a do motor e dos textos, e não direto num bloco, senão os outros perdem a proibição.
 - ⚠️ **Nenhum dado de pessoa real no repositório.** Planilha só em `test/planilhas/`, inventada, em UTF-8 ou UTF-16 com BOM; CPF e CNPJ válidos, só os de `test/ajudas/ficticios.js`.
 - ⚠️ **A falha da guarda de dado pessoal nunca mostra o número:** o log do CI é público.
 - ⚠️ **A CSP está no `index.html`, na `404.html`, no `public/_headers` e no `test/pagina/html.test.js`, de propósito.** Afrouxar uma diretiva exige mudar os quatro. O navegador aplica a da `<meta>` e a do cabeçalho juntas, e avisa duas vezes de cada recusa. Por causa delas, nada de `style=`, de script escrito no HTML nem de `data:` no CSS.

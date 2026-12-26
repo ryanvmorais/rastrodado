@@ -7,13 +7,13 @@
 
 // @ts-check
 
+import { fraseDaLeitura, SO_ARQUIVOS } from "../textos/frases.js";
+import { escreverResumo } from "../textos/resumo.js";
 import { escreverComunicacao, montarConteudo } from "./comunicacao.js";
 import { criar, criarFrase } from "./elementos.js";
 import { ligarArrasto, ligarCampo } from "./escolha.js";
 import { montarExemplo } from "./exemplo.js";
-import { fraseDaLeitura, SO_ARQUIVOS } from "./frases.js";
 import { criarLeitura } from "./leitura.js";
-import { escreverResumo } from "./resumo.js";
 import {
   COPIA_DA_COMUNICACAO,
   COPIA_DO_RESUMO,

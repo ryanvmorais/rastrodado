@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  COMANDO,
   fraseDaBase,
   fraseDaRecusa,
   fraseDasCoincidencias,
@@ -36,7 +37,7 @@ import {
   letraDaColuna,
   nomeDoTipo,
   tituloDaFalta,
-} from "../../public/js/pagina/frases.js";
+} from "../../public/js/textos/frases.js";
 
 /** @import { ItemDeArquivo } from "../../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ItemPlanilha } from "../../public/js/motor/analise/analisar-planilhas.js" */
@@ -44,8 +45,8 @@ import {
 /** @import { Tipo } from "../../public/js/motor/analise/formas.js" */
 /** @import { Base } from "../../public/js/motor/analise/pessoas.js" */
 /** @import { MotivoDeRecusa } from "../../public/js/motor/planilha/avisos.js" */
-/** @import { AvisoDoMotor, FraseDoAviso } from "../../public/js/pagina/frases.js" */
-/** @import { Identificacao } from "../../public/js/pagina/frases.js" */
+/** @import { AvisoDoMotor, FraseDoAviso } from "../../public/js/textos/frases.js" */
+/** @import { Identificacao } from "../../public/js/textos/frases.js" */
 
 // ---------------------------------------------------------------------------
 // AS PESSOAS
@@ -345,7 +346,7 @@ const RECUSAS = {
   vazio: ["O arquivo está vazio.", "Confira se é o arquivo certo."],
   "tipo-desconhecido": [
     "Este arquivo não é uma planilha que a página leia.",
-    "Ela lê XLSX, XLSM, CSV, TSV e TXT. Se ele abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.",
+    "Ela lê XLSX, XLSM, CSV, TSV e TXT. Se o arquivo abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.",
   ],
   "xls-antigo": ["Este é o formato antigo do Excel, que a página não lê.", XLSX],
   xlsb: ["Este é o formato XLSB do Excel, que a página não lê.", XLSX],
@@ -629,6 +630,117 @@ describe("fraseDoAviso: o nome da aba", () => {
       );
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// QUEM FALA
+// ---------------------------------------------------------------------------
+
+// Sem pegar "uma página da internet", que não é quem fala.
+const CITA_A_PAGINA = /\b(a página|o navegador)\b/i;
+
+/**
+ * As recusas que citam quem leu, com o comando no lugar da página.
+ *
+ * @type {Partial<Record<MotivoDeRecusa, string>>}
+ */
+const RECUSAS_DO_COMANDO = {
+  "tipo-desconhecido":
+    "Este arquivo não é uma planilha que o comando leia. Ele lê XLSX, XLSM, CSV, TSV e TXT. Se o arquivo abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.",
+  "xls-antigo": `Este é o formato antigo do Excel, que o comando não lê. ${XLSX}`,
+  xlsb: `Este é o formato XLSB do Excel, que o comando não lê. ${XLSX}`,
+  ods: `Este é o formato ODS, do LibreOffice, que o comando não lê. ${XLSX}`,
+  limite:
+    "O arquivo passa do tamanho que o comando consegue ler. Divida a planilha em arquivos menores e analise todos juntos.",
+  "leitura-interrompida":
+    "O sistema não conseguiu ler o arquivo até o fim. Veja se ele foi movido, apagado ou alterado e tente de novo.",
+  "falha-interna":
+    "O comando teve um erro ao ler este arquivo. Tente de novo. Se o erro continuar, avise pelo código-fonte, sem anexar a planilha.",
+};
+
+/**
+ * Os avisos que citam quem leu, com o comando no lugar da página, pela frase dela.
+ *
+ * @type {ReadonlyMap<string, string>}
+ */
+const AVISOS_DO_COMANDO = new Map([
+  [
+    "A aba Vendas não foi lida até o fim, porque passa do tamanho que a página consegue ler.",
+    "A aba Vendas não foi lida até o fim, porque passa do tamanho que o comando consegue ler.",
+  ],
+  [
+    "O navegador parou de ler a aba Vendas antes do fim. Veja se o arquivo foi movido, apagado ou alterado e tente de novo.",
+    "O sistema parou de ler a aba Vendas antes do fim. Veja se o arquivo foi movido, apagado ou alterado e tente de novo.",
+  ],
+  [
+    "A página teve um erro e não leu a aba Vendas até o fim. Tente de novo.",
+    "O comando teve um erro e não leu a aba Vendas até o fim. Tente de novo.",
+  ],
+  [
+    "A aba 3 não foi lida, porque passa do tamanho que a página consegue ler.",
+    "A aba 3 não foi lida, porque passa do tamanho que o comando consegue ler.",
+  ],
+  [
+    "A aba 3 não foi lida, porque o navegador parou de ler o arquivo antes do fim.",
+    "A aba 3 não foi lida, porque o sistema parou de ler o arquivo antes do fim.",
+  ],
+  [
+    "A aba 3 não foi lida, porque a página teve um erro.",
+    "A aba 3 não foi lida, porque o comando teve um erro.",
+  ],
+  [
+    "Há mais valores diferentes do que a página consegue guardar.",
+    "Há mais valores diferentes do que o comando consegue guardar.",
+  ],
+]);
+
+describe("o Leitor: quando quem fala é o comando", () => {
+  for (const chave of Object.keys(RECUSAS)) {
+    const motivo = /** @type {MotivoDeRecusa} */ (chave);
+
+    it(`a recusa não cita a página: ${motivo}`, () => {
+      const daPagina = Object.values(fraseDaRecusa(motivo)).join(" ");
+      const doComando = Object.values(fraseDaRecusa(motivo, COMANDO)).join(" ");
+
+      assert.doesNotMatch(doComando, CITA_A_PAGINA);
+      // Controle: a mesma busca acha a página nas frases que a citam, e só nelas.
+      assert.equal(CITA_A_PAGINA.test(daPagina), RECUSAS_DO_COMANDO[motivo] !== undefined);
+      assert.equal(doComando, RECUSAS_DO_COMANDO[motivo] ?? daPagina);
+    });
+  }
+
+  for (const [avisos, tabela] of /** @type {const} */ ([
+    [FALTAS_DA_TABELA, VENDAS],
+    [FALTAS_DO_ARQUIVO, null],
+    [SEM_PERDA_NO_ARQUIVO, null],
+    [SEM_PERDA_NA_TABELA, VENDAS],
+  ])) {
+    for (const [aviso] of avisos) {
+      const { texto: daPagina } = juntar(fraseDoAviso(aviso, tabela));
+
+      it(`o aviso não cita a página: ${daPagina}`, () => {
+        const { texto: doComando } = juntar(fraseDoAviso(aviso, tabela, COMANDO));
+
+        assert.doesNotMatch(doComando, CITA_A_PAGINA);
+        assert.equal(CITA_A_PAGINA.test(daPagina), AVISOS_DO_COMANDO.has(daPagina));
+        assert.equal(doComando, AVISOS_DO_COMANDO.get(daPagina) ?? daPagina);
+      });
+    }
+  }
+
+  it("as frases do que faltou recebem quem fala, na aba e no arquivo", () => {
+    const item = {
+      tabelas: [montarTabela("Vendas", [{ codigo: "falha-interna", aba: 1 }])],
+      avisos: [/** @type {const} */ ({ codigo: "limite-de-distintos" })],
+    };
+    const juntarTodas = (/** @type {FraseDoAviso[]} */ frases) =>
+      frases.map((frase) => juntar(frase).texto);
+
+    assert.deepEqual(juntarTodas(frasesDoQueFaltou(item, COMANDO)), [
+      "O comando teve um erro e não leu a aba Vendas até o fim. Tente de novo.",
+      "Há mais valores diferentes do que o comando consegue guardar.",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------
