@@ -80,13 +80,13 @@ PR: 1 de 1.
 
 Entrega: outro programa lê o resultado sem interpretar frases, e um hook pode barrar só alguns tipos.
 
-- [ ] `cli/documento.js` e a opção `--json`: o documento da versão 1, escrito de uma vez, com os caracteres de controle escapados. — RF-07, RF-11, ADR-5, ADR-6
-- [ ] A opção `--tipos`, em `opcoes.js`, `codigo.js` e `relatorio.js`: os tipos que mudam o código, a frase sobre os outros e o erro que lista os aceitos. — RF-09
-- [ ] `test/cli/json.test.js`: a saída padrão é um documento só, com todos os arquivos; o código é igual ao da saída em texto; um erro de uso vai para a saída de erro; sem nenhuma planilha, a lista vazia. — RF-07, RF-08
-- [ ] `test/cli/json.test.js`: o item de um CSV e o de um XLSX, sem o caminho, iguais aos do motor para os mesmos bytes; os nomes dos campos comparados com os documentados. — RNF-02, ADR-6
-- [ ] `test/cli/executar.test.js`: cada tipo, sozinho e repetido; só CNPJ sem a opção devolve `1` e, com `--tipos cpf`, `0`, com o achado ainda na saída; com um arquivo não lido, `2`. — RF-08, RF-09
-- [ ] `test/cli/privacidade.test.js`: os mesmos valores plantados, no JSON. — RF-11
-- [ ] Portão. —
+- [x] `cli/documento.js` e a opção `--json`: o documento da versão 1, escrito de uma vez, com os caracteres de controle escapados. — RF-07, RF-11, ADR-5, ADR-6
+- [x] A opção `--tipos`, em `opcoes.js`, `codigo.js` e `relatorio.js`: os tipos que mudam o código, a frase sobre os outros e o erro que lista os aceitos. — RF-09
+- [x] `test/cli/json.test.js`: a saída padrão é um documento só, com todos os arquivos; o código é igual ao da saída em texto; um erro de uso vai para a saída de erro; sem nenhuma planilha, a lista vazia. — RF-07, RF-08
+- [x] `test/cli/json.test.js`: o item de um CSV e o de um XLSX, sem o caminho, iguais aos do motor para os mesmos bytes; os nomes dos campos comparados com os documentados. — RNF-02, ADR-6
+- [x] `test/cli/executar.test.js`: cada tipo, sozinho e repetido; só CNPJ sem a opção devolve `1` e, com `--tipos cpf`, `0`, com o achado ainda na saída; com um arquivo não lido, `2`. — RF-08, RF-09
+- [x] `test/cli/privacidade.test.js`: os mesmos valores plantados, no JSON. — RF-11
+- [x] Portão. — 2026-12-26: 2393 passaram e 7 foram pulados no Windows, os mesmos da Etapa 2, que passaram no Linux; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 4 — Pacote e hook
 
