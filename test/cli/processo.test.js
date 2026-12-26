@@ -2,7 +2,7 @@
  * @file Testes do comando num processo à parte, como o sistema o chama.
  *
  * O texto é assunto do `executar.test.js`. Aqui, o que só existe no processo: os argumentos, a
- * pasta atual, as duas saídas, o código e a saída que alguém fecha antes do fim.
+ * pasta atual, as duas saídas, o código, a saída que alguém fecha antes do fim e o Ctrl+C.
  */
 
 // @ts-check
@@ -47,6 +47,7 @@ describe("o comando num processo", () => {
     { argumentos: ["estoque.csv"], codigo: 0 },
     { argumentos: ["ação.csv"], codigo: 0 },
     { argumentos: ["clientes.csv"], codigo: 1 },
+    { argumentos: ["clientes.csv", "estoque.csv"], codigo: 1 },
     { argumentos: ["nada.csv"], codigo: 2 },
     { argumentos: [], codigo: 2 },
     { argumentos: ["--ajuda"], codigo: 0 },
@@ -76,4 +77,43 @@ describe("o comando num processo", () => {
 
     assert.deepEqual([codigo, erro], [2, ""]);
   });
+
+  it(
+    "com o Ctrl+C no meio da análise, termina em 130, com a frase e sem o total",
+    {
+      skip:
+        process.platform === "win32" &&
+        "no Windows, o Node encerra o outro processo em vez de lhe entregar o sinal",
+    },
+    async (t) => {
+      const pasta = gravarArquivos(t, {
+        ...PLANILHAS,
+        // Uns 5 MB: a leitura ainda está no começo quando o sinal chega.
+        "grande.csv": `Produto;Preço\n${"Lápis;3,90\n".repeat(400_000)}`,
+      });
+      const processo = abrir(pasta, ["clientes.csv", "grande.csv"]);
+      // O resultado do primeiro diz que a análise do segundo está em curso.
+      processo.stdout.once("data", () => processo.kill("SIGINT"));
+
+      const [saida, erro, fim] = await Promise.all([
+        text(processo.stdout),
+        text(processo.stderr),
+        once(processo, "close"),
+      ]);
+
+      assert.deepEqual(
+        [fim, erro],
+        [[130, null], "Análise interrompida: o resultado acima está incompleto.\n"],
+      );
+      assert.equal(
+        saida,
+        [
+          "clientes.csv",
+          "- 1 pessoa, contada pelos CPFs diferentes.",
+          "- coluna A (CPF): 1 de CPF. Na coluna inteira.",
+          "\n",
+        ].join("\n"),
+      );
+    },
+  );
 });

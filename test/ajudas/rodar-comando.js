@@ -53,6 +53,7 @@ export const rodarComando = async (pasta, argumentos, trocas = {}) => {
     erro: (texto) => void (erro += texto),
     pasta,
     node: process.versions.node,
+    terminal: false,
     ...trocas,
   });
   return { codigo, saida, erro };

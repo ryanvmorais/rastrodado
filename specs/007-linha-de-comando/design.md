@@ -67,14 +67,14 @@ Mudam também os dois README, que mostram o uso a partir de um clone e levam ao 
 
 ### A escolha
 
-| Campo       | Tipo                                                                             | O que traz                              |
-| ----------- | -------------------------------------------------------------------------------- | --------------------------------------- |
-| `arquivos`  | `{ caminho: string, arquivo: ArquivoDoDisco }[]`                                 | os que vão ao motor, na ordem da saída  |
-| `ignorados` | `number`                                                                         | os que casaram com um padrão            |
-| `semUso`    | `string[]`                                                                       | os padrões que não casaram com nada     |
-| `txt`       | `number`                                                                         | os TXT achados em pastas                |
-| `links`     | `number`                                                                         | os links simbólicos não seguidos        |
-| `fechados`  | `{ caminho: string, motivo: "nao-existe" \| "sem-acesso" \| "nao-e-arquivo" }[]` | o que não pôde ser aberto ou percorrido |
+| Campo       | Tipo                                                                                              | O que traz                              |
+| ----------- | ------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `arquivos`  | `{ caminho: string, posicao: number, arquivo: ArquivoDoDisco }[]`                                 | os que vão ao motor, na ordem da saída  |
+| `ignorados` | `number`                                                                                          | os que casaram com um padrão            |
+| `semUso`    | `string[]`                                                                                        | os padrões que não casaram com nada     |
+| `txt`       | `number`                                                                                          | os TXT achados em pastas                |
+| `links`     | `number`                                                                                          | os links simbólicos não seguidos        |
+| `fechados`  | `{ caminho: string, posicao: number, motivo: "nao-existe" \| "sem-acesso" \| "nao-e-arquivo" }[]` | o que não pôde ser aberto ou percorrido |
 
 ## Componentes
 
@@ -261,15 +261,15 @@ Cada item de `arquivos` e o `conjunto` trazem, além do que está acima, todos o
 
 ### Dentro do repositório
 
-| Interface                                            | Contrato                                                                                                      |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `executar(argumentos, { saida, erro, pasta, node })` | faz tudo e devolve o código; `saida` e `erro` recebem texto, `pasta` é a pasta atual, e `node`, a versão dele |
-| `lerOpcoes(argumentos)`                              | as opções, ou o erro de uso com a mensagem                                                                    |
-| `escolherArquivos(caminhos, { ignorar, pasta })`     | a escolha                                                                                                     |
-| `criarPadrao(texto)`                                 | uma função que diz se um caminho casa com ele                                                                 |
-| `escreverCaminho(caminho, posicao, total)`           | o caminho pronto para a saída                                                                                 |
-| `decidirCodigo(itens, fechados, tipos)`              | `0`, `1` ou `2`                                                                                               |
-| `fraseDaRecusa(motivo, leitor)` e as outras          | as de hoje, com `leitor` opcional; sem ele, fala a página                                                     |
+| Interface                                                      | Contrato                                                                                                                                                       |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `executar(argumentos, { saida, erro, pasta, node, terminal })` | faz tudo e devolve o código; `saida` e `erro` recebem texto, `pasta` é a pasta atual, `node`, a versão dele, e `terminal` diz se a saída de erro é um terminal |
+| `lerOpcoes(argumentos)`                                        | as opções, ou o erro de uso com a mensagem                                                                                                                     |
+| `escolherArquivos(caminhos, { ignorar, pasta })`               | a escolha                                                                                                                                                      |
+| `criarPadrao(texto)`                                           | uma função que diz se um caminho casa com ele                                                                                                                  |
+| `escreverCaminho(caminho, posicao, total)`                     | o caminho pronto para a saída                                                                                                                                  |
+| `decidirCodigo(itens, fechados, tipos)`                        | `0`, `1` ou `2`                                                                                                                                                |
+| `fraseDaRecusa(motivo, leitor)` e as outras                    | as de hoje, com `leitor` opcional; sem ele, fala a página                                                                                                      |
 
 ## ADRs
 
@@ -395,3 +395,5 @@ Todos os arquivos dos testes são montados na hora, numa pasta temporária, com 
 1. **Um texto da página mudou: o da recusa `tipo-desconhecido` (ADR-2).** Dito pelo comando, ele ficaria "Ele lê XLSX, XLSM, CSV, TSV e TXT. Se ele abre no Excel", com dois "ele" para coisas diferentes. "Se ele abre" passou a "Se o arquivo abre", nos dois lugares. Nos testes que já existiam, só o caso dessa frase mudou.
 2. **Um caminho em que só o conjunto é um dado (RF-11).** A barra de um CNPJ pode separar duas pastas, e nenhuma das duas metades é um dado sozinha. O `caminhos.js` confere também cada nome com o vizinho e omite os dois.
 3. **O cabeçalho incerto não tira uma planilha limpa da contagem (RF-05).** A frase dele explica por que os nomes das colunas foram omitidos, e numa planilha sem achados nenhum nome apareceria. Ela continua a sair quando a planilha aparece por outro motivo.
+4. **O caminho que não pôde ser aberto também entra na conta do conjunto (RF-06, RF-11).** O motor não sabe dele. O relatório o soma aos não lidos, e o total de pessoas vira um "pelo menos". Ele tem também uma posição na lista, a que aparece ao lado de um nome omitido, e por isso ela pode ser maior que a do motor.
+5. **Sem nenhum achado, o total do conjunto não aparece (RF-05).** A contagem das planilhas já diz que não há nada, e a frase do "Copiar resumo" a repetiria.

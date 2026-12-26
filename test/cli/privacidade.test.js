@@ -79,6 +79,31 @@ describe("o comando: nenhum valor da planilha sai", () => {
     assert.deepEqual(achar([A, NA_PASTA, NO_ARQUIVO], saida), []);
   });
 
+  it("com vários arquivos, a posição na lista vem ao lado do nome omitido", async (t) => {
+    const pasta = gravarArquivos(t, {
+      "estoque.csv": "Produto;Preço\nLápis;3,90\n",
+      [`lojas/${NO_ARQUIVO}.csv`]: `CPF\n${A}\n`,
+    });
+    const lista = [
+      "estoque.csv",
+      // O repetido não ocupa uma posição.
+      "./estoque.csv",
+      `lojas/${NA_PASTA}.csv`,
+      `lojas/${NO_ARQUIVO}.csv`,
+    ];
+
+    const { codigo, saida, erro } = await rodarComando(pasta, lista);
+
+    assert.equal(codigo, 2);
+    // Também o que não existe tem uma: é por ela que a pessoa o acha no que digitou.
+    assert.ok(
+      erro === "Não encontrei lojas/[nome omitido] (arquivo 2 de 3).\n",
+      "a mensagem de erro não é a esperada",
+    );
+    assert.ok(saida.startsWith("lojas/[nome omitido] (arquivo 3 de 3)\n"), "o caminho saiu errado");
+    assert.deepEqual(achar([A, NA_PASTA, NO_ARQUIVO], saida + erro), []);
+  });
+
   for (const { caso, argumentos, esperado } of [
     {
       caso: "do caminho que não existe",
@@ -153,6 +178,15 @@ describe("escreverCaminho", () => {
       assert.ok(escreverCaminho(caminho) === escrito, "o caminho não saiu como devia");
     });
   }
+
+  it("a posição só aparece com um nome omitido e mais de um arquivo na lista", () => {
+    assert.equal(escreverCaminho("lojas/a.csv", 3, 40), "lojas/a.csv");
+    assert.ok(escreverCaminho(`${A}.csv`, 1, 1) === "[nome omitido]", "com um só, saiu errado");
+    assert.ok(
+      escreverCaminho(`${A}.csv`, 1234, 5678) === "[nome omitido] (arquivo 1.234 de 5.678)",
+      "com vários, saiu errado",
+    );
+  });
 
   it("com a barra invertida: separa as pastas no Windows e faz parte do nome nos outros", () => {
     const esperado = process.platform === "win32" ? "lojas/a.csv" : "lojas\\a.csv";

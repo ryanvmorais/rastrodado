@@ -9,12 +9,13 @@
 
 import pacote from "../package.json" with { type: "json" };
 import { analisarPlanilhas } from "../public/js/motor/analise/analisar-planilhas.js";
+import { escreverNumero } from "../public/js/textos/frases.js";
 import { AJUDA } from "./ajuda.js";
 import { escreverCaminho } from "./caminhos.js";
 import { decidirCodigo } from "./codigo.js";
 import { escolherArquivos } from "./escolher.js";
 import { lerOpcoes } from "./opcoes.js";
-import { escreverPlanilha } from "./relatorio.js";
+import { escreverFim, escreverPlanilha } from "./relatorio.js";
 
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { MotivoDeNaoAbrir } from "./escolher.js" */
@@ -46,7 +47,35 @@ const NAO_ABERTOS = {
  * @property {(texto: string) => void} erro Escreve na saída de erro.
  * @property {string} pasta A pasta atual.
  * @property {string} node A versão do Node, como "26.1.0".
+ * @property {boolean} terminal Se a saída de erro é um terminal: só nele o andamento aparece.
  */
+
+/**
+ * Prepara a linha que diz qual arquivo está sendo analisado. Ela se reescreve no mesmo lugar.
+ *
+ * @param {Ambiente} ambiente Onde ela aparece.
+ * @param {number} total Quantos arquivos há.
+ * @returns {{ mostrar: (posicao: number) => void, apagar: () => void }} Fora de um terminal, as
+ *   duas não fazem nada.
+ */
+const criarAndamento = ({ erro, terminal }, total) => {
+  let largura = 0;
+  return {
+    mostrar: (posicao) => {
+      if (!terminal) return;
+      const linha = `Analisando ${escreverNumero(posicao)} de ${escreverNumero(total)}…`;
+      // A posição só cresce: a linha nova cobre sempre a anterior.
+      erro(`\r${linha}`);
+      largura = linha.length;
+    },
+    apagar: () => {
+      if (largura === 0) return;
+      // Com espaços, e não com um código de controle, que nem todo terminal entende.
+      erro(`\r${" ".repeat(largura)}\r`);
+      largura = 0;
+    },
+  };
+};
 
 /**
  * Faz o que os argumentos pedem.
@@ -55,7 +84,8 @@ const NAO_ABERTOS = {
  * @param {Ambiente} ambiente De onde ele roda.
  * @returns {Promise<number>} O código de saída.
  */
-const atender = async (argumentos, { saida, erro, pasta, node }) => {
+const atender = async (argumentos, ambiente) => {
+  const { saida, erro, pasta, node } = ambiente;
   if (Number.parseInt(node, 10) < NODE_MINIMO) {
     erro(`O Rastrodado precisa do Node ${NODE_MINIMO} ou mais novo. Este é o ${node}.\n`);
     return 2;
@@ -76,17 +106,38 @@ const atender = async (argumentos, { saida, erro, pasta, node }) => {
   }
 
   const { arquivos, fechados } = await escolherArquivos(opcoes.caminhos, pasta);
-  for (const { caminho, motivo } of fechados) {
-    erro(`${NAO_ABERTOS[motivo](escreverCaminho(caminho))}\n`);
+  const total = arquivos.length + fechados.length;
+  for (const { caminho, posicao, motivo } of fechados) {
+    erro(`${NAO_ABERTOS[motivo](escreverCaminho(caminho, posicao, total))}\n`);
   }
 
   /** @type {ItemDeArquivo[]} */
   const itens = [];
-  for await (const item of analisarPlanilhas(arquivos.map(({ arquivo }) => arquivo))) {
-    if (item.tipo === "conjunto") continue;
-    itens.push(item);
-    const caminho = arquivos[item.arquivo - 1]?.caminho ?? "";
-    saida(`${escreverPlanilha(escreverCaminho(caminho), item).join("\n")}\n`);
+  // Sem nada para analisar, uma contagem de zero planilhas pareceria um resultado.
+  if (arquivos.length === 0) return decidirCodigo(itens, fechados.length);
+
+  const andamento = criarAndamento(ambiente, arquivos.length);
+  try {
+    andamento.mostrar(1);
+    for await (const item of analisarPlanilhas(arquivos.map(({ arquivo }) => arquivo))) {
+      /** @type {string[]} */
+      let linhas;
+      if (item.tipo === "conjunto") {
+        linhas = escreverFim(itens, item, fechados.length);
+      } else {
+        itens.push(item);
+        const { caminho = "", posicao = 1 } = arquivos[item.arquivo - 1] ?? {};
+        linhas = escreverPlanilha(escreverCaminho(caminho, posicao, total), item);
+      }
+      if (linhas.length > 0) {
+        andamento.apagar();
+        saida(`${linhas.join("\n")}\n`);
+      }
+      if (itens.length < arquivos.length) andamento.mostrar(itens.length + 1);
+    }
+  } finally {
+    // Também numa falha: a mensagem dela sairia no fim desta linha.
+    andamento.apagar();
   }
   return decidirCodigo(itens, fechados.length);
 };

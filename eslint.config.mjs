@@ -147,7 +147,7 @@ const MSG_MODULO =
   "Importe no começo do arquivo: um módulo carregado de outro jeito escapa do lint.";
 
 // O que o comando usa do `node:fs`: nenhuma destas grava, desde que o `open` abra só para leitura.
-const FUNCOES_DO_DISCO = ["close", "fstat", "open", "read", "stat"];
+const FUNCOES_DO_DISCO = ["close", "fstat", "open", "read", "realpath", "stat"];
 
 const GLOBAIS_DO_COMANDO = [
   ...proibir(MSG_REDE_DO_COMANDO, ["fetch", "WebSocket", "EventSource"]),
