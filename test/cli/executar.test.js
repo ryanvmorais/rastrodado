@@ -590,6 +590,118 @@ describe("o comando: o andamento", () => {
 });
 
 // ---------------------------------------------------------------------------
+// OS TIPOS QUE MUDAM O CÓDIGO
+// ---------------------------------------------------------------------------
+
+describe("o comando com --tipos", () => {
+  const [CNPJ = ""] = montarCnpjs(1).map(pontuarCnpj);
+  // Um arquivo por tipo, com o nome que a opção usa. O nome da coluna não ajuda a reconhecê-lo.
+  const VALORES = {
+    cpf: A,
+    "cpf-mascarado": "***.258.369-**",
+    cnpj: CNPJ,
+    email: "a@exemplo.com.br",
+    telefone: "(81) 98765-4321",
+  };
+  const FRASES = {
+    cpf: "CPF foi encontrado",
+    "cpf-mascarado": "CPF mascarado foi encontrado",
+    cnpj: "CNPJ foi encontrado",
+    email: "E-mail foi encontrado",
+    telefone: "Telefone foi encontrado",
+  };
+  const TIPOS = /** @type {(keyof typeof VALORES)[]} */ (Object.keys(VALORES));
+  const ARQUIVOS = {
+    ...Object.fromEntries(TIPOS.map((tipo) => [`${tipo}.csv`, `Dado\n${VALORES[tipo]}\n`])),
+    "estoque.csv": LIMPO,
+    "vazio.csv": "",
+    "recado.csv": `Recado;Valor\nfalar com ${A};1\nok;2\n`,
+  };
+
+  for (const tipo of TIPOS) {
+    it(`${tipo}: sem a opção e com ele, o código é 1; com os outros, 0, e a saída diz por quê`, async (t) => {
+      const pasta = gravarArquivos(t, ARQUIVOS);
+      const nome = `${tipo}.csv`;
+      const outros = TIPOS.filter((outro) => outro !== tipo);
+
+      const semOpcao = await rodarComando(pasta, [nome]);
+      const comEle = await rodarComando(pasta, [nome, "--tipos", tipo]);
+      const comOutros = await rodarComando(pasta, [nome, "--tipos", outros.join(",")]);
+
+      assert.equal(semOpcao.codigo, 1);
+      assert.deepEqual(comEle, semOpcao);
+      // O achado continua na saída: só a frase é nova.
+      const CONTAGEM = "1 planilha, com algum dos dados procurados.\n";
+      assert.ok(semOpcao.saida.includes(CONTAGEM));
+      assert.deepEqual(comOutros, {
+        codigo: 0,
+        saida: semOpcao.saida.replace(
+          CONTAGEM,
+          `${CONTAGEM}${FRASES[tipo]}, mas não muda o código de saída, por causa de --tipos.\n`,
+        ),
+        erro: "",
+      });
+    });
+  }
+
+  for (const { caso, argumentos, codigo, frase } of [
+    {
+      caso: "vários numa lista, com espaço depois da vírgula",
+      argumentos: ["cnpj.csv", "email.csv", "--tipos", "cpf, cnpj"],
+      codigo: 1,
+      frase: "E-mail foi encontrado, mas não muda o código de saída, por causa de --tipos.",
+    },
+    {
+      caso: "a opção repetida: os tipos se somam",
+      argumentos: ["cnpj.csv", "--tipos", "cnpj", "--tipos=cpf"],
+      codigo: 1,
+      frase: null,
+    },
+    {
+      caso: "vários achados de fora: cada tipo uma vez, na ordem dos procurados",
+      argumentos: ["telefone.csv", "email.csv", "cnpj.csv", "--tipos", "cpf"],
+      codigo: 0,
+      frase:
+        "CNPJ, e-mail e telefone foram encontrados, mas não mudam o código de saída, por causa de --tipos.",
+    },
+    {
+      caso: "o CPF comum não é o mascarado",
+      argumentos: ["cpf-mascarado.csv", "--tipos", "cpf"],
+      codigo: 0,
+      frase: "CPF mascarado foi encontrado, mas não muda o código de saída, por causa de --tipos.",
+    },
+    {
+      caso: "o achado no meio de um texto também conta",
+      argumentos: ["recado.csv", "--tipos", "cpf"],
+      codigo: 1,
+      frase: null,
+    },
+    {
+      caso: "nenhum achado: nada a dizer",
+      argumentos: ["estoque.csv", "--tipos", "cpf"],
+      codigo: 0,
+      frase: null,
+    },
+    {
+      caso: "um arquivo não lido vale mais, mesmo sem achado dos escolhidos",
+      argumentos: ["cnpj.csv", "vazio.csv", "--tipos", "cpf"],
+      codigo: 2,
+      frase: "CNPJ foi encontrado, mas não muda o código de saída, por causa de --tipos.",
+    },
+  ]) {
+    it(caso, async (t) => {
+      const pasta = gravarArquivos(t, ARQUIVOS);
+
+      const resultado = await rodarComando(pasta, argumentos);
+
+      assert.deepEqual([resultado.codigo, resultado.erro], [codigo, ""]);
+      const frases = resultado.saida.split("\n").filter((linha) => linha.includes("--tipos"));
+      assert.deepEqual(frases, frase === null ? [] : [frase]);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // O QUE NÃO FOI LIDO
 // ---------------------------------------------------------------------------
 
@@ -711,6 +823,9 @@ describe("o comando: o uso errado termina em 2, e nada é analisado", () => {
   const SEM_CAMINHO = `Indique um arquivo ou uma pasta. Exemplo: rastrodado planilhas/\n${VER_AS_OPCOES}\n`;
   const SEM_VALOR =
     "A opção --ignorar precisa de um valor. Veja como usá-la com: rastrodado --ajuda\n";
+  const SEM_TIPO =
+    "A opção --tipos precisa de um valor. Veja como usá-la com: rastrodado --ajuda\n";
+  const OS_TIPOS = "Os tipos são: cpf, cpf-mascarado, cnpj, email e telefone.";
 
   for (const { caso, argumentos, erro } of [
     { caso: "sem nenhum argumento", argumentos: [], erro: SEM_CAMINHO },
@@ -761,6 +876,26 @@ describe("o comando: o uso errado termina em 2, e nada é analisado", () => {
       argumentos: ["--ignorar", "estoque.csv"],
       erro: SEM_CAMINHO,
     },
+    {
+      caso: "com um tipo que não existe",
+      argumentos: ["estoque.csv", "--tipos", "rg"],
+      erro: `Não conheço o tipo rg. ${OS_TIPOS}\n`,
+    },
+    {
+      caso: "com um tipo que não existe entre outros, também ao lado da ajuda",
+      argumentos: ["--ajuda", "--tipos", "cpf,CNPJ"],
+      erro: `Não conheço o tipo CNPJ. ${OS_TIPOS}\n`,
+    },
+    {
+      caso: "com o --tipos no fim, sem nenhum",
+      argumentos: ["estoque.csv", "--tipos"],
+      erro: SEM_TIPO,
+    },
+    {
+      caso: "com um tipo vazio no fim da lista, que pode vir de uma variável sem valor",
+      argumentos: ["estoque.csv", "--tipos", "cpf,"],
+      erro: SEM_TIPO,
+    },
   ]) {
     it(caso, async (t) => {
       const pasta = gravarArquivos(t, { "estoque.csv": LIMPO });
@@ -798,12 +933,15 @@ describe("o comando: ajuda e versão", () => {
         "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
         "  --ignorar <padrão>   não lê o que casa com o padrão; pode se repetir",
         '  "testes/"       terminado em barra, a pasta inteira, em qualquer lugar',
+        "                       cpf-mascarado, cnpj, email e telefone",
+        "  --json               escreve o resultado em JSON, para outro programa ler",
         "  --ajuda, --help      mostra esta ajuda",
         "  --versao, --version  mostra a versão",
         "  0    tudo foi lido, e nada do que foi procurado apareceu",
         "  1    tudo foi lido, e há pelo menos um achado",
         "  2    algo não foi lido por inteiro, ou o comando foi usado errado ou falhou",
         "  130  a análise foi interrompida com Ctrl+C",
+        "  Com --tipos, os achados dos outros tipos continuam na saída e não mudam o código.",
         "  rastrodado clientes.xlsx",
       ]) {
         assert.ok(saida.split("\n").includes(linha), `falta na ajuda: ${linha}`);

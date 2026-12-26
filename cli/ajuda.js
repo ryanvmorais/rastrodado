@@ -19,6 +19,9 @@ Nomes, endereços, datas de nascimento e outros dados não são procurados.
 
 Opções:
   --ignorar <padrão>   não lê o que casa com o padrão; pode se repetir
+  --tipos <tipos>      só os achados destes tipos levam ao código 1. Separe por vírgula: cpf,
+                       cpf-mascarado, cnpj, email e telefone
+  --json               escreve o resultado em JSON, para outro programa ler
   --ajuda, --help      mostra esta ajuda
   --versao, --version  mostra a versão
   --                   o que vem depois é um arquivo ou uma pasta, mesmo que comece com hífen
@@ -35,9 +38,11 @@ Códigos de saída:
   1    tudo foi lido, e há pelo menos um achado
   2    algo não foi lido por inteiro, ou o comando foi usado errado ou falhou
   130  a análise foi interrompida com Ctrl+C
+  Com --tipos, os achados dos outros tipos continuam na saída e não mudam o código.
 
 Exemplos:
   rastrodado clientes.xlsx
   rastrodado clientes.xlsx fornecedores.csv
   rastrodado planilhas/ --ignorar "modelos/" --ignorar "*.tsv"
+  rastrodado planilhas/ --tipos cpf,cpf-mascarado
   rastrodado -- -clientes.csv`;

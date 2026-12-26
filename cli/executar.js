@@ -13,10 +13,12 @@ import { escreverNumero } from "../public/js/textos/frases.js";
 import { AJUDA } from "./ajuda.js";
 import { escreverCaminho } from "./caminhos.js";
 import { decidirCodigo } from "./codigo.js";
+import { escreverDocumento } from "./documento.js";
 import { escolherArquivos } from "./escolher.js";
 import { lerOpcoes } from "./opcoes.js";
 import { escreverFim, escreverNada, escreverPlanilha } from "./relatorio.js";
 
+/** @import { ItemConjunto } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { MotivoDeNaoAbrir } from "./escolher.js" */
 
@@ -77,6 +79,30 @@ const criarAndamento = ({ erro, terminal }, total) => {
 };
 
 /**
+ * Marca as contas do conjunto como parciais se algo não pôde ser aberto: o motor não sabe disso.
+ *
+ * @param {ItemConjunto} conjunto O total que ele deu.
+ * @param {number} fechados Quantos caminhos não puderam ser abertos.
+ * @returns {ItemConjunto} O mesmo total. Com algum fechado, cada conta é um "pelo menos", como já é
+ *   com um arquivo recusado.
+ */
+const contarFechados = (conjunto, fechados) => {
+  if (fechados === 0) return conjunto;
+  const { cpf, cnpj, email, telefone } = conjunto.distintos;
+  const { total } = conjunto.pessoas;
+  return {
+    ...conjunto,
+    distintos: {
+      cpf: { ...cpf, parcial: true },
+      cnpj: { ...cnpj, parcial: true },
+      email: { ...email, parcial: true },
+      telefone: { ...telefone, parcial: true },
+    },
+    pessoas: { ...conjunto.pessoas, total: total && { ...total, parcial: true } },
+  };
+};
+
+/**
  * Faz o que os argumentos pedem.
  *
  * @param {readonly string[]} argumentos O que veio depois do nome do comando.
@@ -104,7 +130,7 @@ const atender = async (argumentos, ambiente) => {
     return 0;
   }
 
-  const { caminhos, ignorar } = opcoes;
+  const { caminhos, json, ignorar, tipos } = opcoes;
   const escolha = await escolherArquivos(caminhos, { ignorar, pasta });
   const { arquivos, fechados } = escolha;
   const total = arquivos.length + fechados.length;
@@ -120,9 +146,11 @@ const atender = async (argumentos, ambiente) => {
   const itens = [];
   // Sem nada para analisar, uma contagem de zero planilhas pareceria um resultado.
   if (arquivos.length === 0) {
-    const linhas = escreverNada(caminhos, escolha);
+    const linhas = json
+      ? [escreverDocumento(itens, null, escolha, tipos)]
+      : escreverNada(caminhos, escolha);
     if (linhas.length > 0) saida(`${linhas.join("\n")}\n`);
-    return decidirCodigo(itens, fechados.length);
+    return decidirCodigo(itens, fechados.length, tipos);
   }
 
   const andamento = criarAndamento(ambiente, arquivos.length);
@@ -130,13 +158,17 @@ const atender = async (argumentos, ambiente) => {
     andamento.mostrar(1);
     for await (const item of analisarPlanilhas(arquivos.map(({ arquivo }) => arquivo))) {
       /** @type {string[]} */
-      let linhas;
+      let linhas = [];
       if (item.tipo === "conjunto") {
-        linhas = escreverFim(itens, item, escolha);
+        const conjunto = contarFechados(item, fechados.length);
+        linhas = json
+          ? [escreverDocumento(itens, conjunto, escolha, tipos)]
+          : escreverFim(itens, conjunto, escolha, tipos);
       } else {
         itens.push(item);
         const { caminho = "", posicao = 1 } = arquivos[item.arquivo - 1] ?? {};
-        linhas = escreverPlanilha(escreverCaminho(caminho, posicao, total), item);
+        // O JSON sai de uma vez, no fim: interrompido, não deixa metade de um documento.
+        if (!json) linhas = escreverPlanilha(escreverCaminho(caminho, posicao, total), item);
       }
       if (linhas.length > 0) {
         andamento.apagar();
@@ -148,7 +180,7 @@ const atender = async (argumentos, ambiente) => {
     // Também numa falha: a mensagem dela sairia no fim desta linha.
     andamento.apagar();
   }
-  return decidirCodigo(itens, fechados.length);
+  return decidirCodigo(itens, fechados.length, tipos);
 };
 
 /**

@@ -238,6 +238,7 @@ rastrodado [opções] <arquivo ou pasta>...
 ```json
 {
   "versaoDoFormato": 1,
+  "tiposQueMudamOCodigo": ["cpf", "cpf-mascarado", "cnpj", "email", "telefone"],
   "arquivos": [
     {
       "caminho": "planilhas/clientes.csv",
@@ -257,7 +258,7 @@ rastrodado [opções] <arquivo ou pasta>...
 }
 ```
 
-Cada item de `arquivos` e o `conjunto` trazem, além do que está acima, todos os campos do item do motor, com os mesmos nomes. Sem nenhuma planilha, `arquivos` é uma lista vazia, e `conjunto`, `null`. Um campo novo não muda a `versaoDoFormato`; tirar um, trocar o nome ou o significado dele, sim. Por isso, um campo do motor que mude passa a ser também uma mudança deste formato.
+Cada item de `arquivos` e o `conjunto` trazem, além do que está acima, todos os campos do item do motor, com os mesmos nomes. Sem nenhuma planilha, `arquivos` é uma lista vazia, e `conjunto`, `null`. Um campo novo não muda a `versaoDoFormato`; tirar um, trocar o nome ou o significado dele, sim. Por isso, um campo do motor que mude passa a ser também uma mudança deste formato. A lista de todos os campos está no `test/cli/json.test.js`, que a compara com o documento.
 
 ### Dentro do repositório
 
@@ -401,3 +402,6 @@ Todos os arquivos dos testes são montados na hora, numa pasta temporária, com 
 7. **Os ignorados são duas contas (RF-04).** A escolha guarda os arquivos e as pastas em separado, junto com os TXT e os links, e a saída escreve "3 arquivos ignorados, 1 pasta ignorada". Só entra na conta o arquivo que seria lido ou citado; um padrão que casa só com outros, como `*.md`, não gera o aviso de padrão sem uso.
 8. **Textos que faltavam (RF-02, RF-03, RF-06).** Os links saem na linha "Fora da análise", como "2 links simbólicos (o comando não os segue)". Com tudo ignorado, a saída diz "Nada foi analisado.", e não que nenhuma planilha foi encontrada. Com uma pasta que não pôde ser aberta, a frase do total é "O total não inclui o que não foi lido.", porque ninguém sabe quantos arquivos há nela.
 9. **Só o que tem nome de planilha conta como não lido numa pasta (RF-03).** Um canal ou um dispositivo com outro nome é como qualquer arquivo que não seria lido. Indicado no comando, ele continua a sair como não lido.
+10. **O JSON diz quais tipos mudam o código (RF-09).** No texto, uma frase explica o código `0` ao lado de um achado. No documento, quem explica é o campo `tiposQueMudamOCodigo`, com os cinco tipos quando a opção `--tipos` não é usada.
+11. **O conjunto do JSON é parcial quando algo não pôde ser aberto (RF-06, ADR-6).** É o único ponto em que o documento não repete o motor, que não sabe desse arquivo: as contas do `conjunto` saem com `parcial` verdadeiro, como já saem com um arquivo recusado. O texto e o JSON recebem o mesmo conjunto.
+12. **Um tipo vazio em `--tipos` é um erro (RF-09).** Em `cpf,`, ou numa lista que termina numa variável sem valor, seguir só com os outros deixaria passar o que a pessoa quis barrar.

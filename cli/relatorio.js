@@ -7,13 +7,14 @@
 
 // @ts-check
 
-import { COMANDO, enumerar, escreverNumero } from "../public/js/textos/frases.js";
+import { COMANDO, enumerar, enumerarTipos, escreverNumero } from "../public/js/textos/frases.js";
 import { escreverConta, escreverItem, O_QUE_FOI_PROCURADO } from "../public/js/textos/resumo.js";
 import { escreverCaminho } from "./caminhos.js";
-import { foiLidoInteiro, temAchado } from "./codigo.js";
+import { foiLidoInteiro, listarSemEfeito, temAchado } from "./codigo.js";
 
 /** @import { ItemConjunto } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
+/** @import { Tipo } from "../public/js/motor/analise/formas.js" */
 /** @import { Escolha, ForaDaAnalise } from "./escolher.js" */
 
 // ---------------------------------------------------------------------------
@@ -77,15 +78,11 @@ const escreverFaltaNoTotal = (recusados, fechados) => {
  */
 const escreverTotal = (itens, conjunto, fechados) => {
   if (itens.length + fechados.length < 2 || !itens.some(temAchado)) return [];
-  const { pessoas, recusados } = conjunto;
-  // O motor não sabe dos que não foram abertos: sem eles, o total também é um "pelo menos".
-  const total = pessoas.total && {
-    ...pessoas.total,
-    parcial: pessoas.total.parcial || fechados.length > 0,
-  };
   const lidos = itens.filter(({ tipo }) => tipo === "planilha");
-  const linhas = escreverConta(lidos, { ...conjunto, pessoas: { ...pessoas, total } });
-  if (total !== null) linhas.push(...escreverFaltaNoTotal(recusados, fechados));
+  const linhas = escreverConta(lidos, conjunto);
+  if (conjunto.pessoas.total !== null) {
+    linhas.push(...escreverFaltaNoTotal(conjunto.recusados, fechados));
+  }
   return [...linhas, ""];
 };
 
@@ -117,6 +114,22 @@ const escreverContagem = (itens) => {
   if (situacoes.length === 1) return `${planilhas}, ${situacoes[0]?.frase}.`;
   const partes = situacoes.map(({ quantas, frase }) => `${escreverNumero(quantas)} ${frase}`);
   return `${planilhas}: ${partes.join(", ")}.`;
+};
+
+/**
+ * Escreve quais achados não mudam o código de saída.
+ *
+ * @param {readonly Tipo[]} tipos Os tipos deles.
+ * @returns {string[]} A frase, ou nada se todos mudam.
+ */
+const escreverSemEfeito = (tipos) => {
+  if (tipos.length === 0) return [];
+  const nomes = enumerarTipos(tipos);
+  const frase =
+    tipos.length === 1
+      ? "foi encontrado, mas não muda o código de saída"
+      : "foram encontrados, mas não mudam o código de saída";
+  return [`${nomes.charAt(0).toUpperCase()}${nomes.slice(1)} ${frase}, por causa de --tipos.`];
 };
 
 /**
@@ -177,12 +190,14 @@ export const escreverNada = (caminhos, { fechados, fora }) => {
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo, pelo menos um.
  * @param {ItemConjunto} conjunto O total deles.
  * @param {Escolha} escolha O que ficou de fora.
- * @returns {string[]} As linhas: o total de pessoas, a contagem, o que ficou de fora e o que foi
- *   procurado.
+ * @param {ReadonlySet<Tipo> | null} tipos Os que mudam o código de saída; `null` são todos.
+ * @returns {string[]} As linhas: o total de pessoas, a contagem, os achados que não mudam o código,
+ *   o que ficou de fora e o que foi procurado.
  */
-export const escreverFim = (itens, conjunto, { fechados, fora }) => [
+export const escreverFim = (itens, conjunto, { fechados, fora }, tipos) => [
   ...escreverTotal(itens, conjunto, fechados),
   escreverContagem(itens),
+  ...escreverSemEfeito(listarSemEfeito(itens, tipos)),
   ...escreverFora(fora),
   ...O_QUE_FOI_PROCURADO,
 ];
