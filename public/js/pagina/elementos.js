@@ -8,9 +8,9 @@
 
 // @ts-check
 
-import { prepararNome } from "./nomes-de-fora.js";
+import { prepararNome } from "../textos/nomes-de-fora.js";
 
-/** @import { Trecho } from "./frases.js" */
+/** @import { Trecho } from "../textos/frases.js" */
 
 // Uma lista do que pode, e não do que não pode: `href`, `src`, `style` e os `on…` ficam de fora, e
 // também o que ninguém lembrou de proibir.

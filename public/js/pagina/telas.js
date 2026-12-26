@@ -10,19 +10,6 @@
 // @ts-check
 
 import {
-  EFEITO_DOS_NAO_LIDOS,
-  FONTE,
-  PERGUNTA_DA_DESCRICAO,
-  PERGUNTA_DOS_TIPOS,
-  PERGUNTA_DOS_TITULARES,
-  QUEM_SAO_OS_TITULARES,
-  REGISTRO_INTERNO,
-  RESTO_DO_FORMULARIO,
-  TITULO_DA_FALTA,
-  TITULO_DOS_NAO_LIDOS,
-} from "./comunicacao.js";
-import { criar, criarBotao, criarFrase, criarNome } from "./elementos.js";
-import {
   ehDeCsv,
   enumerarTipos,
   escreverNumero,
@@ -55,17 +42,30 @@ import {
   NUMEROS_DO_CSV,
   SEM_COMO_CONTAR,
   tituloDaFalta,
-} from "./frases.js";
-import { prepararNome } from "./nomes-de-fora.js";
+} from "../textos/frases.js";
+import { prepararNome } from "../textos/nomes-de-fora.js";
+import {
+  EFEITO_DOS_NAO_LIDOS,
+  FONTE,
+  PERGUNTA_DA_DESCRICAO,
+  PERGUNTA_DOS_TIPOS,
+  PERGUNTA_DOS_TITULARES,
+  QUEM_SAO_OS_TITULARES,
+  REGISTRO_INTERNO,
+  RESTO_DO_FORMULARIO,
+  TITULO_DA_FALTA,
+  TITULO_DOS_NAO_LIDOS,
+} from "./comunicacao.js";
+import { criar, criarBotao, criarFrase, criarNome } from "./elementos.js";
 
 /** @import { ColunaAnalisada, ItemPlanilha } from "../motor/analise/analisar-planilhas.js" */
 /** @import { ItemConjunto, ItemDeArquivo } from "../motor/analise/analisar-planilhas.js" */
 /** @import { TabelaAnalisada } from "../motor/analise/analisar-planilhas.js" */
 /** @import { Achado } from "../motor/analise/coluna.js" */
 /** @import { MotivoDeRecusa } from "../motor/planilha/avisos.js" */
+/** @import { FraseDoAviso, Trecho } from "../textos/frases.js" */
 /** @import { Conteudo, Falta, Opcao, TipoDescrito, Titulares } from "./comunicacao.js" */
 /** @import { Filho } from "./elementos.js" */
-/** @import { FraseDoAviso, Trecho } from "./frases.js" */
 
 /**
  * O nível de um título: o da aba desce um quando o arquivo dela tem o seu.

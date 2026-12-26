@@ -11,6 +11,7 @@ public/index.html + public/js/pagina/  ──►  a tela, no navegador
         │ manda os arquivos a um worker (criado de um `blob:`, para seguir a CSP)
         ▼
 public/js/motor/ (módulos ES)  ──►  o navegador e o Node carregam como está
+public/js/textos/ (as frases do resultado)  ──►  idem, e a tela as usa
         ▲
         │ os mesmos módulos
 test/*.test.js (node:test)  ──►  leem também o índice do Git (as guardas de conteúdo)
@@ -143,7 +144,7 @@ O gerenciador de pacotes. A versão fica no campo `packageManager` do `package.j
 
 ### ESLint 10 e as guardas de privacidade
 
-Encontra erro de lógica e guarda as promessas do projeto. Em `public/**`, regras do próprio ESLint recusam rede, armazenamento, console, HTML montado a partir de texto, código montado de texto e a ida a outro endereço. O `Worker` só é aceito no arquivo que o cria do jeito que segue a CSP. Em `public/js/motor/**`, recusam também o que só existe na tela ou no Node. A única regra própria, `eslint/importar-so-de.mjs`, resolve o caminho de cada `import` e recusa o que sai da pasta. O `test/guardas-lint.test.js` confere cada uma pela API do ESLint.
+Encontra erro de lógica e guarda as promessas do projeto. Em `public/**`, regras do próprio ESLint recusam rede, armazenamento, console, HTML montado a partir de texto, código montado de texto e a ida a outro endereço. O `Worker` só é aceito no arquivo que o cria do jeito que segue a CSP. Em `public/js/motor/**` e em `public/js/textos/**`, recusam também o que só existe na tela ou no Node. A única regra própria, `eslint/importar-so-de.mjs`, resolve o caminho de cada `import` e recusa o que sai da pasta. O `test/guardas-lint.test.js` confere cada uma pela API do ESLint.
 
 **Por que este:** as regras do núcleo falham no pre-commit, antes da revisão, sem acrescentar dependência. Alternativas descartadas: plugins de segurança e de imports de terceiros. Trade-off: o lint pega o uso direto, não o disfarçado (um nome montado a partir de texto).
 

@@ -23,13 +23,13 @@ PR: 1 de 1.
 
 Entrega: nada muda para quem usa a página. As frases ficam prontas para servir também ao comando.
 
-- [ ] `public/js/textos/`: `frases.js`, `resumo.js` e `nomes-de-fora.js` vêm de `public/js/pagina/`, com os imports da página e dos testes no endereço novo. Os testes dos três vão para `test/textos/` sem mudar o que esperam. — RF-05, ADR-2
-- [ ] `textos/frases.js`: o `Leitor`, com a página por padrão, nas frases que citam a página ou o navegador. — RF-05, RNF-07, ADR-2
-- [ ] `textos/resumo.js` e `nomes-de-fora.js`: exportam as partes do texto, que recebem o `Leitor`, e a limpeza do nome sem o corte. — RF-05, RF-11
-- [ ] `test/textos/frases.test.js`: com o `Leitor` do comando, nenhuma frase de recusa ou de aviso diz "a página" ou "o navegador"; com o da página, a mesma busca as acha. — RNF-07, ADR-2
-- [ ] `eslint.config.mjs` e `test/guardas-lint.test.js`: o bloco de `public/js/textos/**`, com as proibições do motor; um caso recusado e um aceito de cada tipo. — ADR-2
-- [ ] `specs/004-pagina/design.md` e `specs/006-comunicacao-de-incidente/design.md`: a anotação com o endereço novo dos módulos. `CLAUDE.md` e `docs/stack.md`: o endereço novo. — ADR-2
-- [ ] Portão, com os navegadores. —
+- [x] `public/js/textos/`: `frases.js`, `resumo.js` e `nomes-de-fora.js` vêm de `public/js/pagina/`, com os imports da página e dos testes no endereço novo. Os testes dos três vão para `test/textos/` sem mudar o que esperam. — RF-05, ADR-2
+- [x] `textos/frases.js`: o `Leitor`, com a página por padrão, nas frases que citam a página ou o navegador. — RF-05, RNF-07, ADR-2
+- [x] `textos/resumo.js` e `nomes-de-fora.js`: exportam as partes do texto, que recebem o `Leitor`, e a limpeza do nome sem o corte. — RF-05, RF-11
+- [x] `test/textos/frases.test.js`: com o `Leitor` do comando, nenhuma frase de recusa ou de aviso diz "a página" ou "o navegador"; com o da página, a mesma busca as acha. — RNF-07, ADR-2
+- [x] `eslint.config.mjs` e `test/guardas-lint.test.js`: o bloco de `public/js/textos/**`, com as proibições do motor; um caso recusado e um aceito de cada tipo. — ADR-2
+- [x] `specs/004-pagina/design.md` e `specs/006-comunicacao-de-incidente/design.md`: a anotação com o endereço novo dos módulos. `CLAUDE.md` e `docs/stack.md`: o endereço novo. — ADR-2
+- [x] Portão, com os navegadores. — 2026-12-26: 2106 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; os 426 dos navegadores também.
 
 ## Etapa 1 — Arquivos indicados pelo nome
 

@@ -6,8 +6,8 @@
  *
  * O código de `public/` leva as guardas de privacidade: nada de rede, de navegação, de
  * armazenamento, de console, de HTML montado de texto nem de código montado de texto. O motor, em
- * `public/js/motor/`, leva as mesmas e ainda fica isolado da tela e do Node. As guardas pegam o uso
- * direto, não o disfarçado.
+ * `public/js/motor/`, e os textos, em `public/js/textos/`, levam as mesmas e ainda ficam isolados
+ * da tela e do Node. As guardas pegam o uso direto, não o disfarçado.
  */
 
 // @ts-check
@@ -27,14 +27,17 @@ const SITE = "public/**";
 // Fica dentro do site e leva as guardas dele, mais as do isolamento.
 const MOTOR = "public/js/motor/**";
 
+// As frases do resultado. Rodam nos dois lugares, como o motor, e levam as mesmas guardas.
+const TEXTOS = "public/js/textos/**";
+
 // O único arquivo que cria um worker.
 const LEITURA = "public/js/pagina/leitura.js";
 
 // ---------------------------------------------------------------------------
 // O QUE O SITE NÃO USA
 // Cada mensagem diz o motivo ou o que usar no lugar. As listas são constantes porque, no ESLint, o
-// bloco mais específico substitui as opções de uma regra em vez de somá-las: o do motor repete a
-// lista do site e acrescenta a dele.
+// bloco mais específico substitui as opções de uma regra em vez de somá-las: o do motor e dos
+// textos repete a lista do site e acrescenta a dele.
 // ---------------------------------------------------------------------------
 
 const MSG_REDE = "A planilha não sai do computador: o código do site não faz conexão de rede.";
@@ -46,8 +49,8 @@ const MSG_ARMAZENAMENTO =
   "O site não guarda nada no navegador: o que foi lido da planilha vive só na memória da página.";
 const MSG_CONSOLE = "O console guardaria o conteúdo da planilha: mostre na página o que importa.";
 const MSG_HTML = "Monte a interface com createElement e textContent, nunca com HTML em texto.";
-const MSG_MOTOR =
-  "O motor roda igual no navegador e no Node: quem o chama cuida da tela e dos arquivos.";
+const MSG_SEM_TELA =
+  "Este módulo roda igual no navegador e no Node: quem o chama cuida da tela e dos arquivos.";
 
 /**
  * Dá a mesma mensagem a vários nomes.
@@ -84,11 +87,11 @@ const GLOBAIS_DA_LEITURA = [
 
 const GLOBAIS_DO_SITE = [...GLOBAIS_DA_LEITURA, ...proibir(MSG_WORKER, ["Worker"])];
 
-// Soltos, quase todos já seriam nomes desconhecidos no motor; a lista pega também
-// `globalThis.document` e o `navigator`, que existe no navegador e no Node.
-const GLOBAIS_DO_MOTOR = [
+// A do motor e a dos textos. Soltos, quase todos já seriam nomes desconhecidos ali; a lista pega
+// também `globalThis.document` e o `navigator`, que existe no navegador e no Node.
+const GLOBAIS_SEM_TELA = [
   ...GLOBAIS_DO_SITE,
-  ...proibir(MSG_MOTOR, ["document", "window", "navigator", "process", "Buffer"]),
+  ...proibir(MSG_SEM_TELA, ["document", "window", "navigator", "process", "Buffer"]),
 ];
 
 const PROPRIEDADES_DO_SITE = [
@@ -161,10 +164,10 @@ export default [
     },
   },
   {
-    // Os globais da página não chegam ao motor: entre blocos eles se somam, e um `document` dado
-    // aqui não teria como ser retirado depois.
+    // Os globais da página não chegam ao motor nem aos textos: entre blocos eles se somam, e um
+    // `document` dado aqui não teria como ser retirado depois.
     files: [SITE],
-    ignores: [MOTOR],
+    ignores: [MOTOR, TEXTOS],
     languageOptions: {
       globals: globals.browser,
     },
@@ -200,14 +203,27 @@ export default [
     languageOptions: { ecmaVersion: 5, sourceType: "script" },
   },
   {
-    // O motor: só o que existe no navegador e no Node, e só módulos dele mesmo.
-    files: [MOTOR],
+    // Só o que existe no navegador e no Node.
+    files: [MOTOR, TEXTOS],
     languageOptions: {
       globals: globals["shared-node-browser"],
     },
     rules: {
-      "no-restricted-globals": semGlobais(GLOBAIS_DO_MOTOR),
+      "no-restricted-globals": semGlobais(GLOBAIS_SEM_TELA),
+    },
+  },
+  {
+    // O motor só importa módulos dele mesmo.
+    files: [MOTOR],
+    rules: {
       "local/importar-so-de": ["error", { raiz: "public/js/motor" }],
+    },
+  },
+  {
+    // As frases usam o motor, e nada de fora de `public/js/`.
+    files: [TEXTOS],
+    rules: {
+      "local/importar-so-de": ["error", { raiz: "public/js" }],
     },
   },
 ];

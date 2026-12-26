@@ -52,6 +52,8 @@ test/
   navegadores/pagina.navegador.js   a página inteira nos três navegadores
 ```
 
+A [spec 007](../007-linha-de-comando/design.md) levou o `frases.js`, o `resumo.js` e o `nomes-de-fora.js` para `public/js/textos/`, e os testes deles para `test/textos/`. Só mudou um texto, o da recusa `tipo-desconhecido`: "Se ele abre" passou a "Se o arquivo abre".
+
 Mudam também `eslint.config.mjs`, `package.json`, `pnpm-lock.yaml`, `.prettierignore`, `test/guardas-lint.test.js`, `test/readmes.test.js`, os dois README, `docs/stack.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.github/workflows/ci.yml` e `specs/README.md`.
 
 ## Modelo de dados
@@ -205,19 +207,19 @@ A imagem social mostra uma planilha com duas colunas marcadas, sem nenhum valor,
 
 Cada uma é o que houve, seguido do que fazer.
 
-| Motivo                 | Frase                                                                                                                                                                   |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vazio`                | O arquivo está vazio. Confira se é o arquivo certo.                                                                                                                     |
-| `tipo-desconhecido`    | Este arquivo não é uma planilha que a página leia. Ela lê XLSX, XLSM, CSV, TSV e TXT. Se ele abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo. |
-| `xls-antigo`           | Este é o formato antigo do Excel, que a página não lê. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.                             |
-| `xlsb`                 | Este é o formato XLSB do Excel, que a página não lê. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.                               |
-| `ods`                  | Este é o formato ODS, do LibreOffice, que a página não lê. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.                         |
-| `com-senha`            | O arquivo está protegido por senha. Abra-o com a senha, salve uma cópia sem ela e analise a cópia. Depois, apague a cópia.                                              |
-| `html`                 | Este arquivo é uma página da internet com nome de planilha. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.                        |
-| `corrompido`           | O arquivo está danificado ou incompleto. Baixe ou copie o arquivo de novo. Se ele abre no Excel, salve uma cópia e analise a cópia.                                     |
-| `limite`               | O arquivo passa do tamanho que a página consegue ler. Divida a planilha em arquivos menores e analise todos juntos.                                                     |
-| `leitura-interrompida` | O navegador não conseguiu ler o arquivo até o fim. Veja se ele foi movido, apagado ou alterado e tente de novo.                                                         |
-| `falha-interna`        | A página teve um erro ao ler este arquivo. Tente de novo. Se o erro continuar, avise pelo código-fonte, sem anexar a planilha.                                          |
+| Motivo                 | Frase                                                                                                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vazio`                | O arquivo está vazio. Confira se é o arquivo certo.                                                                                                                           |
+| `tipo-desconhecido`    | Este arquivo não é uma planilha que a página leia. Ela lê XLSX, XLSM, CSV, TSV e TXT. Se o arquivo abre no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo. |
+| `xls-antigo`           | Este é o formato antigo do Excel, que a página não lê. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.                                   |
+| `xlsb`                 | Este é o formato XLSB do Excel, que a página não lê. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.                                     |
+| `ods`                  | Este é o formato ODS, do LibreOffice, que a página não lê. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.                               |
+| `com-senha`            | O arquivo está protegido por senha. Abra-o com a senha, salve uma cópia sem ela e analise a cópia. Depois, apague a cópia.                                                    |
+| `html`                 | Este arquivo é uma página da internet com nome de planilha. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.                              |
+| `corrompido`           | O arquivo está danificado ou incompleto. Baixe ou copie o arquivo de novo. Se ele abre no Excel, salve uma cópia e analise a cópia.                                           |
+| `limite`               | O arquivo passa do tamanho que a página consegue ler. Divida a planilha em arquivos menores e analise todos juntos.                                                           |
+| `leitura-interrompida` | O navegador não conseguiu ler o arquivo até o fim. Veja se ele foi movido, apagado ou alterado e tente de novo.                                                               |
+| `falha-interna`        | A página teve um erro ao ler este arquivo. Tente de novo. Se o erro continuar, avise pelo código-fonte, sem anexar a planilha.                                                |
 
 ### Avisos em que falta uma parte (RF-15)
 

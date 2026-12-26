@@ -36,6 +36,8 @@ test/
   navegadores/pagina-analise.navegador.js   a lista na página inteira, nos três navegadores
 ```
 
+A [spec 007](../007-linha-de-comando/design.md) levou o `nomes-de-fora.js` e o `resumo.js` para `public/js/textos/`, e os testes deles para `test/textos/`. Os textos não mudaram.
+
 Mudam também os dois README, as imagens de `docs/imagens/`, `CLAUDE.md`, `specs/README.md` e, com uma anotação, os requisitos e o design da spec 004.
 
 ## Modelo de dados
