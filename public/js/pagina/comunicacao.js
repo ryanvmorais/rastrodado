@@ -16,10 +16,12 @@ import {
   enumerarTipos,
   escreverNumero,
   fraseDaBase,
+  fraseDaRecusa,
   fraseDasLinhasFora,
   fraseDoTotal,
   fraseSemBase,
   fraseSemNome,
+  frasesDoQueFaltou,
   juntarTrechos,
   letraDaColuna,
   lugarDaTabela,
@@ -105,13 +107,27 @@ const OPCAO_DO_TIPO = {
  *   exemplo.
  * @property {string} ressalva O que o apoio não é, e a condição para ele valer.
  * @property {string[]} arquivos Os nomes, com a posição no lugar do que foi omitido.
+ * @property {string} tituloDasRespostas O da parte com as respostas, que muda com vários arquivos.
  * @property {Opcao[]} opcoes As opções a marcar; vazia se nenhuma corresponde ao que foi achado.
  * @property {string} notaDasOpcoes Que pode haver outras a marcar.
  * @property {TipoDescrito[]} descricao Cada tipo achado, pelo menos um.
  * @property {string[]} notasDaDescricao O que é preciso saber do CPF mascarado e do CNPJ.
  * @property {Titulares} titulares De quantas pessoas são os dados.
+ * @property {Trecho[][]} naoLidos Cada arquivo recusado e cada parte que faltou ler; vazia se tudo
+ *   foi lido.
  * @property {Falta[]} falta O que a planilha não responde, na ordem do formulário.
  */
+
+/**
+ * Diz de qual arquivo uma linha fala.
+ *
+ * @param {readonly string[]} arquivos Os nomes, já prontos para o texto.
+ * @param {ItemDeArquivo} item O resultado dele.
+ * @param {string} separador O que vem depois do nome.
+ * @returns {Trecho[]} O nome; vazio com um arquivo só, que já está no alto do texto.
+ */
+const lugarDoArquivo = (arquivos, item, separador) =>
+  arquivos.length === 1 ? [] : [{ nome: arquivos[item.arquivo - 1] ?? "" }, separador];
 
 /**
  * Diz em que lugar da aba uma coluna está.
@@ -130,11 +146,12 @@ const lugarDaColuna = (coluna) => {
 /**
  * Junta por tipo o que foi achado, também fora das linhas da tabela.
  *
+ * @param {readonly string[]} arquivos Os nomes, já prontos para o texto.
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo.
  * @param {readonly Tipo[]} procurados Os tipos, na ordem em que saem.
  * @returns {TipoDescrito[]} Só os tipos achados.
  */
-const descreverAchados = (itens, procurados) => {
+const descreverAchados = (arquivos, itens, procurados) => {
   /** @type {Map<Tipo, TipoDescrito>} */
   const porTipo = new Map();
 
@@ -153,13 +170,15 @@ const descreverAchados = (itens, procurados) => {
 
   for (const item of itens) {
     if (item.tipo === "recusa") continue;
+    const arquivo = lugarDoArquivo(arquivos, item, ", ");
     for (const tabela of item.tabelas) {
       const aba = ehDeCsv(tabela) ? [] : [...lugarDaTabela(tabela), ", "];
+      const antes = [...arquivo, ...aba];
       for (const achado of tabela.foraDosDados) {
-        somar(achado, [...aba, "fora das linhas da tabela"]);
+        somar(achado, [...antes, "fora das linhas da tabela"]);
       }
       for (const coluna of tabela.colunas) {
-        for (const achado of coluna.achados) somar(achado, [...aba, ...lugarDaColuna(coluna)]);
+        for (const achado of coluna.achados) somar(achado, [...antes, ...lugarDaColuna(coluna)]);
       }
     }
   }
@@ -195,6 +214,25 @@ const contarTitulares = (pessoas, tipos) => {
     linhasFora: fraseDasLinhasFora(pessoas),
   };
 };
+
+/**
+ * Lista o que faltou ler.
+ *
+ * O que fazer para ler o arquivo fica no resultado e no resumo: aqui importa o que as respostas
+ * podem ter deixado de fora.
+ *
+ * @param {readonly string[]} arquivos Os nomes, já prontos para o texto.
+ * @param {readonly ItemDeArquivo[]} itens O resultado de cada um.
+ * @returns {Trecho[][]} Uma frase por arquivo recusado e por parte que faltou.
+ */
+const listarNaoLidos = (arquivos, itens) =>
+  itens.flatMap((item) => {
+    const arquivo = lugarDoArquivo(arquivos, item, ": ");
+    if (item.tipo === "recusa") {
+      return [[...arquivo, `não foi lido. ${fraseDaRecusa(item.motivo).motivo}`]];
+    }
+    return frasesDoQueFaltou(item).map(({ trechos }) => [...arquivo, ...trechos]);
+  });
 
 /**
  * Lista as perguntas sobre os dados e os titulares que a planilha não responde.
@@ -243,19 +281,21 @@ const listarFalta = (temMascarado) => [
 ];
 
 /**
- * Monta o que o apoio diz do resultado de um arquivo.
+ * Monta o que o apoio diz do resultado.
  *
- * @param {readonly string[]} nomes O nome do arquivo.
- * @param {readonly ItemDeArquivo[]} itens O resultado dele.
- * @param {ItemConjunto} conjunto O total.
+ * @param {readonly string[]} nomes Os nomes dos arquivos, na ordem.
+ * @param {readonly ItemDeArquivo[]} itens O resultado de cada um, na mesma ordem.
+ * @param {ItemConjunto} conjunto O total de todos.
  * @param {boolean} [exemplo=false] Se é a planilha de exemplo.
  * @returns {Conteudo | null} O conteúdo; `null` se nada foi encontrado. Sem nenhuma resposta, o
  *   apoio poderia ser lido como prova de que não há dado pessoal.
  */
 export const montarConteudo = (nomes, itens, { pessoas, procurados }, exemplo = false) => {
-  const descricao = descreverAchados(itens, procurados);
+  const arquivos = nomes.map((nome, i) => escreverArquivo(nome, i + 1));
+  const descricao = descreverAchados(arquivos, itens, procurados);
   if (descricao.length === 0) return null;
 
+  const umSo = arquivos.length === 1;
   const tipos = descricao.map(({ tipo }) => tipo);
   const temMascarado = tipos.includes("cpf-mascarado");
   const opcoes = escolherOpcoes(tipos);
@@ -272,9 +312,9 @@ export const montarConteudo = (nomes, itens, { pessoas, procurados }, exemplo = 
 
   return {
     titulo: `Rastrodado: apoio à comunicação de incidente à ANPD${exemplo ? ", com uma planilha de exemplo" : ""}`,
-    ressalva:
-      "Ajuda a preencher uma parte do formulário da ANPD e não é a comunicação. Só vale se este arquivo for o que o incidente afetou.",
-    arquivos: nomes.map((nome, i) => escreverArquivo(nome, i + 1)),
+    ressalva: `Ajuda a preencher uma parte do formulário da ANPD e não é a comunicação. Só vale se ${umSo ? "este arquivo for o que" : "estes arquivos forem os que"} o incidente afetou.`,
+    arquivos,
+    tituloDasRespostas: umSo ? "O que a planilha responde" : "O que as planilhas respondem",
     opcoes,
     notaDasOpcoes:
       opcoes.length === 0
@@ -283,6 +323,7 @@ export const montarConteudo = (nomes, itens, { pessoas, procurados }, exemplo = 
     descricao,
     notasDaDescricao,
     titulares: contarTitulares(pessoas, tipos),
+    naoLidos: listarNaoLidos(arquivos, itens),
     falta: listarFalta(temMascarado),
   };
 };
@@ -305,6 +346,24 @@ const escreverTitulares = ({ total, contagem, linhasFora }) => {
 };
 
 /**
+ * Escreve a parte do que não foi lido.
+ *
+ * @param {readonly Trecho[][]} naoLidos O que faltou ler.
+ * @returns {string[]} As linhas, com a em branco que as separa da parte seguinte; nenhuma se tudo
+ *   foi lido.
+ */
+const escreverNaoLidos = (naoLidos) =>
+  naoLidos.length === 0
+    ? []
+    : [
+        "O QUE NÃO FOI LIDO",
+        "",
+        ...naoLidos.map((trechos) => `- ${juntarTrechos(trechos)}`),
+        "No que não foi lido, pode haver outros tipos de dados e outros titulares.",
+        "",
+      ];
+
+/**
  * Escreve uma pergunta que fica com a pessoa.
  *
  * @param {Falta} falta A pergunta e a ajuda.
@@ -324,9 +383,9 @@ export const escreverComunicacao = (conteudo) =>
     conteudo.titulo,
     "",
     conteudo.ressalva,
-    `Arquivo analisado: ${conteudo.arquivos.join("; ")}`,
+    `${conteudo.arquivos.length === 1 ? "Arquivo analisado" : "Arquivos analisados"}: ${conteudo.arquivos.join("; ")}`,
     "",
-    "O QUE A PLANILHA RESPONDE",
+    conteudo.tituloDasRespostas.toUpperCase(),
     "",
     PERGUNTA_DOS_TIPOS,
     ...conteudo.opcoes.map(({ rotulo, tipos }) => `- Marque "${rotulo}" (${enumerarTipos(tipos)})`),
@@ -342,6 +401,7 @@ export const escreverComunicacao = (conteudo) =>
     PERGUNTA_DOS_TITULARES,
     escreverTitulares(conteudo.titulares),
     "",
+    ...escreverNaoLidos(conteudo.naoLidos),
     "O QUE FALTA VOCÊ RESPONDER",
     "",
     ...conteudo.falta.map(escreverFalta),

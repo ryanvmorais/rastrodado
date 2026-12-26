@@ -263,10 +263,11 @@ Os rótulos comparados com o formulário da ANPD, o teclado, um leitor de tela, 
 
 ## Desvios
 
-1. **O conteúdo tem mais dois campos, `notaDasOpcoes` e `notasDaDescricao` (ADR-1).** A tabela do modelo de dados não previa lugar para "Pode haver outras opções a marcar" nem para as frases do CPF mascarado e do CNPJ, que mudam com o resultado e saem na tela e no texto.
+1. **O conteúdo tem mais três campos, `notaDasOpcoes`, `notasDaDescricao` e `tituloDasRespostas` (ADR-1).** A tabela do modelo de dados não previa lugar para "Pode haver outras opções a marcar", para as frases do CPF mascarado e do CNPJ nem para o título da parte com as respostas, que vai para o plural com vários arquivos. Todos mudam com o resultado e saem na tela e no texto.
 2. **A função que junta os pedaços de uma frase também saiu do `resumo.js`, para o `frases.js` (ADR-6).** Os dois textos a usam. O `resumo.js` devolve o mesmo.
 3. **Os casos sem total entraram na parte 1a da Etapa 1, e não na 1b (RF-06).** O motor diz que o total pode não existir, e o módulo não teria como ser escrito sem tratar disso. O texto de só CNPJ e o de só CPF mascarado têm o teste no mesmo PR.
 
 ## Notas de implementação
 
 - **PR 1a, o texto comparado com o do desenho de referência:** igual, letra por letra, nos três casos de um arquivo lido inteiro: a planilha de exemplo, só CNPJ e só CPF mascarado.
+- **PR 1b, a mesma comparação:** igual, letra por letra, nas oito situações do desenho em que há algum achado, agora também com vários arquivos, com um recusado e com partes não lidas.
