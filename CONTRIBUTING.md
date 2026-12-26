@@ -20,7 +20,7 @@ O teste não reconhece nome, e-mail, telefone nem um CPF que perdeu o zero à es
 
 O projeto usa [pnpm](https://pnpm.io/pt/). `pnpm install` instala as ferramentas de desenvolvimento (ESLint, Prettier, TypeScript como verificador de JSDoc, `@types/node`, Playwright e `axe-core`). O código de `public/` **não tem dependência nem build** e precisa continuar assim: o arquivo do repositório é o que se executa, e qualquer pessoa pode conferir o que ele faz.
 
-O preparo do ambiente e os comandos estão na seção [Desenvolvimento](README.md#desenvolvimento) do README. Para ver uma mudança na página, `pnpm servir` a serve em `http://127.0.0.1:8000`, com os arquivos como estão no seu clone: basta recarregar.
+O preparo do ambiente e os comandos estão na seção [Desenvolvimento](README.md#desenvolvimento) do README. Para ver uma mudança na página, `pnpm servir` a serve em `http://127.0.0.1:8000`, com os arquivos como estão no seu clone. A cada mudança, recarregue a página. Depois do merge e do CI verde na `main`, a mudança vai ao ar em [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/), servida pela Cloudflare.
 
 ### O hook de pre-commit
 
