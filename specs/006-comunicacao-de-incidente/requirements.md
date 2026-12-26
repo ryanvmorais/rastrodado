@@ -1,6 +1,6 @@
 ---
 feature: Texto de apoio que leva o resultado da análise aos campos da comunicação de incidente à ANPD
-status: em andamento
+status: concluído
 date: 2026-12-25
 related:
   - 003-reconhecimento-de-dados-pessoais/requirements.md
