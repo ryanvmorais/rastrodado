@@ -1,0 +1,197 @@
+/**
+ * @file Testes do dado escrito com sinais tipográficos na célula: os espaços, os hífens e as barras
+ * que um editor de texto e uma página da web põem no lugar dos do teclado.
+ *
+ * Os do nome de uma coluna ou de uma aba estão no `privacidade.test.js`.
+ */
+
+// @ts-check
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import { analisarColuna } from "../ajudas/juntar-analise.js";
+import {
+  comVerificadorErrado,
+  montarCnpjs,
+  montarCpfs,
+  pontuarCnpj,
+  pontuarCpf,
+} from "../ajudas/montar-documentos.js";
+
+/** @import { Achado } from "../../public/js/motor/analise/coluna.js" */
+/** @import { Tipo } from "../../public/js/motor/analise/formas.js" */
+
+/**
+ * Escreve o achado esperado numa coluna de uma célula só, que é do tipo.
+ *
+ * @param {Tipo} tipo O tipo.
+ * @returns {Achado} O achado.
+ */
+const coluna = (tipo) => ({
+  tipo,
+  veredito: "coluna",
+  celulas: 1,
+  emTexto: 0,
+  recuperados: 0,
+  distintos: tipo === "cpf-mascarado" ? null : { total: 1, parcial: false },
+  linhas: [],
+});
+
+const [CPF_SOLTO = ""] = montarCpfs(1);
+const CPF = pontuarCpf(CPF_SOLTO);
+const CNPJ = pontuarCnpj(montarCnpjs(1)[0] ?? "");
+const CNPJ_COM_LETRAS = pontuarCnpj(montarCnpjs(1, "Z7")[0] ?? "");
+const MASCARADO = "***.258.369-**";
+
+// ---------------------------------------------------------------------------
+// CADA SINAL
+// Escritos aqui, e não importados: tirar um do motor tem de fazer o caso dele falhar.
+// ---------------------------------------------------------------------------
+
+describe("um CPF", () => {
+  for (const { nome, sinal } of [
+    { nome: "o hífen tipográfico", sinal: "\u{2010}" },
+    { nome: "o hífen não separável", sinal: "\u{2011}" },
+    { nome: "o traço de algarismo", sinal: "\u{2012}" },
+    { nome: "a meia-risca", sinal: "\u{2013}" },
+    { nome: "o travessão", sinal: "\u{2014}" },
+    { nome: "o sinal de menos", sinal: "\u{2212}" },
+    { nome: "o marcador em forma de hífen", sinal: "\u{2043}" },
+  ]) {
+    it(`é reconhecido com ${nome}`, async () => {
+      const { achados } = await analisarColuna([CPF.replace("-", sinal)]);
+      assert.deepEqual(achados, [coluna("cpf")]);
+    });
+  }
+
+  for (const { nome, sinal } of [
+    { nome: "o espaço não separável", sinal: "\u{A0}" },
+    { nome: "o espaço fino", sinal: "\u{2009}" },
+    { nome: "o espaço fino não separável", sinal: "\u{202F}" },
+  ]) {
+    it(`é reconhecido com ${nome} no lugar dos pontos`, async () => {
+      const { achados } = await analisarColuna([CPF.replaceAll(".", sinal)]);
+      assert.deepEqual(achados, [coluna("cpf")]);
+    });
+  }
+
+  it("conta uma vez, escrito com os sinais do teclado e com os tipográficos", async () => {
+    const { achados } = await analisarColuna([CPF, CPF.replace("-", "\u{2013}"), CPF_SOLTO]);
+    assert.deepEqual(achados, [{ ...coluna("cpf"), celulas: 3 }]);
+  });
+
+  it("é achado no meio de um texto", async () => {
+    const { achados } = await analisarColuna([
+      "sem pendências",
+      `titular\u{A0}Ana \u{2014} CPF\u{A0}${CPF.replace("-", "\u{2011}")}\u{2014}ligar`,
+    ]);
+    assert.deepEqual(achados, [
+      { ...coluna("cpf"), veredito: "no-meio", celulas: 0, emTexto: 1, linhas: [3] },
+    ]);
+  });
+
+  it("não é reconhecido com o verificador errado", async () => {
+    const { achados, preenchidas } = await analisarColuna([
+      comVerificadorErrado(CPF).replace("-", "\u{2013}"),
+    ]);
+    assert.deepEqual({ achados, preenchidas }, { achados: [], preenchidas: 1 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// O HÍFEN ENTRE ESPAÇOS
+// ---------------------------------------------------------------------------
+
+describe("um CPF com o hífen entre espaços", () => {
+  for (const { caso, hifen } of [
+    { caso: "um antes", hifen: " -" },
+    { caso: "um depois", hifen: "- " },
+    { caso: "um de cada lado", hifen: " - " },
+    { caso: "um não separável de cada lado", hifen: "\u{A0}-\u{A0}" },
+    { caso: "um de cada lado de uma meia-risca", hifen: " \u{2013} " },
+  ]) {
+    it(`é reconhecido com ${caso}`, async () => {
+      const { achados } = await analisarColuna([CPF.replace("-", hifen)]);
+      assert.deepEqual(achados, [coluna("cpf")]);
+    });
+  }
+
+  for (const { caso, valor } of [
+    { caso: "sem os pontos", valor: CPF.replaceAll(".", "").replace("-", " - ") },
+    { caso: "com dois espaços do mesmo lado", valor: CPF.replace("-", "  -") },
+    { caso: "antes de um número maior", valor: `${CPF.replace("-", " - ")}0` },
+  ]) {
+    it(`não é reconhecido ${caso}`, async () => {
+      const { achados, preenchidas } = await analisarColuna([valor]);
+      assert.deepEqual({ achados, preenchidas }, { achados: [], preenchidas: 1 });
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// OS OUTROS TIPOS
+// ---------------------------------------------------------------------------
+
+describe("os sinais tipográficos nos outros tipos", () => {
+  /** @type {{ caso: string, valor: string, tipo: Tipo, nome?: string }[]} */
+  const reconhecidos = [
+    { caso: "o CNPJ com a meia-risca", valor: CNPJ.replace("-", "\u{2013}"), tipo: "cnpj" },
+    { caso: "o CNPJ com a barra de fração", valor: CNPJ.replace("/", "\u{2044}"), tipo: "cnpj" },
+    { caso: "o CNPJ com a barra de divisão", valor: CNPJ.replace("/", "\u{2215}"), tipo: "cnpj" },
+    {
+      caso: "o CNPJ com letras e o hífen não separável",
+      valor: CNPJ_COM_LETRAS.replace("-", "\u{2011}"),
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CPF mascarado com o hífen não separável",
+      valor: MASCARADO.replace("-", "\u{2011}"),
+      tipo: "cpf-mascarado",
+    },
+    {
+      caso: "o telefone com o espaço e o hífen não separáveis",
+      valor: "(11)\u{A0}98765\u{2011}4321",
+      tipo: "telefone",
+    },
+    {
+      caso: "o telefone sem DDD com a meia-risca, se o nome o anuncia",
+      valor: "98765\u{2013}4321",
+      tipo: "telefone",
+      nome: "telefone",
+    },
+    {
+      caso: "o telefone com a meia-risca antes do ramal, se o nome o anuncia",
+      valor: "(11) 3333-4444 \u{2013} ramal 55",
+      tipo: "telefone",
+      nome: "telefone",
+    },
+  ];
+  for (const { caso, valor, tipo, nome } of reconhecidos) {
+    it(`deixam reconhecer ${caso}`, async () => {
+      const { achados } = await analisarColuna([valor], nome);
+      assert.deepEqual(achados, [coluna(tipo)]);
+    });
+  }
+
+  it("não viram parte do e-mail a que estão colados", async () => {
+    const { achados } = await analisarColuna([
+      "contato\u{2014}ana@example.com",
+      "ana@example.com",
+      "ana@example.com",
+    ]);
+    assert.deepEqual(achados, [{ ...coluna("email"), celulas: 2, emTexto: 1 }]);
+  });
+
+  it("não fazem de um intervalo de anos nem de um valor negativo um dado", async () => {
+    const { achados, coincidencias, preenchidas } = await analisarColuna([
+      "2024\u{2013}2025",
+      "2022\u{2013}2023",
+      "\u{2212}12.345.678,90",
+    ]);
+    assert.deepEqual(
+      { achados, coincidencias, preenchidas },
+      { achados: [], coincidencias: 0, preenchidas: 3 },
+    );
+  });
+});

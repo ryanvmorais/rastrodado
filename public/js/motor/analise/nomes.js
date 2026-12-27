@@ -11,6 +11,7 @@
 // @ts-check
 
 import { temDado } from "./formas.js";
+import { comSinaisDoTeclado } from "./sinais.js";
 
 /** @import { Cabecalho } from "../planilha/cabecalho.js" */
 /** @import { Tipo } from "./formas.js" */
@@ -41,32 +42,19 @@ import { temDado } from "./formas.js";
 const INVISIVEIS = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
 /**
- * Troca os espaços, os hífens e as barras tipográficos pelos do teclado, que são os que a procura
- * conhece. Um editor de texto e uma página da web os escrevem no lugar dos comuns.
- *
- * @param {string} nome O nome.
- * @returns {string} O nome só para a procura, nunca para o resultado.
- */
-const comPontuacaoComum = (nome) =>
-  nome
-    // Também os algarismos, os parênteses e o arroba de largura inteira.
-    .normalize("NFKC")
-    .replace(/\p{Z}/gu, " ")
-    // O sinal de menos e o marcador em forma de hífen não são hífens para o Unicode.
-    .replace(/[\p{Pd}\u{2212}\u{2043}]/gu, "-")
-    // As barras de fração e de divisão.
-    .replace(/[\u{2044}\u{2215}]/gu, "/");
-
-/**
  * Lista as formas em que um nome é procurado.
  *
  * @param {string} nome O nome.
- * @returns {string[]} O nome como veio e com a pontuação comum, cada um com e sem os invisíveis.
+ * @returns {string[]} O nome como veio e com os sinais do teclado, cada um com e sem os invisíveis.
  */
 const listarEscritas = (nome) =>
   // Também como veio: uma quebra de linha pode separar o dado do número ao lado, e um algarismo
-  // sobrescrito, que na pontuação comum vira um dos do número, também.
-  [nome, comPontuacaoComum(nome)].flatMap((escrito) => [escrito, escrito.replace(INVISIVEIS, "")]);
+  // sobrescrito, que o NFKC transforma num dos do número, também. É o NFKC que traz os algarismos,
+  // os parênteses e o arroba de largura inteira.
+  [nome, comSinaisDoTeclado(nome.normalize("NFKC"))].flatMap((escrito) => [
+    escrito,
+    escrito.replace(INVISIVEIS, ""),
+  ]);
 
 /**
  * Decide se o nome de uma aba, ou o de um arquivo, pode sair.

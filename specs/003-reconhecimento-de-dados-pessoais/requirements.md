@@ -53,6 +53,9 @@ E "de quantas pessoas" não é a soma do que foi achado. A mesma pessoa tem CPF,
 - **Given** uma coluna de CPFs, com ou sem pontuação, gravados como texto ou como número
   **When** a planilha é analisada
   **Then** a coluna é listada como CPF, com quantos valores conferem.
+- **Given** CPFs, CNPJs ou telefones em que um hífen, um espaço ou uma barra tipográficos estão no lugar dos do teclado
+  **When** a planilha é analisada
+  **Then** eles contam como os escritos com os do teclado.
 - **Given** valores com formato de CPF e dígito verificador errado, ou com um algarismo só repetido
   **When** a planilha é analisada
   **Then** eles não contam como CPF.
