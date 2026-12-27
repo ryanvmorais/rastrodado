@@ -91,7 +91,7 @@ A regra que troca pela posição o nome de arquivo que contém um dos dados proc
 
 ## Desenho
 
-Este é o desenho de referência do RNF-06. A lista usa só cores, fontes e tamanhos que a página já tem.
+Este é o desenho de referência do RNF-06. As comparações das notas de implementação usaram um protótipo dele em HTML e CSS, que não faz parte do repositório: o que vale é o que está escrito aqui e em "Textos". A lista usa só cores, fontes e tamanhos que a página já tem.
 
 ### A lista
 

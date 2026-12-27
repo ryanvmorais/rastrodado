@@ -13,7 +13,7 @@ origin: concepção
 
 O Rastrodado responde em quais colunas de uma planilha há dado pessoal brasileiro e de quantas pessoas. Antes de reconhecer um CPF, o motor precisa transformar os bytes do arquivo em tabelas: que abas existem, onde começam os dados, como se chama cada coluna e o que há em cada célula. Hoje o motor só confere dígitos verificadores; nada nele abre um arquivo.
 
-Ler a planilha é onde a resposta mais facilmente fica errada. Num ensaio com 112 CSVs de portais de dados abertos, uma das três rodadas reprovou por má leitura do arquivo, não por mau reconhecimento. As planilhas de verdade trazem título antes do cabeçalho, quebra de linha dentro de aspas, linhas de largura diferente e codificações variadas. No XLSX, o dado esquecido costuma estar onde ninguém olha: uma aba oculta, uma coluna escondida, um comentário.
+Ler a planilha é onde a resposta mais facilmente fica errada. Num ensaio com 112 CSVs de portais de dados abertos, houve resposta errada por má leitura do arquivo, e não por mau reconhecimento. As planilhas de verdade trazem título antes do cabeçalho, quebra de linha dentro de aspas, linhas de largura diferente e codificações variadas. No XLSX, o dado esquecido costuma estar onde ninguém olha: uma aba oculta, uma coluna escondida, um comentário.
 
 O erro mais caro é o silencioso. Uma linha descartada ou uma aba pulada sem aviso faz a pessoa concluir que não há dado pessoal onde há. Por isso o leitor diz tudo o que não leu, e nunca apresenta uma leitura parcial como completa.
 

@@ -234,7 +234,7 @@ O `robots.txt` permite tudo e aponta o `sitemap.xml`, que lista só a página in
 ## Riscos
 
 - **O primeiro deploy cria o domínio e o certificado**, o que pode levar minutos e reprovar a conferência daquele run. Ela roda de novo à mão, sem publicar outra vez.
-- **O redirecionamento de `http://` é uma configuração do domínio**, e não do repositório. Em 2026-12-25 ela está ligada, vista em outro endereço do mesmo domínio; desligada, a conferência reprova.
+- **O redirecionamento de `http://` é uma configuração do domínio**, e não do repositório. Em 2026-12-25 ela está ligada; desligada, a conferência reprova.
 - **Uma configuração do domínio pode reescrever um arquivo**, como a injeção de estatística. A comparação acusa qual.
 - **O tipo que a plataforma dá ao `.ico` e ao `.webmanifest`** não está na documentação. Ele é lido no `wrangler dev` antes de entrar na conferência.
 - **O Lighthouse pode contar mais do que a estimativa de 320 kB.** O limite deixa 30 kB de folga; se a medida real passar dele, o número volta à discussão antes de mudar.
