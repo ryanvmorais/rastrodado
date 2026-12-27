@@ -287,6 +287,7 @@ Nenhum valor de célula aparece no resultado, no JSON ou numa mensagem de erro. 
 - O nome de uma coluna ou de uma aba que contém um dos dados procurados é omitido, e o resultado dá a posição dela.
 - O nome de um arquivo ou de uma pasta que contém um deles vira `[nome omitido]`. Se há mais de um arquivo, a posição na lista vem ao lado: `clientes/[nome omitido] (arquivo 3 de 40)`. Com o `--historico`, não vem: o commit já diz onde a versão está.
 - Os caracteres que mexem com a cor, o cursor ou a ordem do texto num terminal são retirados dos nomes. No JSON, os dos nomes de coluna e de aba saem escapados.
+- Um CI trata como instrução um texto do log que começa por `::` ou que tem `##` antes de um colchete. Num nome assim, a saída põe um espaço no meio dos dois sinais: `##[` aparece como `# #[`. No JSON, um dos sinais sai escapado, e quem lê o documento recebe o nome sem mudança.
 
 Os outros nomes aparecem como são. Um nome de pessoa num arquivo, numa aba ou numa coluna não é reconhecido como dado.
 

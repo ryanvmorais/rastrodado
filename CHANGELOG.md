@@ -10,6 +10,7 @@ A [página](https://rastrodado.ryanmorais.com.br/) não tem versão numerada, e 
 
 - **Análise de arquivos e de pastas inteiras.** O comando diz em quais colunas de cada planilha há CPF, CNPJ, e-mail ou telefone, e de quantas pessoas são os dados. Lê CSV, TSV, TXT, XLSX e XLSM. Quem aparece em mais de um arquivo conta uma vez no total do conjunto.
 - **Nenhum valor da planilha no resultado.** Ele traz posições e contagens. O nome de uma coluna, de uma aba, de um arquivo ou de uma pasta que contém um dos dados procurados é omitido. O comando não usa a rede, não grava nenhum arquivo e não altera as planilhas.
+- **Nomes que um CI não confunde com instruções.** O nome de uma coluna, de uma aba ou de um arquivo sai no log sempre como texto, também se traz as marcas que o GitHub Actions e outros serviços interpretam.
 - **Um código de saída para cada resposta.** O `0` diz que tudo foi lido e nada apareceu, o `1` que há um achado, e o `2` que algo não foi lido por inteiro ou que o comando foi usado errado ou falhou. O Ctrl+C termina em `130`. O `--tipos` escolhe os tipos que levam ao `1`.
 - **O que ficar de fora, por escrito.** O `--ignorar` recebe padrões de arquivo e de pasta, e o resultado conta o que foi ignorado e avisa do padrão que não casou com nada.
 - **O resultado em JSON.** O `--json` escreve um documento só, com a `versaoDoFormato` em `1`.

@@ -10,6 +10,7 @@
 
 import { PROCURADOS } from "../public/js/motor/analise/formas.js";
 import { escreverCaminho, temNomeOmitido } from "./caminhos.js";
+import { escaparMarcas } from "./marcas-de-ci.js";
 
 /** @import { ItemConjunto } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
@@ -110,5 +111,5 @@ export const escreverDocumento = (itens, conjunto, escolha, tipos) => {
       })),
     },
   };
-  return JSON.stringify(documento, null, 2).replace(MEXE_COM_O_TERMINAL, escapar);
+  return escaparMarcas(JSON.stringify(documento, null, 2).replace(MEXE_COM_O_TERMINAL, escapar));
 };
