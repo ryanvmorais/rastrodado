@@ -83,11 +83,11 @@ PR: 1 de 1.
 
 Entrega: outro programa lê todas as versões, com o commit e a data de cada uma, e sabe se o histórico estava completo.
 
-- [ ] `cli/documento.js`: `versao` em cada item e em cada não aberto, e `historico` no documento, os dois `null` numa pasta. `cli/opcoes.js` deixa de recusar as duas opções juntas. — RF-08
-- [ ] `test/cli/json.test.js`: a lista de campos, com os novos; um documento só, também com o histórico incompleto; o código igual ao da saída em texto; todas as versões, também as sem achado. — RF-08, RF-09
-- [ ] `test/cli/json.test.js`: o item de uma versão, sem os campos do histórico, igual ao do mesmo arquivo numa pasta, em CSV e em XLSX. — RNF-02
-- [ ] `test/cli/historico-hostil.test.js`: os mesmos valores plantados e o identificador do conteúdo, no JSON. — RF-11, ADR-7
-- [ ] Portão.
+- [x] `cli/documento.js`: `versao` em cada item e em cada não aberto, e `historico` no documento, os dois `null` numa pasta. `cli/opcoes.js` deixa de recusar as duas opções juntas. — RF-08
+- [x] `test/cli/json.test.js`: a lista de campos, com os novos; um documento só, também com o histórico incompleto; o código igual ao da saída em texto; todas as versões, também as sem achado. — RF-08, RF-09
+- [x] `test/cli/json.test.js`: o item de uma versão, sem os campos do histórico, igual ao do mesmo arquivo numa pasta, em CSV e em XLSX. — RNF-02
+- [x] `test/cli/historico-hostil.test.js`: os mesmos valores plantados e o identificador do conteúdo, no JSON. — RF-11, ADR-7
+- [x] Portão. — 2026-12-26: 2652 passaram e 8 foram pulados no Windows; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 4 — Documentação e fechamento
 

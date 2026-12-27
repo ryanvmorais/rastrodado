@@ -141,9 +141,6 @@ export const lerOpcoes = (argumentos) => {
   for (const acao of /** @type {const} */ (["ajuda", "versao"])) {
     if (pedidas.has(acao)) return { acao, ...opcoes };
   }
-  if (historico && json) {
-    return { erro: "As opções --historico e --json não podem ser usadas juntas." };
-  }
   // O caminho vazio vem de uma variável sem valor, e seria lido como a pasta atual.
   if (historico && (caminhos.length !== 1 || caminhos.includes(""))) {
     return {
