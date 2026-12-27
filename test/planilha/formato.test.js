@@ -110,6 +110,7 @@ describe("o arquivo que não é planilha", () => {
     { caso: "PDF", conteudo: "%PDF-1.7\n1 0 obj\n" },
     { caso: "RTF", conteudo: "{\\rtf1\\ansi Ana}" },
     { caso: "XML", conteudo: '<?xml version="1.0"?>\n<clientes><nome>Ana</nome></clientes>' },
+    { caso: "XML com a declaração em maiúsculas", conteudo: '<?XML version="1.0"?>\n<CLIENTES/>' },
     { caso: "SVG", conteudo: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' },
     {
       caso: "PNG",
@@ -599,14 +600,20 @@ describe("o binário que o sistema deixa de entregar", () => {
 // --- O texto que não é outra coisa ---
 
 describe("o CSV que só parece outra coisa", () => {
-  it("é lido em UTF-16 mesmo com caracteres nulos nas células", async () => {
-    const texto = "nome;cidade\nAna\0\0;Recife\n";
-    // Em UTF-8, o mesmo texto é recusado: ali o nulo é sinal de arquivo binário.
-    assert.equal((await ler(texto)).recusa, "tipo-desconhecido");
-    const bytes = Uint8Array.from([0xff, 0xfe, ...Buffer.from(texto, "utf16le")]);
-    const { todas } = unicaTabela(await juntarEventos(lerPlanilha(new Blob([bytes]))));
-    assert.deepEqual(todas, [linha(1, ["nome", "cidade"]), linha(2, ["Ana\0\0", "Recife"])]);
-  });
+  const COM_NULOS = "nome;cidade\nAna\0\0;Recife\n";
+
+  for (const { ordem, bytes } of [
+    { ordem: "LE", bytes: [0xff, 0xfe, ...Buffer.from(COM_NULOS, "utf16le")] },
+    { ordem: "BE", bytes: [0xfe, 0xff, ...Buffer.from(COM_NULOS, "utf16le").swap16()] },
+  ]) {
+    it(`é lido em UTF-16 ${ordem} mesmo com caracteres nulos nas células`, async () => {
+      // Em UTF-8, o mesmo texto é recusado: ali o nulo é sinal de arquivo binário.
+      assert.equal((await ler(COM_NULOS)).recusa, "tipo-desconhecido");
+      const arquivo = new Blob([Uint8Array.from(bytes)]);
+      const { todas } = unicaTabela(await juntarEventos(lerPlanilha(arquivo)));
+      assert.deepEqual(todas, [linha(1, ["nome", "cidade"]), linha(2, ["Ana\0\0", "Recife"])]);
+    });
+  }
 
   for (const { caso, celula } of [
     { caso: "um elemento de formatação", celula: "<b>nome</b>" },

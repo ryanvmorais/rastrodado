@@ -111,6 +111,15 @@ describe("os zeros à esquerda numa coluna do tipo", () => {
     }
   });
 
+  it("não voltam num código com letras, que a planilha não grava como número", async () => {
+    const [comLetras = ""] = montarCnpjs(1, "03Z7");
+    const { achados, preenchidas } = await analisarColuna([...montarCnpjs(2), semZeros(comLetras)]);
+    assert.deepEqual(
+      { achados, preenchidas },
+      { achados: [coluna("cnpj", { celulas: 2, recuperados: 0, distintos: 2 })], preenchidas: 3 },
+    );
+  });
+
   it("voltam também no que a planilha gravou como número", async () => {
     const pessoas = [...montarCpfs(2), montarCurto("cpf", 1)];
     const empresas = [...montarCnpjs(2), montarCurto("cnpj", 1)];

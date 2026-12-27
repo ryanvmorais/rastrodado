@@ -241,6 +241,7 @@ describe("as fronteiras de um documento", () => {
     { caso: "o emendado a uma palavra, que segue num número", valor: `cod${CPF}.50` },
     { caso: "o que tem um algarismo a mais na frente", valor: `cod 7${CPF}` },
     { caso: "o que tem um algarismo a mais no fim", valor: `cod ${CPF}7` },
+    { caso: "o pontuado com um algarismo a mais na frente", valor: `cod 7${pontuarCpf(CPF)}` },
     { caso: "o pontuado com um algarismo a mais no fim", valor: `cod ${pontuarCpf(CPF)}7` },
     { caso: "o que continua um número com ponto", valor: `cod 1.${CPF}` },
     { caso: "o que segue num número com ponto", valor: `cod ${CPF}.50` },
@@ -248,6 +249,9 @@ describe("as fronteiras de um documento", () => {
     { caso: "o pontuado que segue em outro número", valor: `cod ${pontuarCpf(CPF)}.1` },
     { caso: "as casas decimais de um número", valor: `total 0,${CPF}` },
     { caso: "a parte inteira de um número", valor: `total ${CPF},50` },
+    // A vírgula só separa uma lista com 11 algarismos ou mais de cada lado.
+    { caso: "o que segue 10 algarismos e uma vírgula", valor: `total 1234567890,${CPF}` },
+    { caso: "o que vem antes de uma vírgula e 10 algarismos", valor: `total ${CPF},1234567890` },
   ]) {
     it(`não deixam tomar por documento ${caso}`, async () => {
       const { achados: daColuna, coincidencias } = await analisarColuna(["sem pendências", valor]);

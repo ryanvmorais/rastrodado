@@ -86,6 +86,7 @@ describe("um telefone", () => {
     "(11) 2333-4444",
     "(11) 5333-4444",
     "1123334444",
+    "1143334444",
     "1153334444",
     // Celular de antes do nono dígito.
     "(11) 6765-4321",
@@ -113,6 +114,7 @@ describe("um telefone", () => {
     { caso: "com um algarismo a mais no fim", valor: "(11) 3333-44445" },
     { caso: "com nove algarismos que não começam por 9", valor: "(11) 83333-4444" },
     { caso: "sem pontuação, de antes do nono dígito", valor: "1187654321" },
+    { caso: "sem pontuação, logo depois dos começos de um fixo", valor: "1163334444" },
     { caso: "sem pontuação, com o zero antes do DDD", valor: "01133334444" },
     { caso: "sem pontuação, com um algarismo a mais", valor: "119876543210" },
     { caso: "depois de outro número com ponto", valor: "1.11 3333-4444" },
@@ -257,6 +259,8 @@ describe("o telefone seguido do ramal", () => {
     "(11) 3333-4444, r. 5555",
     "3333-4444 R 5555",
     "1133334444 ramal 5555",
+    "(11) 3333-4444 ramal 5",
+    "(11) 3333-4444 ramal 55555",
   ]) {
     it(`conta como a célula inteira em "${valor}" se o nome da coluna anuncia telefone`, async () => {
       const { achados } = await analisarColuna([valor], "telefone");
@@ -309,7 +313,7 @@ describe("o telefone seguido do final de outro", () => {
     assert.deepEqual(achados, [telefone(1, { celulas: 2 })]);
   });
 
-  for (const valor of ["3333-4444/55555", "3333-4444/5555-6", "1333-4444/5555"]) {
+  for (const valor of ["3333-4444/555", "3333-4444/55555", "3333-4444/5555-6", "1333-4444/5555"]) {
     it(`não é reconhecido em "${valor}", mesmo com o nome`, async () => {
       const { achados, preenchidas } = await analisarColuna([valor], "telefone");
       assert.deepEqual({ achados, preenchidas }, { achados: [], preenchidas: 1 });
