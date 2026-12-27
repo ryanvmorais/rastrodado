@@ -562,6 +562,12 @@ body > header {
   text-wrap: balance;
 }
 
+/* O título de quando nada foi achado, o único com um `.junto` (`montarConta`, do js/pagina/telas.js):
+   sem isto, "encontrado" fica sozinho na última linha. */
+h1:has(> .junto) {
+  text-wrap: balance;
+}
+
 /* Numa tela curta, a faixa cresce até o rodapé: sem isto, sobraria um vazio entre os dois. */
 .inteira {
   flex: 1;
@@ -802,20 +808,18 @@ progress {
   background: var(--border);
 }
 
+/* O trilho do Chrome e do Safari fica por cima do fundo do elemento. Pintado também, a cor, que é
+   transparente, somaria duas vezes, e a barra vazia pareceria cheia. */
 progress::-webkit-progress-bar {
-  background: var(--border);
-}
-
-progress:indeterminate {
-  background: linear-gradient(90deg, var(--primary) 0 0) 0 / 35% 100% no-repeat var(--input);
-  animation: vai-e-volta 1.4s ease-in-out infinite alternate;
-}
-
-/* A barra que cada navegador desenha por cima esconderia o pedaço. */
-progress:indeterminate::-webkit-progress-bar {
   background: transparent;
 }
 
+progress:indeterminate {
+  background: linear-gradient(90deg, var(--primary) 0 0) 0 / 35% 100% no-repeat var(--border);
+  animation: vai-e-volta 1.4s ease-in-out infinite alternate;
+}
+
+/* A parte cheia do Firefox, que ocupa a barra toda, esconderia o pedaço. */
 progress:indeterminate::-moz-progress-bar {
   background: transparent;
 }
@@ -1329,6 +1333,15 @@ ul.longa {
   }
 }
 
+/* Um celular muito estreito, ou o zoom de 400% no computador: a letra da coluna sobe para cima do
+   nome, e a tabela do começo cabe no quadro. */
+@media (max-width: 359px) {
+  .exemplo .coluna {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+}
+
 /* 12. Movimento e alto contraste (RNF-06)
    Por último, para valer sobre todas as regras acima. */
 
@@ -1367,9 +1380,5 @@ ul.longa {
 
     forced-color-adjust: none;
     border: 1px solid CanvasText;
-  }
-
-  progress:indeterminate {
-    background-color: Canvas;
   }
 }

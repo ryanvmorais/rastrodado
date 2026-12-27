@@ -790,6 +790,61 @@ const conferirLarguras = async (pagina) => {
 };
 
 /**
+ * Mede o contraste entre a parte cheia da barra de andamento e o trilho, nas cores que a tela
+ * mostra: as do CSS são transparentes e se somam ao que está embaixo.
+ *
+ * @param {Page} pagina A página, na espera, com a ponta esquerda da barra cheia e a direita vazia.
+ * @returns {Promise<number>} O contraste, como na WCAG: de 1 a 21.
+ */
+const medirBarra = async (pagina) => {
+  // Sem animação, a foto pega o pedaço que vai e volta no começo da barra.
+  const foto = await pagina.locator("progress").screenshot({ animations: "disabled" });
+  const [cheia = 0, trilho = 0] = await pagina.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (letraDaVez) => letraDaVez.charCodeAt(0));
+    const imagem = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const quadro = document.createElement("canvas");
+    quadro.width = imagem.width;
+    quadro.height = imagem.height;
+    const desenho = quadro.getContext("2d");
+    if (desenho === null) throw new Error("O navegador não desenha a foto da barra");
+    desenho.drawImage(imagem, 0, 0);
+    return [0.1, 0.9].map((parte) => {
+      const x = Math.round(imagem.width * parte);
+      const [r = 0, g = 0, b = 0] = desenho.getImageData(x, imagem.height >> 1, 1, 1).data;
+      const [vermelho = 0, verde = 0, azul = 0] = [r, g, b].map((cor) =>
+        cor / 255 <= 0.04045 ? cor / 255 / 12.92 : ((cor / 255 + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * vermelho + 0.7152 * verde + 0.0722 * azul;
+    });
+  }, foto.toString("base64"));
+  return (Math.max(cheia, trilho) + 0.05) / (Math.min(cheia, trilho) + 0.05);
+};
+
+/**
+ * Lê as linhas em que o navegador quebrou o título à vista.
+ *
+ * @param {Page} pagina A página.
+ * @returns {Promise<string[][]>} As palavras de cada linha.
+ */
+const lerLinhasDoTitulo = (pagina) =>
+  pagina.locator("h1:visible").evaluate((titulo) => {
+    /** @type {Map<number, string[]>} */
+    const linhas = new Map();
+    const textos = document.createTreeWalker(titulo, NodeFilter.SHOW_TEXT);
+    while (textos.nextNode()) {
+      const no = /** @type {Text} */ (textos.currentNode);
+      for (const { 0: palavra, index } of no.data.matchAll(/\S+/g)) {
+        const trecho = document.createRange();
+        trecho.setStart(no, index);
+        trecho.setEnd(no, index + palavra.length);
+        const altura = Math.round(trecho.getBoundingClientRect().top);
+        linhas.set(altura, [...(linhas.get(altura) ?? []), palavra]);
+      }
+    }
+    return [...linhas.values()];
+  });
+
+/**
  * Abre a lista do apoio à comunicação de incidente, que só então é montada.
  *
  * @param {Page} pagina A página, com um resultado que tem achado.
@@ -1040,6 +1095,40 @@ for (const { nome, motor } of NAVEGADORES) {
       assert.equal(await entregarPedidos(pagina), 1);
       await esperarTitulo(pagina, "3 pessoas");
       assert.equal(await pagina.locator("#tela .faixa bdi").innerText(), "clientes.csv");
+    });
+
+    for (const colorScheme of /** @type {const} */ (["light", "dark"])) {
+      it(`a parte cheia da barra se destaca do trilho (${colorScheme})`, async (t) => {
+        const { pagina } = await abrir(t, segurarPedidos, { colorScheme });
+        await soltar(pagina, "footer", CLIENTES);
+        await esperarTitulo(pagina, "Analisando 1 arquivo");
+        const sozinho = await medirBarra(pagina);
+        assert.ok(sozinho >= 3, `com um arquivo: ${sozinho.toFixed(2)}`);
+
+        const { pagina: outra } = await abrir(t, undefined, { colorScheme });
+        await separarWorkers(outra);
+        await soltar(outra, "footer", [CLIENTES, SEM_FIM, VAZIA]);
+        await outra.locator("#tela .arquivo").waitFor();
+        const varios = await medirBarra(outra);
+        assert.ok(varios >= 3, `com vários: ${varios.toFixed(2)}`);
+      });
+    }
+
+    it("o título sem achados não deixa uma palavra sozinha na última linha", async (t) => {
+      const { pagina } = await abrir(t);
+      for (const planilhas of [ESTOQUE, [ESTOQUE, ESTOQUE_EM_ABAS]]) {
+        await soltar(pagina, "footer", planilhas);
+        await esperarTitulo(pagina, NADA);
+        // Em três linhas, no celular, o Firefox não as equilibra.
+        for (const width of motor.name() === "firefox" ? [1280] : [390, 1280]) {
+          await pagina.setViewportSize({ width, height: 800 });
+          const linhas = await lerLinhasDoTitulo(pagina);
+          // Controle: o título inteiro foi lido, e ele não cabe numa linha.
+          assert.equal(linhas.flat().join(" "), NADA);
+          assert.ok(linhas.length > 1, `a ${width} px`);
+          assert.notDeepEqual(linhas.at(-1), ["encontrado"], `a ${width} px`);
+        }
+      }
     });
 
     it("um worker que falha dá lugar ao outro, sem mostrar um resultado", async (t) => {
