@@ -398,6 +398,22 @@ describe("--historico: como ele é usado", () => {
     assert.equal((await analisar(historico, [], { variaveis })).codigo, 1);
   });
 
+  it(
+    "nem escritas em minúsculas, que o Windows não distingue",
+    { skip: process.platform !== "win32" },
+    async (t) => {
+      const historico = montarHistorico(t, COM_UMA_APAGADA);
+      const outro = montarHistorico(t, [{ arquivos: { "estoque.csv": LIMPO } }]);
+      const variaveis = { ...ambienteLimpo(), git_dir: join(outro.pasta, ".git") };
+      // Controle: com ela, o Git abre o outro.
+      const comando = ["rev-list", "--all"];
+      const vistos = execFileSync("git", comando, { cwd: historico.pasta, env: variaveis });
+      assert.equal(vistos.toString(), `${outro.commits[0]}\n`);
+
+      assert.equal((await analisar(historico, [], { variaveis })).codigo, 1);
+    },
+  );
+
   const SO_UMA =
     "Com --historico, indique a pasta de um repositório, e só uma. Exemplo: rastrodado --historico .";
   const SEM_VALOR =

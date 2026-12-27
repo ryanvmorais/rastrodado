@@ -10,6 +10,10 @@
 // @ts-check
 
 import assert from "node:assert/strict";
+import * as processos from "node:child_process";
+import * as criptografia from "node:crypto";
+import * as disco from "node:fs";
+import { builtinModules } from "node:module";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -479,6 +483,72 @@ const ACEITOS_NO_COMANDO = [
   // Um método com o nome da função, num objeto que não é o `node:fs`.
   "export const f = (caixa) => caixa.open();",
 ];
+
+/**
+ * Acha, entre todos os nomes possíveis, os que uma regra deixa passar. Os casos acima provam que
+ * alguns são recusados; só isto mostra que a lista do que é aceito não cresceu.
+ *
+ * @param {readonly string[]} nomes Os nomes.
+ * @param {(nome: string) => string} montar Escreve o import de um nome.
+ * @param {string} regra A regra que o recusa.
+ * @param {string} caminho O arquivo em que ele estaria.
+ * @returns {Promise<string[]>} Os aceitos, em ordem alfabética.
+ */
+const acharAceitos = async (nomes, montar, regra, caminho) => {
+  const aceitos = [];
+  for (const nome of nomes) {
+    const mensagens = await lintar(montar(nome), caminho);
+    if (!mensagens.some(({ ruleId }) => ruleId === regra)) aceitos.push(nome);
+  }
+  return aceitos.sort();
+};
+
+// Alguns só existem com o prefixo, e a lista do Node já os traz assim.
+const MODULOS_DO_NODE = builtinModules.map((nome) => `node:${nome.replace(/^node:/, "")}`);
+
+for (const [caminho, modulos, funcoes] of /** @type {const} */ ([
+  [ARQUIVO_COMANDO, [], []],
+  [
+    ARQUIVO_GIT,
+    ["node:child_process", "node:crypto"],
+    [
+      ["node:child_process", processos, ["spawn"]],
+      ["node:crypto", criptografia, ["createHash"]],
+    ],
+  ],
+])) {
+  describe(`guardas do lint: tudo o que ${caminho} pode usar do Node`, () => {
+    it("são estes módulos, e nenhum outro", async () => {
+      const aceitos = await acharAceitos(
+        MODULOS_DO_NODE,
+        (nome) => `import '${nome}';`,
+        "local/importar-so-de",
+        caminho,
+      );
+      const daBase = ["node:fs", "node:path", "node:url", "node:util"];
+      assert.deepEqual(aceitos, [...modulos, ...daBase].sort());
+    });
+
+    for (const [modulo, conteudo, esperados] of /** @type {const} */ ([
+      [
+        "node:fs",
+        disco,
+        ["close", "fstat", "lstat", "open", "read", "readdir", "realpath", "stat"],
+      ],
+      ...funcoes,
+    ])) {
+      it(`do ${modulo}, são estas funções, e nenhuma outra`, async () => {
+        const aceitas = await acharAceitos(
+          Object.keys(conteudo),
+          (nome) => `import { ${nome} as x } from '${modulo}'; x;`,
+          "no-restricted-imports",
+          caminho,
+        );
+        assert.deepEqual(aceitas, esperados);
+      });
+    }
+  });
+}
 
 for (const [lugar, caminho] of /** @type {const} */ ([
   ["o comando só lê do disco", ARQUIVO_COMANDO],

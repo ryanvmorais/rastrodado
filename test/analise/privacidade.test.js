@@ -168,6 +168,22 @@ describe("o nome da coluna", () => {
     },
     { caso: "um CNPJ com vírgulas", nome: `loja ${pontuarCnpj(cnpj).replaceAll(".", ",")}` },
     { caso: "um CNPJ com um espaço a mais", nome: `loja ${pontuarCnpj(cnpj).replace("-", "- ")}` },
+    {
+      caso: "um CNPJ com o hífen entre espaços",
+      nome: `loja ${pontuarCnpj(cnpj).replace("-", " - ")}`,
+    },
+    {
+      caso: "um CNPJ com um espaço depois de cada ponto",
+      nome: `loja ${pontuarCnpj(cnpj).replaceAll(".", ". ")}`,
+    },
+    {
+      caso: "um CNPJ com um espaço depois da barra",
+      nome: `loja ${pontuarCnpj(cnpj).replace("/", "/ ")}`,
+    },
+    {
+      caso: "um CPF com um espaço depois do hífen",
+      nome: `de ${pontuarCpf(cpf).replace("-", "- ")}`,
+    },
     { caso: "um CPF com um espaço a mais", nome: `de ${pontuarCpf(cpf).replaceAll(".", ". ")}` },
     { caso: "um CNPJ com letras", nome: `contrato ${cnpjComLetras}` },
     {
@@ -193,6 +209,10 @@ describe("o nome da coluna", () => {
     {
       caso: "um CPF dividido por um espaço sem largura",
       nome: `contrato ${cpf.slice(0, 5)}\u{200B}${cpf.slice(5)}`,
+    },
+    {
+      caso: "um CPF dividido por uma tabulação",
+      nome: `contrato ${cpf.slice(0, 5)}\t${cpf.slice(5)}`,
     },
     {
       caso: "um telefone cujo anúncio está dividido",

@@ -33,8 +33,19 @@ describe("desfazerMarcas", () => {
       texto: "##\u{AD}[inventada]",
       esperado: "# #\u{AD}[inventada]",
     },
+    {
+      // Não é um caractere de formatação: só outra propriedade do Unicode diz que ele não se vê.
+      caso: "com um seletor de variação antes do colchete",
+      texto: "##\u{FE0F}[inventada]",
+      esperado: "# #\u{FE0F}[inventada]",
+    },
     { caso: "dois-pontos no começo", texto: "::inventada::x", esperado: ": :inventada::x" },
     { caso: "dois-pontos depois de espaços", texto: " \t::x::", esperado: " \t: :x::" },
+    {
+      caso: "dois-pontos depois de um espaço que não quebra a linha",
+      texto: "\u{A0}::x::",
+      esperado: "\u{A0}: :x::",
+    },
     { caso: "dois-pontos na segunda linha", texto: "a\n::x::\n", esperado: "a\n: :x::\n" },
     {
       caso: "dois-pontos com um invisível antes e outro no meio",

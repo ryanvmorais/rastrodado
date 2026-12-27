@@ -160,6 +160,12 @@ for (const { arquivo, aberta, inicio, html, marcas } of [COMECO, ERRO]) {
       assert.deepEqual(diretivas, Object.entries(CSP));
     });
 
+    it("é o único cabeçalho escrito no HTML", () => {
+      // Um "refresh" levaria a outro endereço sem script, e nenhuma diretiva da CSP o impede.
+      const cabecalhos = marcas.flatMap(({ atributos }) => atributos["http-equiv"] ?? []);
+      assert.deepEqual(cabecalhos, ["Content-Security-Policy"]);
+    });
+
     it("vem logo depois do charset, antes de qualquer recurso", () => {
       const comeco = marcas
         .slice(0, 4)
