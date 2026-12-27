@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 # Pipeline de CI (GitHub Actions). Jobs independentes, para a falha de um não esconder a dos
-# outros. Os três primeiros são exigidos na `main`, pelo nome do job:
+# outros. Todos são exigidos na `main`, pelo nome do job, menos a execução do `cli` no macOS (spec
+# 007, desvio 17):
 #   qualidade    o mesmo portão do pre-commit local (.githooks/pre-commit): Prettier, ESLint, tsc e
 #                os testes, num ambiente instalado a partir do lockfile
 #   seguranca    `pnpm audit --audit-level high` sobre o lockfile
