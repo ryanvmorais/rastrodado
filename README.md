@@ -117,7 +117,7 @@ npx rastrodado planilhas/ --ignorar "modelos/" --json
 npx rastrodado --historico .
 ```
 
-Só o `npx` usa a rede, para baixar o comando; a análise, não. Para chamar direto `rastrodado`, instale-o com `npm install --global rastrodado`.
+Só o `npx` usa a rede, para baixar o comando; a análise, não. Para chamar direto `rastrodado`, instale-o com `npm install --global rastrodado`. Numa pasta, os TXT são só contados: indique cada um pelo nome para lê-lo.
 
 O resultado traz as frases da página, com o total de pessoas do conjunto, e nenhum valor das planilhas:
 
@@ -149,6 +149,8 @@ Nomes, endereços, datas de nascimento e outros dados não são procurados.
 | `1`             | Tudo foi lido, e há pelo menos um achado                               |
 | `2`             | Algo não foi lido por inteiro, ou o comando foi usado errado ou falhou |
 | `130`           | A análise foi interrompida com Ctrl+C                                  |
+
+Só as células são lidas: um comentário ou uma imagem gera um aviso e não muda o código. Com o `--tipos`, os achados dos outros tipos também não o mudam.
 
 Para barrar o commit de uma planilha com dado pessoal, use o [pre-commit](https://pre-commit.com/) com este `.pre-commit-config.yaml`:
 

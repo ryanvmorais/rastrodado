@@ -54,7 +54,7 @@ body:
     id: ambiente
     attributes:
       label: "Ambiente"
-      description: "Opcional. O sistema operacional e a versão do navegador ou do Node."
+      description: "Opcional. O sistema operacional e a versão do navegador ou, no terminal, a do Node e a do comando."
 
   # A issue só é enviada com a caixa marcada.
   - type: checkboxes

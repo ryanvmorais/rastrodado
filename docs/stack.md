@@ -330,4 +330,4 @@ Uma vez por semana, propõe as versões novas das dependências e das Actions, c
 - **Biblioteca de validação de CPF e CNPJ:** o cálculo dos dígitos verificadores cabe em `public/js/motor/digitos.js`, com teste.
 - **Vitest e Jest:** o `node:test` cobre os testes sem dependência.
 - **Husky:** o `core.hooksPath` do Git liga o hook sem instalar nada.
-- **OpenSSF Scorecard:** sem release, parte da nota não se aplica, e o ganho não paga o workflow.
+- **OpenSSF Scorecard:** o ganho não paga mais um workflow para manter.

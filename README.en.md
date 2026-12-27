@@ -117,7 +117,7 @@ npx rastrodado planilhas/ --ignorar "modelos/" --json
 npx rastrodado --historico .
 ```
 
-Only `npx` uses the network, to download the command; the analysis does not. To call `rastrodado` directly, install it with `npm install --global rastrodado`.
+Only `npx` uses the network, to download the command; the analysis does not. To call `rastrodado` directly, install it with `npm install --global rastrodado`. In a folder, TXT files are only counted: give each one by name to have it read.
 
 The result uses the same sentences as the page, with the total number of people in the whole set and no value from the spreadsheets. In this one, two people, counted by their different CPFs, are in one of the two spreadsheets:
 
@@ -149,6 +149,8 @@ Nomes, endereços, datas de nascimento e outros dados não são procurados.
 | `1`       | Everything was read, and there is at least one finding             |
 | `2`       | Something was not fully read, or the command was misused or failed |
 | `130`     | The analysis was interrupted with Ctrl+C                           |
+
+Only the cells are read: a comment or an image produces a warning and does not change the code. With `--tipos`, findings of the other types do not change it either.
 
 To stop a spreadsheet with personal data from being committed, use [pre-commit](https://pre-commit.com/) with this `.pre-commit-config.yaml`:
 

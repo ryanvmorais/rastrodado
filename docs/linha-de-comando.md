@@ -15,7 +15,7 @@ npx rastrodado clientes.xlsx fornecedores.csv
 npx rastrodado planilhas/
 ```
 
-Na primeira vez, o `npx` pergunta se pode baixar o comando. Só ele usa a rede; a análise, não. Num script, escreva também a versão, como em `npx rastrodado@1.0.0 planilhas/`.
+Na primeira vez, o `npx` pergunta se pode baixar o comando. Só ele usa a rede; a análise, não. Num script, dispense a pergunta e fixe a versão, como em `npx --yes rastrodado@1.0.0 planilhas/`.
 
 Para chamar direto `rastrodado`, como nos exemplos da ajuda, instale o comando:
 
@@ -99,12 +99,14 @@ Com o `--historico`, os padrões valem a partir da raiz do repositório, e não 
 
 | Código | Quando                                                                            |
 | ------ | --------------------------------------------------------------------------------- |
-| `0`    | Tudo foi lido, e nada do que foi procurado apareceu                               |
+| `0`    | Tudo foi lido, e não há nenhum achado, dos tipos do `--tipos` se ele foi usado    |
 | `1`    | Tudo foi lido, e há pelo menos um achado, dos tipos do `--tipos` se ele foi usado |
 | `2`    | Algo não foi lido por inteiro, ou o comando foi usado errado ou falhou            |
 | `130`  | A análise foi interrompida com Ctrl+C                                             |
 
-O `2` vale mais que o `1`: com um achado e um arquivo não lido, o código é `2`, porque ninguém sabe o que há no que faltou. Um aviso em que nada se perdeu, como o de uma imagem, não muda o código. Uma pasta sem nenhuma planilha termina em `0`, e a saída diz que nada foi analisado.
+O `2` vale mais que o `1`: com um achado e um arquivo não lido, o código é `2`, porque ninguém sabe o que há no que faltou. Só as células são lidas: um comentário, uma imagem ou a cópia de dados de uma tabela dinâmica gera um aviso e não muda o código. Uma pasta sem nenhuma planilha termina em `0`, e a saída diz que nada foi analisado.
+
+O código só vale se o comando rodou: o `npx` também termina em `1` quando não consegue baixá-lo. Num script que trata o `1` como um achado, instale o comando antes.
 
 > ⚠️ O `0` não quer dizer que a planilha pode circular. O comando não procura nome, endereço, data de nascimento e outros dados.
 
