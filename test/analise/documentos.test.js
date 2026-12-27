@@ -115,6 +115,16 @@ describe("as formas de um documento", () => {
       tipo: "cnpj",
     },
     {
+      caso: "o CNPJ com um espaço depois de cada ponto",
+      valor: pontuarCnpj(CNPJ).replaceAll(".", ". "),
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ com um espaço antes do hífen",
+      valor: pontuarCnpj(CNPJ).replace("-", " -"),
+      tipo: "cnpj",
+    },
+    {
       caso: "o CNPJ com um espaço no lugar do hífen",
       valor: pontuarCnpj(CNPJ).replace("-", " "),
       tipo: "cnpj",
@@ -127,6 +137,16 @@ describe("as formas de um documento", () => {
     {
       caso: "o CNPJ só com espaços",
       valor: pontuarCnpj(CNPJ).replace(/[./-]/g, " "),
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CPF só com espaços, dois antes dos verificadores",
+      valor: pontuarCpf(CPF).replaceAll(".", " ").replace("-", "  "),
+      tipo: "cpf",
+    },
+    {
+      caso: "o CNPJ só com espaços, dois antes dos verificadores",
+      valor: pontuarCnpj(CNPJ).replace(/[./]/g, " ").replace("-", "  "),
       tipo: "cnpj",
     },
   ];

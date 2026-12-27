@@ -179,6 +179,15 @@ describe("uma aba que não foi lida", () => {
       assert.deepEqual(item.pessoas.total, exato(1));
     });
   }
+
+  it("não se confunde com a cópia de dados, que tem aviso e não torna parcial o arquivo", async () => {
+    const partes = partesComAbas([{ nome: "Lida", conteudo: montarAba([cpf]) }], undefined, [
+      { tipo: "externalLink", alvo: "externalLinks/externalLink1.xml" },
+    ]);
+    const item = await analisarUm(new Blob([montarZip(partes)]));
+    assert.deepEqual(item.avisos, [{ codigo: "copia-de-dados", origens: ["outra-planilha"] }]);
+    assert.deepEqual(item.pessoas.total, exato(1));
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -221,6 +230,27 @@ describe("uma falha só na segunda leitura", () => {
     assert.deepEqual(contagensPorAba(item), [[peloMenos(40)]]);
     assert.deepEqual(item.pessoas.total, peloMenos(40));
     assert.deepEqual(conjunto.pessoas.total, peloMenos(40));
+  });
+
+  it("acrescenta o aviso de uma aba, mesmo que outra já tenha um do mesmo código", async () => {
+    const [a = "", b = ""] = montarCpfs(2);
+    const partes = partesComAbas([
+      { nome: "Falha depois", conteudo: montarAba([a]) },
+      { nome: "Lida", conteudo: montarAba([b]) },
+      { nome: "Perdida", conteudo: montarAba([b]) },
+    ]).filter(({ nome }) => nome !== "xl/worksheets/sheet3.xml");
+    const ehAQueFalha = (/** @type {{ nome: string }} */ { nome }) =>
+      nome === "xl/worksheets/sheet1.xml";
+    // No fim do arquivo, a aba que falha não leva outra parte junto.
+    const bytes = Uint8Array.from(
+      montarZip([...partes.filter((parte) => !ehAQueFalha(parte)), ...partes.filter(ehAQueFalha)]),
+    );
+    const falhaEm = Buffer.from(bytes).indexOf("xl/worksheets/sheet1.xml");
+    const item = await analisarUm(await montarInterrompido(bytes, falhaEm, bytes.length));
+    assert.deepEqual(item.avisos, [
+      { codigo: "aba-nao-lida", aba: 3, motivo: "parte-corrompida" },
+      { codigo: "aba-nao-lida", aba: 1, motivo: "leitura-interrompida" },
+    ]);
   });
 
   it("não repete o aviso que a primeira leitura já deu", async () => {

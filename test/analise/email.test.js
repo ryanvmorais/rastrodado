@@ -55,6 +55,9 @@ describe("um endereço de e-mail", () => {
     { caso: "com hífen e algarismo no domínio", valor: "ana@loja-24.example" },
     { caso: "com uma letra só em cada parte", valor: "a@b.co" },
     { caso: "com acento", valor: "joão@açaí.example" },
+    { caso: "com cada letra acentuada do português", valor: "áàâãéêíóôõúüç@example.com" },
+    { caso: "com cada uma delas em maiúscula", valor: "ÁÀÂÃÉÊÍÓÔÕÚÜÇ@EXAMPLE.COM" },
+    { caso: "com oito níveis antes do fim do domínio", valor: `ana@${"n.".repeat(7)}example.com` },
     { caso: "com 64 caracteres antes do arroba", valor: `${"a".repeat(64)}@example.com` },
     { caso: "com 63 caracteres num nível do domínio", valor: `ana@${"a".repeat(63)}.com` },
   ]) {
