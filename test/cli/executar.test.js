@@ -963,7 +963,8 @@ describe("o comando: ajuda e versão", () => {
     it(`${opcao} mostra só a versão e termina em 0`, async (t) => {
       const pacote = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
       const { version } = JSON.parse(pacote);
-      assert.match(version, /^\d+\.\d+\.\d+$/);
+      // Uma prévia tem um fim a mais, como em "1.0.0-rc.1".
+      assert.match(version, /^\d+\.\d+\.\d+(?:-[\da-z.]+)?$/);
 
       assert.deepEqual(await rodarComando(gravarArquivos(t), [opcao]), {
         codigo: 0,

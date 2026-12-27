@@ -65,7 +65,7 @@ describe("o comando numa pasta: o que é lido", () => {
       "planilhas/clientes.csv": COM_CPF,
       "planilhas/2026/estoque.csv": LIMPO,
       "planilhas/2026/maio/notas.txt": COM_CPF,
-      "planilhas/2026/maio/lista.txt": COM_CPF,
+      "planilhas/2026/maio/LISTA.TXT": COM_CPF,
       "planilhas/leia.md": A,
       "fora.csv": COM_CPF,
     });
@@ -392,6 +392,11 @@ describe("o comando com --ignorar", () => {
       linhas: ["Nada foi analisado.", "Fora da análise: 1 arquivo ignorado, 1 pasta ignorada."],
     },
     {
+      caso: "só com uma pasta ignorada: também não diz que não havia nenhuma",
+      argumentos: ["dados", "--ignorar", "dados/"],
+      linhas: ["Nada foi analisado.", "Fora da análise: 1 pasta ignorada."],
+    },
+    {
       caso: "o padrão que não casou com nada é avisado uma vez, e o código não muda",
       argumentos: ["a.csv", "--ignorar", "*.cvs", "--ignorar", "*.cvs", "--ignorar", "A.csv"],
       linhas: [UMA_LIMPA],
@@ -431,6 +436,15 @@ describe("o comando com --ignorar", () => {
       [codigo, listarLidos(saida)],
       [1, ["a.tsv", "dados/b.csv", "modelos/c.csv", "modelos/sub/d.csv"]],
     );
+  });
+
+  it("o padrão que começa com hífen vale depois do sinal de igual", async (t) => {
+    const pasta = gravarArquivos(t, { "a.csv": LIMPO, "-b.csv": COM_CPF });
+    assert.deepEqual(await rodarComando(pasta, [".", "--ignorar=-b.csv"]), {
+      codigo: 0,
+      saida: esperar(UMA_LIMPA, "Fora da análise: 1 arquivo ignorado."),
+      erro: "",
+    });
   });
 
   it("o node_modules ignorado de novo não vira um aviso", async (t) => {

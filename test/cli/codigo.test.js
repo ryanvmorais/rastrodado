@@ -58,6 +58,22 @@ describe("decidirCodigo", () => {
     assert.equal(decidirCodigo([COM_ACHADO], 1, null), 2);
   });
 
+  it("é 2 com uma tabela lida só em parte, com achado ou sem, mesmo entre outras", async () => {
+    for (const [valor, inteira] of /** @type {const} */ ([
+      ["Lápis", 0],
+      ["a@exemplo.com.br", 1],
+    ])) {
+      const csv = new Blob([`Dado;Preço\n${valor};3,90\nCaneta;4,50;sobra\n`]);
+      const emParte = await analisarUm(csv, { colunas: 2 });
+      // Controle: o que falta está só na tabela, e, sem o limite, o mesmo arquivo é lido inteiro.
+      assert.deepEqual([emParte.avisos.length, emParte.tabelas[0]?.avisos.length], [0, 1]);
+      assert.equal(decidirCodigo([await analisarUm(csv)], 0, null), inteira);
+
+      assert.equal(decidirCodigo([emParte], 0, null), 2);
+      assert.equal(decidirCodigo([COM_ACHADO, emParte, SEM_ACHADO], 0, null), 2);
+    }
+  });
+
   it("com valores distintos demais, continua 1: tudo foi lido, e só a conta é parcial", async () => {
     const cpfs = montarCpfs(50).join("\n");
     const item = await analisarUm(new Blob([`CPF\n${cpfs}\n`]), { valoresGuardados: 10 });
