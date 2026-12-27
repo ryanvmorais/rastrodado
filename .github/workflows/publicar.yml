@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# Envia ao npm a versão do comando que uma tag `vX.Y.Z` marca. A tag nasce com o Release, criado na
+# página do GitHub.
+#
+# Por que `npm stage publish` e não `npm publish`: a versão chega ao npm retida, e só é publicada
+# quando quem mantém o pacote a aprova lá, com o segundo fator. Uma versão publicada nunca pode ser
+# trocada. No npm, este workflow deve ter permissão só para o envio retido: assim, nem uma mudança
+# aqui publica sozinha.
+#
+# Por que não há segredo: o npm reconhece o workflow pelo token OIDC, de vida curta, e confere o
+# repositório, o nome deste arquivo e o ambiente `npm`. Renomear um deles pede mudar a configuração
+# do pacote no npm. Com o OIDC, o npm gera também a proveniência, que liga o pacote ao commit e
+# exige o `repository` do package.json igual ao endereço do repositório.
+#
+# Por que dois jobs: só o que envia recebe o OIDC, e o primeiro roda também à mão. É o ensaio, antes
+# de criar a tag: confere tudo e não envia nada.
+#
+# Nenhuma dependência é instalada nem há cache: o pacote é o que está no repositório.
+name: Publicar
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# Somente leitura: o primeiro job baixa o repositório e lê os runs do `CI`. O envio pede o OIDC só
+# para si.
+permissions:
+  actions: read
+  contents: read
+
+# Um envio por vez, e nenhum cancelado no meio.
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  conferir:
+    name: conferir
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # O token do GitHub não fica no disco: o passo que o usa o recebe no ambiente.
+          persist-credentials: false
+
+      - name: Conferir o CI
+        # O CI não roda na tag: vale o run da `main` no mesmo commit, que inclui a instalação do
+        # pacote em três sistemas. Uma tag fora da `main` para aqui.
+        run: |
+          verdes=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&head_sha=${GITHUB_SHA}&event=push&status=success" --jq .total_count)
+          if [[ "$verdes" == "0" ]]; then
+            echo "::error::O CI não tem um run verde da main no commit ${GITHUB_SHA}; nada foi enviado."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Instalar o Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Conferir a versão
+        # No ensaio não há tag, e o resto é conferido do mesmo jeito.
+        run: node scripts/conferir-versao.mjs "$TAG"
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+
+      - name: Mostrar o que vai no pacote
+        run: npm pack --dry-run
+
+  enviar:
+    name: enviar
+    needs: conferir
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    # Só aceita tags `v*`.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar o Node
+        # O npm que vem com ele precisa ser o 11.15 ou mais novo, o primeiro com o envio retido.
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Enviar ao npm, retido até a aprovação
+        run: npm stage publish
