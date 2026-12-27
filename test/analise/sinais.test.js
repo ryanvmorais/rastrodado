@@ -43,6 +43,8 @@ const CPF = pontuarCpf(CPF_SOLTO);
 const CNPJ = pontuarCnpj(montarCnpjs(1)[0] ?? "");
 const CNPJ_COM_LETRAS = pontuarCnpj(montarCnpjs(1, "Z7")[0] ?? "");
 const MASCARADO = "***.258.369-**";
+// Um celular de São Paulo que também passa no cálculo do CPF.
+const [CELULAR_E_CPF = ""] = montarCpfs(1, "1198");
 
 // ---------------------------------------------------------------------------
 // CADA SINAL
@@ -192,6 +194,99 @@ describe("os sinais tipográficos nos outros tipos", () => {
     assert.deepEqual(
       { achados, coincidencias, preenchidas },
       { achados: [], coincidencias: 0, preenchidas: 3 },
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ENTRE DOIS DADOS
+// Um traço também separa: trocado pelo hífen, ele não pode esconder o dado do lado.
+// ---------------------------------------------------------------------------
+
+describe("um dado ao lado de outro número", () => {
+  const CNPJ_COM_ESPACOS = CNPJ.replaceAll(".", " ");
+  /** @type {{ caso: string, valor: string, tipo: Tipo, quantos?: number }[]} */
+  const casos = [
+    {
+      caso: "o telefone depois do travessão",
+      valor: "Sala 10\u{2014}(11) 98765-4321",
+      tipo: "telefone",
+    },
+    {
+      caso: "o telefone antes da meia-risca de uma faixa",
+      valor: "(11) 3333-4444\u{2013}5555",
+      tipo: "telefone",
+    },
+    {
+      caso: "os dois telefones que uma meia-risca separa",
+      valor: "11 3333-4444\u{2013}11 3333-5555",
+      tipo: "telefone",
+      quantos: 2,
+    },
+    {
+      caso: "o CNPJ depois de um número e do hífen entre espaços",
+      valor: `123.456.780 - ${CNPJ_COM_ESPACOS}`,
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ depois de um número e da meia-risca",
+      valor: `123456780\u{2013}${CNPJ_COM_ESPACOS}`,
+      tipo: "cnpj",
+    },
+    {
+      caso: "o CNPJ com a meia-risca depois de um número e de um traço entre espaços",
+      valor: `123.456.780 \u{2013} ${CNPJ_COM_ESPACOS.replace("-", "\u{2013}")}`,
+      tipo: "cnpj",
+    },
+  ];
+  for (const { caso, valor, tipo, quantos = 1 } of casos) {
+    it(`é achado: ${caso}`, async () => {
+      const { achados } = await analisarColuna(["sem pendências", valor]);
+      assert.deepEqual(achados, [
+        {
+          ...coluna(tipo),
+          veredito: "no-meio",
+          celulas: 0,
+          emTexto: quantos,
+          distintos: { total: quantos, parcial: false },
+          linhas: [3],
+        },
+      ]);
+    });
+  }
+
+  it("conta uma vez só, se é achado com os dois sinais", async () => {
+    const { achados } = await analisarColuna([
+      "sem pendências",
+      `CPF ${CPF} \u{2014} titular`,
+      `CPF ${CPF} e ${CPF} \u{2014} titular`,
+    ]);
+    assert.deepEqual(achados, [
+      { ...coluna("cpf"), veredito: "no-meio", celulas: 0, emTexto: 3, linhas: [3, 4] },
+    ]);
+  });
+
+  it("conta as duas vezes, se o traço só está junto de uma", async () => {
+    const { achados } = await analisarColuna([
+      "sem pendências",
+      "11 3333-4444 e 11 3333-4444\u{2013}5555",
+    ]);
+    assert.deepEqual(achados, [
+      { ...coluna("telefone"), veredito: "no-meio", celulas: 0, emTexto: 2, linhas: [3] },
+    ]);
+  });
+
+  it("não perde o e-mail com um celular antes e um ramal depois", async () => {
+    const { achados } = await analisarColuna(
+      [`${CELULAR_E_CPF} ana@example.com(ramal 12)`, "sem"],
+      "telefone",
+    );
+    assert.deepEqual(
+      achados.map(({ tipo, emTexto, distintos }) => ({ tipo, emTexto, total: distintos?.total })),
+      [
+        { tipo: "cpf", emTexto: 1, total: 1 },
+        { tipo: "email", emTexto: 1, total: 1 },
+      ],
     );
   });
 });

@@ -89,10 +89,6 @@ const MENOR_FORMA = TAMANHO_DO_CPF - ZEROS_DO_CPF;
 // Marcado, com o hífen antes dos verificadores. Digitado à mão, o ponto também vira espaço.
 const CPF_MARCADO = String.raw`\d{3}[. ]?\d{3}[. ]?\d{3}-\d{2}`;
 
-// Com o hífen entre espaços, só os pontos dizem que os dois lados são um número só: sem eles, pode
-// ser um código e, depois do traço, outro número.
-const CPF_COM_HIFEN_ESPACADO = String.raw`\d{3}\.\d{3}\.\d{3} ?- ?\d{2}`;
-
 // Marcado, com a barra ou com o hífen antes dos verificadores. A pontuação já diz o que ele é, e
 // por isso a letra minúscula também vale.
 const POSICAO = "[0-9A-Za-z]";
@@ -115,7 +111,7 @@ const COLADO = `[0-9${LETRAS}]`;
 // O ponto entre algarismos faz dos dois lados um número só. A vírgula não faz, porque um número com
 // hífen não tem casas decimais: ela separa os documentos de uma lista.
 const MARCADOS = new RegExp(
-  String.raw`(?<!${COLADO}|\d\.)(?:${CPF_MARCADO}|${CPF_COM_HIFEN_ESPACADO}|${CNPJ_MARCADO}|${CNPJ_MAL_DIGITADO})(?!${COLADO}|\.\d)` +
+  String.raw`(?<!${COLADO}|\d\.)(?:${CPF_MARCADO}|${CNPJ_MARCADO}|${CNPJ_MAL_DIGITADO})(?!${COLADO}|\.\d)` +
     String.raw`|(?<!\d|\d\.)(?:${PONTUACAO_COMPLETA})(?!\d|\.\d)`,
   "g",
 );
@@ -327,16 +323,13 @@ const estaMarcado = (trecho, inteiro) =>
 /**
  * Acha os documentos e os telefones de uma célula.
  *
- * @param {string} semEmails O valor, sem os e-mails: um travessão colado a um endereço viraria um
- *   hífen dele.
+ * @param {string} texto O valor, sem os e-mails.
  * @param {boolean} semDddTambem Se um número sem DDD também pode ser telefone.
  * @returns {readonly Dado[]} Os dados. Só a célula que é, inteira, um número pode trazer duas
  *   leituras do mesmo trecho, a do documento e, depois dela, a do telefone.
  */
-const acharNumeros = (semEmails, semDddTambem) => {
-  if (semEmails.length < MENOR_FORMA) return NENHUM;
-  const escrito = comSinaisDoTeclado(semEmails);
-  const texto = semDddTambem ? escrito.replace(COM_SOBRA, "$1") : escrito;
+const acharNumeros = (texto, semDddTambem) => {
+  if (texto.length < MENOR_FORMA) return NENHUM;
   /**
    * @param {string} trecho Um trecho da célula.
    * @returns {boolean} Se ele é a célula inteira.
@@ -360,6 +353,64 @@ const acharNumeros = (semEmails, semDddTambem) => {
     : documentos;
 };
 
+// Procurar isto antes custa menos do que o padrão inteiro em cada célula.
+const HIFEN_COM_ESPACO = / -|- /;
+
+// O hífen do CPF entre espaços. Só os pontos dizem que os dois lados são um número só: sem eles,
+// pode ser um código e, depois do traço, outro número.
+const CPF_COM_HIFEN_ESPACADO = new RegExp(
+  String.raw`(?<!${COLADO}|\d\.)\d{3}\.\d{3}\.\d{3}(?: - ?|- )\d{2}(?!${COLADO}|\.\d)`,
+  "g",
+);
+
+/**
+ * Tira os espaços em volta do hífen de um CPF.
+ *
+ * @param {string} trecho O trecho com a forma de um.
+ * @returns {string} O CPF sem eles; o trecho como veio, se não confere: os dois últimos algarismos
+ *   podem ser o começo do dado seguinte.
+ */
+const semEspacosNoHifen = (trecho) =>
+  cpfValido(semPontuacao(trecho)) ? trecho.replace(/ /g, "") : trecho;
+
+/**
+ * Procura num texto como ele veio e, se ele tem outros sinais, também com os do teclado.
+ *
+ * Uma leitura não substitui a outra. Um traço também separa duas coisas, sem espaços: trocado pelo
+ * hífen, ele emendaria o dado ao número do lado, e o dado se perderia.
+ *
+ * @param {string} texto O valor, sem os e-mails: um travessão colado a um endereço viraria um hífen
+ *   dele.
+ * @param {(escrito: string) => readonly Dado[]} procurar A procura.
+ * @returns {readonly Dado[]} Os dados das duas leituras; o que está nas duas vem uma vez só.
+ */
+const procurarNasEscritas = (texto, procurar) => {
+  // A troca não deixa nenhum texto maior: o que é curto demais aqui continua sendo depois dela.
+  if (texto.length < MENOR_FORMA) return NENHUM;
+  const comoVeio = procurar(texto);
+  const comSinais = comSinaisDoTeclado(texto);
+  const trocado = HIFEN_COM_ESPACO.test(comSinais)
+    ? comSinais.replace(CPF_COM_HIFEN_ESPACADO, semEspacosNoHifen)
+    : comSinais;
+  if (trocado === texto) return comoVeio;
+  const trocados = procurar(trocado);
+  // Contados, e não procurados um a um: uma célula pode ter dezenas de milhares.
+  /** @type {Map<string, number>} */
+  const repetidos = new Map();
+  for (const { tipo, valor } of trocados) {
+    const chave = `${tipo}:${valor}`;
+    repetidos.set(chave, (repetidos.get(chave) ?? 0) + 1);
+  }
+  const soComoVeio = comoVeio.filter(({ tipo, valor }) => {
+    const chave = `${tipo}:${valor}`;
+    const restam = repetidos.get(chave) ?? 0;
+    if (restam > 0) repetidos.set(chave, restam - 1);
+    return restam === 0;
+  });
+  // Os trocados por último: o telefone sem pontuação é o último dado da célula.
+  return [...soComoVeio, ...trocados];
+};
+
 /**
  * Acha tudo o que tem a forma de um dos tipos procurados numa célula.
  *
@@ -372,11 +423,18 @@ const acharNumeros = (semEmails, semDddTambem) => {
 export const acharDados = (celula, semDddTambem) => {
   // Quase nenhuma célula tem um "@", e procurá-lo custa muito menos do que o padrão inteiro.
   const enderecos = celula.includes("@") ? celula.match(EMAILS) : null;
-  if (enderecos === null) return acharNumeros(celula, semDddTambem);
+  if (enderecos === null) {
+    return procurarNasEscritas(celula, (escrito) =>
+      acharNumeros(semDddTambem ? escrito.replace(COM_SOBRA, "$1") : escrito, semDddTambem),
+    );
+  }
   return [
     // O número de um endereço é parte dele: um celular ali passaria por CPF 1 vez em 100. O espaço
-    // que fica no lugar também diz que nenhum número ocupa a célula inteira.
-    ...acharNumeros(celula.replace(EMAILS, " "), semDddTambem),
+    // que fica no lugar também diz que nenhum número ocupa a célula inteira, e por isso o ramal e o
+    // final de outro número não saem.
+    ...procurarNasEscritas(celula.replace(EMAILS, " "), (escrito) =>
+      acharNumeros(escrito, semDddTambem),
+    ),
     ...enderecos.map(
       (endereco) =>
         /** @type {const} */ ({

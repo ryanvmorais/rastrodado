@@ -292,6 +292,26 @@ describe("o nome da coluna", () => {
       caso: "um CPF colado a um algarismo sobrescrito",
       nome: `nota\u{B9}${cpf}`,
     },
+    {
+      caso: "um CPF com a meia-risca e um algarismo sobrescrito no fim",
+      nome: `de ${pontuarCpf(cpf).replace("-", "\u{2013}")}\u{B9}`,
+    },
+    {
+      caso: "um telefone com a meia-risca depois de um algarismo sobrescrito",
+      nome: `contato\u{B9}${TELEFONE.replace("-", "\u{2013}")}`,
+    },
+    {
+      caso: "um CNPJ com letras e o hífen entre espaços",
+      nome: `loja ${pontuarCnpj(cnpjComLetras).replace("-", " - ")}`,
+    },
+    {
+      caso: "um CNPJ com letras e a barra entre espaços",
+      nome: `loja ${pontuarCnpj(cnpjComLetras).replace("/", " / ")}`,
+    },
+    {
+      caso: "um CPF mascarado com o hífen entre espaços",
+      nome: `de ${MASCARADO.replace("-", " - ")}`,
+    },
   ]) {
     it(`é omitido se traz ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);
