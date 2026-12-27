@@ -42,7 +42,7 @@ Durante a implementação, um desvio que muda o comportamento de um requisito ou
 
 ## Roadmap
 
-O projeto não tem versão numerada. A tabela ganha uma linha quando a spec é aberta.
+As specs não seguem a versão do comando, e a página não tem uma. A tabela ganha uma linha quando a spec é aberta.
 
 | Spec                                         | Escopo                                                                                                                                              | Status    |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |

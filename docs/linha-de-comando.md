@@ -64,7 +64,7 @@ Num repositório do Git, uma pasta mostra só os arquivos de agora. O que já fo
 | `--json`                | Escreve o resultado em [JSON](#o-json), num documento só, no fim da análise.                                                     |
 | `--historico`           | Analisa os commits de um repositório do Git, e não os arquivos da pasta. Veja [No histórico do Git](#no-histórico-do-git).       |
 | `--ajuda`, `--help`     | Mostra a ajuda.                                                                                                                  |
-| `--versao`, `--version` | Mostra a versão. Ela é `0.0.0` em todo clone: o que identifica o código é o commit.                                              |
+| `--versao`, `--version` | Mostra a versão. Num clone, ela pode ser a mesma em vários commits: o que identifica o código é o commit.                        |
 | `--`                    | O que vem depois é um arquivo ou uma pasta, mesmo que comece com hífen.                                                          |
 
 O `--tipos` muda só o código de saída. Os achados dos outros tipos continuam no resultado, e uma frase diz que eles não contam para o código.

@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 // versão receberia uma prévia.
 const VERSAO_ESTAVEL = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 
-// A versão que o `package.json` tem enquanto nada foi publicado.
+// A versão que o `package.json` tinha antes da primeira prévia: tem a forma de uma estável.
 const SEM_VERSAO = "0.0.0";
 
 /**

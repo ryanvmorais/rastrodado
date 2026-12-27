@@ -416,6 +416,7 @@ Todos os arquivos dos testes são montados na hora, numa pasta temporária, com 
 16. **Os temporários do Excel são só contados numa pasta (RF-02, RF-08).** Com uma planilha aberta, o Excel cria ao lado dela um arquivo `~$`, com extensão de planilha e só o nome de quem a abriu. Pela regra das extensões, ele saía como não lido, e a pasta inteira terminava em `2` por uma planilha que estava ali e tinha sido lida. Ele agora entra na linha "Fora da análise" e no campo `temporarios` do JSON. A regra vale só para as extensões do Excel, e indicado pelo nome ele continua a ser lido.
 17. **A execução no macOS não é exigida na `main` (RNF-04).** O GitHub às vezes não tem uma máquina livre em 15 minutos, e a execução é cancelada sem ter rodado: exigida, ela travaria um merge sem haver falha. Ela continua a rodar em todo PR. As duas do Linux e a do Windows são exigidas.
 18. **As marcas que um CI interpreta são desfeitas na saída (RF-11, 2026-12-27).** O design só tratava do terminal. Há executor que ignora os caracteres invisíveis ao comparar, e por isso uma marca com um deles no meio também é desfeita.
+19. **O pacote deixou de ser privado e ganhou um número (ADR-8, 2026-12-27).** A decisão valia enquanto nada era publicado. A `1.0.0-rc.1` é a prévia que cria o pacote no npm, e sem ele o npm não aceita ligar o workflow que envia as versões estáveis.
 
 ## Notas de implementação
 
