@@ -56,15 +56,17 @@ const escreverColuna = (coluna) =>
  *
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo.
  * @param {ItemConjunto} conjunto O total deles.
+ * @param {string} [quemSeRepete=QUEM_SE_REPETE] A frase sobre quem está em mais de um, para quando
+ *   eles não são arquivos diferentes.
  * @returns {string[]} As linhas.
  */
-export const escreverConta = (itens, { pessoas }) => {
+export const escreverConta = (itens, { pessoas }, quemSeRepete = QUEM_SE_REPETE) => {
   const { base, total } = pessoas;
   if (base !== null && total !== null) {
     const linhas = [`${fraseDoTotal(total)}, ${fraseDaBase(base, total)}.`];
     const fora = fraseDasLinhasFora(pessoas);
     if (fora !== null) linhas.push(fora);
-    if (itens.length > 1) linhas.push(QUEM_SE_REPETE);
+    if (itens.length > 1) linhas.push(quemSeRepete);
     return linhas;
   }
   const tipos = itens

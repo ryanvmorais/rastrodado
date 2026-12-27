@@ -69,12 +69,12 @@ PR: 1 de 1.
 
 Entrega: uma planilha com cinquenta versões ocupa um trecho da saída, e não cinquenta, e o fim diz de quantas pessoas são os dados no histórico inteiro.
 
-- [ ] `cli/relatorio-do-historico.js`: em cada caminho, a versão mais recente com achado completa, as lidas em parte, as outras em uma linha e as não lidas juntas por motivo. — RF-06, ADR-4, ADR-8
-- [ ] `cli/relatorio-do-historico.js` e `cli/relatorio.js`: o total, a contagem de planilhas e de versões, o que ficou de fora, o que não foi olhado e a linha sobre apagar um arquivo, com as linhas comuns saindo do `relatorio.js`. — RF-02, RF-07, RF-13
-- [ ] `test/cli/historico.test.js`: o texto inteiro do exemplo do design; a versão que voltou a um conteúdo antigo; os outros caminhos citados; "ainda no commit atual" e "só no histórico"; a versão sem data; o achado em que não há como contar pessoas; e a mesma saída em duas execuções. — RF-06
-- [ ] `test/cli/historico.test.js`: a pessoa que está em três versões conta uma vez; com uma versão não lida, o "pelo menos"; `--tipos` com o mesmo efeito de uma pasta; e a linha sobre apagar um arquivo só com um achado que está só no histórico. — RF-07, RF-09, RF-13
-- [ ] `test/cli/historico.test.js`: um caminho com um dado procurado sai como `[nome omitido]`, sem a posição ao lado, também entre os outros caminhos. — RF-11
-- [ ] Portão.
+- [x] `cli/relatorio-do-historico.js`: em cada caminho, a versão mais recente com achado completa, as lidas em parte, as outras em uma linha e as não lidas juntas por motivo. — RF-06, ADR-4, ADR-8
+- [x] `cli/relatorio-do-historico.js` e `cli/relatorio.js`: o total, a contagem de planilhas e de versões, o que ficou de fora, o que não foi olhado e a linha sobre apagar um arquivo, com as linhas comuns saindo do `relatorio.js`. — RF-02, RF-07, RF-13
+- [x] `test/cli/historico.test.js`: o texto inteiro do exemplo do design; a versão que voltou a um conteúdo antigo; os outros caminhos citados; "ainda no commit atual" e "só no histórico"; a versão sem data; o achado em que não há como contar pessoas; e a mesma saída em duas execuções. — RF-06
+- [x] `test/cli/historico.test.js`: a pessoa que está em três versões conta uma vez; com uma versão não lida, o "pelo menos"; `--tipos` com o mesmo efeito de uma pasta; e a linha sobre apagar um arquivo só com um achado que está só no histórico. — RF-07, RF-09, RF-13
+- [x] `test/cli/historico.test.js`: um caminho com um dado procurado sai como `[nome omitido]`, sem a posição ao lado, também entre os outros caminhos. — RF-11
+- [x] Portão. — 2026-12-26: 2642 passaram e 8 foram pulados no Windows; Prettier, ESLint e `tsc` limpos.
 
 ## Etapa 3 — O JSON
 

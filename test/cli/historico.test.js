@@ -1,5 +1,6 @@
 /**
- * @file Testes do comando com `--historico`: o que ele alcança, como é usado e o que escolhe.
+ * @file Testes do comando com `--historico`: o que ele alcança, como é usado, o que escolhe e
+ * o que escreve.
  *
  * Cada teste monta um repositório de verdade, com a pasta de trabalho vazia: o que aparece na saída
  * só pode ter vindo dos commits. O repositório hostil é assunto do `historico-hostil.test.js`.
@@ -39,9 +40,13 @@ const comPessoas = (quantas) => `CPF\n${CPFS.slice(0, quantas).join("\n")}\n`;
 
 const LIMPO = "Produto;Preço\nLápis;3,90\nCaneta;4,50\n";
 const PROCURADO = [
+  "O que nenhuma branch, tag ou stash alcança não foi olhado, como o que só está no reflog.",
   "Procurados: CPF, CNPJ, e-mail e telefone.",
   "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
 ];
+const NAO_OLHADO = PROCURADO[0];
+const APAGAR =
+  "Apagar um arquivo não o tira do histórico. Veja o que fazer em https://github.com/ryanvmorais/rastrodado/blob/main/docs/linha-de-comando.md";
 
 /**
  * Analisa o histórico de um repositório.
@@ -54,20 +59,29 @@ const PROCURADO = [
 const analisar = ({ pasta }, opcoes = [], trocas) =>
   rodarComando(pasta, ["--historico", ".", ...opcoes], trocas);
 
+// Uma versão completa ou em uma linha: o dia, o commit e onde ela está; a conta, que só a segunda
+// traz aqui; e os outros caminhos.
+const VERSAO =
+  /^(?:Versão (?:de )?|- )((?:[\d/]{10}|sem data), commit [\da-f]+, (?:ainda no commit atual|só no histórico))(?:: .*?(\d+ pessoas?))?\.(.*)$/i;
+
 /**
- * Resume as versões com achado.
+ * Resume as versões citadas, saiam elas completas ou em uma linha.
  *
  * @param {string} saida A saída padrão.
  * @returns {string[]} O caminho, de onde a versão veio e a conta dela, na ordem da saída.
  */
-const listarVersoes = (saida) => {
-  const linhas = saida.split("\n");
-  return linhas.flatMap((linha, i) =>
-    linha.startsWith("Versão ")
-      ? [`${linhas[i - 1]} | ${linha} | ${/^- \d+ pessoas?/.exec(linhas[i + 1] ?? "")?.[0]}`]
-      : [],
-  );
-};
+const listarVersoes = (saida) =>
+  saida.split("\n\n").flatMap((planilha) => {
+    const [caminho, ...linhas] = planilha.split("\n");
+    return linhas.flatMap((linha, i) => {
+      const [, versao, naLinha, outros] = VERSAO.exec(linha) ?? [];
+      if (versao === undefined) return [];
+      const embaixo = linha.startsWith("Versão ")
+        ? /^- (\d+ pessoas?)/.exec(linhas[i + 1] ?? "")
+        : null;
+      return [`${caminho} | ${versao}.${outros} | ${naLinha ?? embaixo?.[1] ?? "sem conta"}`];
+    });
+  });
 
 /**
  * Escreve o resumo esperado de uma versão.
@@ -76,14 +90,15 @@ const listarVersoes = (saida) => {
  * @param {string} caminho O caminho dela.
  * @param {number} commit A posição do commit na lista do teste.
  * @param {string} onde O que vem depois do commit.
- * @param {number} pessoas Quantas há nela.
+ * @param {number} [pessoas] Quantas há nela; sem isto, ela não foi lida.
  * @returns {string} O mesmo que o `listarVersoes` devolve.
  */
 const esperar = ({ commits }, caminho, commit, onde, pessoas) => {
   const dia = String(5 + commit).padStart(2, "0");
   const curto = commits[commit]?.slice(0, 7);
-  const conta = `- ${pessoas} ${pessoas === 1 ? "pessoa" : "pessoas"}`;
-  return `${caminho} | Versão de ${dia}/01/2026, commit ${curto}, ${onde} | ${conta}`;
+  const conta =
+    pessoas === undefined ? "sem conta" : `${pessoas} ${pessoas === 1 ? "pessoa" : "pessoas"}`;
+  return `${caminho} | ${dia}/01/2026, commit ${curto}, ${onde} | ${conta}`;
 };
 
 const ANTIGA = "só no histórico.";
@@ -112,10 +127,11 @@ describe("--historico: o que ele alcança", () => {
         "- coluna A (CPF): 2 de CPF. Na coluna inteira.",
         "",
         "2 pessoas, contadas pelos CPFs diferentes.",
-        "Quem aparece em mais de um arquivo conta uma vez.",
+        "Quem aparece em mais de uma versão conta uma vez.",
         "",
-        "2 planilhas: 1 com algum dos dados procurados, 1 sem nenhum deles.",
+        "2 planilhas no histórico, em 2 versões: 1 com algum dos dados procurados, 1 sem nenhum deles.",
         ...PROCURADO,
+        APAGAR,
         "",
       ].join("\n"),
     );
@@ -242,7 +258,7 @@ describe("--historico: o que ele alcança", () => {
     assert.deepEqual([codigo, erro], [1, ""]);
     assert.deepEqual(
       listarVersoes(saida).map((versao) => versao.replace(/ \| .* \| /, ": ")),
-      ["a.csv: - 1 pessoa", "b.csv: - 2 pessoas", "c.csv: - 3 pessoas"],
+      ["a.csv: 1 pessoa", "b.csv: 2 pessoas", "c.csv: 3 pessoas"],
     );
   });
 
@@ -280,7 +296,11 @@ describe("--historico: o que ele alcança", () => {
     assert.deepEqual([codigo, erro], [0, ""]);
     assert.equal(
       saida,
-      ["1 planilha, sem nenhum dos dados procurados.", ...PROCURADO, ""].join("\n"),
+      [
+        "1 planilha no histórico, em 1 versão, sem nenhum dos dados procurados.",
+        ...PROCURADO,
+        "",
+      ].join("\n"),
     );
   });
 
@@ -310,7 +330,7 @@ describe("--historico: o que ele alcança", () => {
 
       assert.equal(codigo, 1);
       assert.deepEqual(listarVersoes(saida), [
-        `a.csv | Versão sem data, commit ${commit.slice(0, 7)}, ainda no commit atual. | - 1 pessoa`,
+        `a.csv | sem data, commit ${commit.slice(0, 7)}, ainda no commit atual. | 1 pessoa`,
       ]);
     }
   });
@@ -562,7 +582,7 @@ describe("--historico: o que entra na análise", () => {
     assert.deepEqual([codigo, erro], [2, ""]);
     assert.deepEqual(listarVersoes(saida), [
       esperar(historico, "a.csv", 0, ATUAL, 1),
-      `antiga.xls | Versão de 05/01/2026, commit ${historico.commits[0]?.slice(0, 7)}, ${ATUAL} | undefined`,
+      esperar(historico, "antiga.xls", 0, ATUAL),
       esperar(historico, "b.TSV", 0, ATUAL, 2),
     ]);
     assert.ok(
@@ -632,7 +652,7 @@ describe("--historico: o que entra na análise", () => {
     const historico = montarHistorico(t, [{ arquivos: { "a.csv": comPessoas(1) } }]);
     assert.deepEqual(await analisar(historico, ["--ignorar", "a.csv"]), {
       codigo: 0,
-      saida: "Nada foi analisado.\nFora da análise: 1 arquivo ignorado.\n",
+      saida: `Nada foi analisado.\nFora da análise: 1 arquivo ignorado.\n${NAO_OLHADO}\n`,
       erro: "",
     });
   });
@@ -641,18 +661,18 @@ describe("--historico: o que entra na análise", () => {
     {
       caso: "sem nenhum commit",
       commits: [],
-      esperado: "O repositório não tem nenhum commit. Nada foi analisado.\n",
+      esperado: "O repositório não tem nenhum commit. Nada foi analisado.",
     },
     {
       caso: "sem nenhuma planilha",
       commits: [{ arquivos: { "leia.md": "x" } }],
-      esperado: "Nenhuma planilha encontrada no histórico. Nada foi analisado.\n",
+      esperado: "Nenhuma planilha encontrada no histórico. Nada foi analisado.",
     },
   ]) {
     it(`um repositório ${caso}: 0, e a saída diz isso`, async (t) => {
       assert.deepEqual(await analisar(montarHistorico(t, commits)), {
         codigo: 0,
-        saida: esperado,
+        saida: `${esperado}\n${NAO_OLHADO}\n`,
         erro: "",
       });
     });
@@ -673,20 +693,21 @@ const AUSENTE = "Não foi lida. O conteúdo não está neste clone.";
 const DANIFICADA =
   "Não foi lida. O Git não conseguiu entregar o conteúdo até o fim. Confira o repositório com git fsck.";
 const GRANDE =
-  "Não foi lida. Ela passa de 256 MB, o limite para uma versão do histórico. Copie-a para um arquivo com git show e analise o arquivo.";
+  "Não foi lida. Uma versão do histórico pode ter até 256 MB. Uma maior precisa ser copiada para um arquivo, com git show, e analisada ali.";
 
 /**
- * Lista as versões não lidas.
+ * Lista por que há versões não lidas.
  *
  * @param {string} saida A saída padrão.
- * @returns {string[]} O caminho e a frase de cada uma, na ordem da saída.
+ * @returns {string[]} O caminho e a frase de cada motivo, na ordem da saída.
  */
-const listarNaoLidas = (saida) => {
-  const linhas = saida.split("\n");
-  return linhas.flatMap((linha, i) =>
-    linha.startsWith("Não foi lida.") ? [`${linhas[i - 2]} | ${linha}`] : [],
-  );
-};
+const listarNaoLidas = (saida) =>
+  saida.split("\n\n").flatMap((planilha) => {
+    const [caminho, ...linhas] = planilha.split("\n");
+    return linhas
+      .filter((linha) => /^Não (foi lida|foram lidas)\./.test(linha))
+      .map((linha) => `${caminho} | ${linha}`);
+  });
 
 describe("--historico: o clone em que falta algo termina em 2", () => {
   /**
@@ -728,7 +749,13 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
     assert.deepEqual([codigo, erro], [2, ""]);
     assert.equal(
       saida,
-      [RASO, "", "1 planilha, sem nenhum dos dados procurados.", ...PROCURADO, ""].join("\n"),
+      [
+        RASO,
+        "",
+        "1 planilha no histórico, em 1 versão, sem nenhum dos dados procurados.",
+        ...PROCURADO,
+        "",
+      ].join("\n"),
     );
   });
 
@@ -755,7 +782,7 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
     );
     assert.deepEqual(await analisar(clone), {
       codigo: 2,
-      saida: `Nada foi analisado.\n${RASO}\n`,
+      saida: `Nada foi analisado.\n${RASO}\n${NAO_OLHADO}\n`,
       erro: "",
     });
   });
@@ -767,15 +794,16 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
       codigo: 2,
       saida: [
         "dados/a.csv",
-        `Versão de 05/01/2026, commit ${curto}, só no histórico.`,
         AUSENTE,
+        `- 05/01/2026, commit ${curto}, só no histórico.`,
         "",
         "estoque.csv",
-        `Versão de 05/01/2026, commit ${curto}, ainda no commit atual.`,
         AUSENTE,
+        `- 05/01/2026, commit ${curto}, ainda no commit atual.`,
         "",
         "Nada foi analisado.",
         PARCIAL,
+        NAO_OLHADO,
         "",
       ].join("\n"),
       erro: "",
@@ -785,7 +813,7 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
   it("o parcial sem as listas de arquivos, em que o Git para: a frase é a do clone", async (t) => {
     assert.deepEqual(await analisar(clonar(t, ["--filter=tree:0"]).clone), {
       codigo: 2,
-      saida: `Nada foi analisado.\n${PARCIAL}\n`,
+      saida: `Nada foi analisado.\n${PARCIAL}\n${NAO_OLHADO}\n`,
       erro: "",
     });
   });
@@ -813,12 +841,18 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
     assert.deepEqual([codigo, erro], [2, ""]);
     assert.deepEqual(listarVersoes(saida), [
       esperar(inteiro, "a.csv", 0, ATUAL, 1),
-      `b.csv | Versão de 05/01/2026, commit ${inteiro.commits[0]?.slice(0, 7)}, ${ATUAL} | undefined`,
+      esperar(inteiro, "b.csv", 0, ATUAL),
       esperar(inteiro, "c.csv", 0, ATUAL, 3),
-      `d.csv | Versão de 05/01/2026, commit ${inteiro.commits[0]?.slice(0, 7)}, ${ATUAL} | undefined`,
+      esperar(inteiro, "d.csv", 0, ATUAL),
     ]);
     assert.deepEqual(listarNaoLidas(saida), [`b.csv | ${AUSENTE}`, `d.csv | ${AUSENTE}`]);
     assert.ok(saida.includes(`\n\n${PARCIAL}\n\nPelo menos 3 pessoas,`));
+    assert.ok(saida.includes("\nO total não inclui as 2 versões que não foram lidas.\n"));
+    assert.ok(
+      saida.includes(
+        "\n4 planilhas no histórico, em 4 versões: 2 com algum dos dados procurados, 2 não lidas.\n",
+      ),
+    );
   });
 
   it("controle: o parcial em que só falta o que não é planilha está completo", async (t) => {
@@ -837,7 +871,7 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
     const { clone } = clonar(t, ["--depth=1", "--filter=blob:none"]);
     const { codigo, saida } = await analisar(clone);
     assert.equal(codigo, 2);
-    assert.ok(saida.endsWith(`\nNada foi analisado.\n${RASO}\n${PARCIAL}\n`));
+    assert.ok(saida.endsWith(`\nNada foi analisado.\n${RASO}\n${PARCIAL}\n${NAO_OLHADO}\n`));
   });
 });
 
@@ -922,7 +956,7 @@ describe("--historico: o conteúdo que o Git não entrega termina em 2", () => {
     rmSync(acharObjeto(historico, "a.csv"), { force: true });
     const { codigo, saida } = await analisar(historico);
     assert.equal(codigo, 2);
-    assert.ok(saida.endsWith(`\n${DANIFICADA}\n\nNada foi analisado.\n`));
+    assert.ok(saida.endsWith(`\n\nNada foi analisado.\n${NAO_OLHADO}\n`));
   });
 
   it("a referência do Git LFS: a frase não manda baixar a planilha de agora", async (t) => {
@@ -1007,7 +1041,7 @@ describe("--historico: o Git que para no meio termina em 2", () => {
     const historico = montarHistorico(t, [{ arquivos: { "leia.md": "x" } }]);
     assert.deepEqual(await analisarComFalha(t, historico, "diff-tree"), {
       codigo: 2,
-      saida: `Nada foi analisado.\n${PAROU}\n`,
+      saida: `Nada foi analisado.\n${PAROU}\n${NAO_OLHADO}\n`,
       erro: "",
     });
   });
@@ -1023,6 +1057,369 @@ describe("--historico: o Git que para no meio termina em 2", () => {
     assert.ok(saida.includes(PAROU));
     assert.ok(!saida.includes("parcial"));
   });
+});
+
+// ---------------------------------------------------------------------------
+// O RESULTADO (RF-06, RF-07, RF-09, RF-11 E RF-13)
+// ---------------------------------------------------------------------------
+
+const [CPF_A = "", CPF_B = "", CPF_C = "", CPF_D = ""] = CPFS;
+
+const ODS = montarZip([
+  {
+    nome: "mimetype",
+    conteudo: "application/vnd.oasis.opendocument.spreadsheet",
+    comprimida: false,
+  },
+  { nome: "content.xml", conteudo: "<office:document-content/>" },
+]);
+const NAO_LE_ODS =
+  "Este é o formato ODS, do LibreOffice, que o comando não lê. Abra o arquivo no Excel ou no LibreOffice, salve como XLSX e analise o arquivo novo.";
+
+/**
+ * Monta um XLSX em que a segunda aba não pode ser lida.
+ *
+ * @param {string[][]} linhas As linhas da primeira aba.
+ * @returns {Uint8Array} O arquivo.
+ */
+const lidoEmParte = (linhas) =>
+  montarZip(
+    partesComAbas([
+      { nome: "Loja", conteudo: montarConteudo(linhas) },
+      { nome: "Metas", conteudo: "isto não é XML" },
+    ]),
+  );
+
+/**
+ * Separa da saída o que é de uma planilha.
+ *
+ * @param {string} saida A saída padrão.
+ * @param {string} caminho O caminho dela.
+ * @returns {string[] | undefined} As linhas, sem a do caminho; `undefined` se ela não aparece.
+ */
+const separarPlanilha = (saida, caminho) =>
+  saida
+    .split("\n\n")
+    .map((planilha) => planilha.split("\n"))
+    .find(([primeira]) => primeira === caminho)
+    ?.slice(1);
+
+describe("--historico: o resultado por planilha", () => {
+  it("o texto inteiro, igual em duas execuções", async (t) => {
+    const historico = montarHistorico(t, [
+      {
+        arquivos: {
+          "metas.ods": ODS,
+          "modelo.csv": LIMPO,
+          "dados/clientes.csv": `CPF;E-mail\n${CPF_A};a@exemplo.com.br\n${CPF_C};c@exemplo.com.br\n${CPF_D};d@exemplo.com.br\n`,
+        },
+      },
+      { arquivos: { "clientes.csv": `Cliente;CPF\nUm;${CPF_A}\nDois;${CPF_B}\n` } },
+      {
+        arquivos: {
+          "clientes.csv": null,
+          "dados/clientes.csv": `Cliente;CPF\nUm;${CPF_A}\nDois;${CPF_B}\n`,
+        },
+      },
+      { arquivos: { "dados/clientes.csv": LIMPO } },
+    ]);
+    const [primeiro, segundo] = historico.commits.map((hash) => hash.slice(0, 7));
+
+    const resultado = await analisar(historico, ["--ignorar", "modelo.csv"]);
+
+    assert.deepEqual([resultado.codigo, resultado.erro], [2, ""]);
+    assert.equal(
+      resultado.saida,
+      [
+        "dados/clientes.csv",
+        `Versão de 06/01/2026, commit ${segundo}, só no histórico. Também esteve em clientes.csv.`,
+        "- 2 pessoas, contadas pelos CPFs diferentes.",
+        "- coluna B (CPF): 2 de CPF. Na coluna inteira.",
+        "Outras versões com algum dos dados procurados:",
+        `- 05/01/2026, commit ${primeiro}, só no histórico: CPF e e-mail, 3 pessoas.`,
+        "",
+        "metas.ods",
+        `Não foi lida. ${NAO_LE_ODS}`,
+        `- 05/01/2026, commit ${primeiro}, ainda no commit atual.`,
+        "",
+        "Pelo menos 4 pessoas, contadas pelos CPFs diferentes.",
+        "Quem aparece em mais de uma versão conta uma vez.",
+        "O total não inclui a versão que não foi lida.",
+        "",
+        "2 planilhas no histórico, em 4 versões: 2 com algum dos dados procurados, 1 sem nenhum deles, 1 não lida.",
+        "Fora da análise: 1 arquivo ignorado.",
+        ...PROCURADO,
+        APAGAR,
+        "",
+      ].join("\n"),
+    );
+    assert.deepEqual(await analisar(historico, ["--ignorar", "modelo.csv"]), resultado);
+  });
+
+  it("a lida só em parte sai completa, com achado ou sem, antes das que saem em uma linha", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "a.xlsx": lidoEmParte([["CPF"], [CPF_A]]) } },
+      { arquivos: { "a.xlsx": comPessoas(2) } },
+      {
+        arquivos: {
+          "a.xlsx": lidoEmParte([
+            ["Produto", "Preço"],
+            ["Lápis", "3,90"],
+          ]),
+        },
+      },
+      { arquivos: { "a.xlsx": comPessoas(3) } },
+    ]);
+    const [c0, c1, c2, c3] = historico.commits.map((hash) => hash.slice(0, 7));
+    const FALTOU = "- Faltou ler: A aba 2 não foi lida, porque está danificada.";
+
+    const { codigo, saida } = await analisar(historico);
+
+    assert.equal(codigo, 2);
+    assert.deepEqual(separarPlanilha(saida, "a.xlsx"), [
+      `Versão de 08/01/2026, commit ${c3}, ainda no commit atual.`,
+      "- 3 pessoas, contadas pelos CPFs diferentes.",
+      "- coluna A (CPF): 3 de CPF. Na coluna inteira.",
+      `Versão de 07/01/2026, commit ${c2}, só no histórico.`,
+      FALTOU,
+      "- Nenhum dos dados procurados foi encontrado na parte lida.",
+      `Versão de 05/01/2026, commit ${c0}, só no histórico.`,
+      FALTOU,
+      "- Pelo menos 1 pessoa, contada pelos CPFs diferentes.",
+      "- aba Loja, coluna A (CPF): 1 de CPF. Na coluna inteira.",
+      "Outras versões com algum dos dados procurados:",
+      `- 06/01/2026, commit ${c1}, só no histórico: CPF, 2 pessoas.`,
+    ]);
+    assert.ok(
+      saida.includes(
+        "\n1 planilha no histórico, em 4 versões: 3 com algum dos dados procurados, 1 lida só em parte.\n",
+      ),
+    );
+  });
+
+  it("as não lidas saem no fim, juntas por motivo, com os outros caminhos de cada uma", async (t) => {
+    const outroOds = montarZip([
+      {
+        nome: "mimetype",
+        conteudo: "application/vnd.oasis.opendocument.spreadsheet",
+        comprimida: false,
+      },
+    ]);
+    const historico = montarHistorico(t, [
+      { arquivos: { "a.csv": ODS, "velha.csv": outroOds } },
+      { arquivos: { "a.csv": "" } },
+      { arquivos: { "a.csv": outroOds, "velha.csv": null } },
+      { arquivos: { "a.csv": comPessoas(1) } },
+    ]);
+    const [c0, c1, , c3] = historico.commits.map((hash) => hash.slice(0, 7));
+
+    const { codigo, saida } = await analisar(historico);
+
+    assert.equal(codigo, 2);
+    assert.deepEqual(separarPlanilha(saida, "a.csv"), [
+      `Versão de 08/01/2026, commit ${c3}, ainda no commit atual.`,
+      "- 1 pessoa, contada pelos CPFs diferentes.",
+      "- coluna A (CPF): 1 de CPF. Na coluna inteira.",
+      `Não foram lidas. ${NAO_LE_ODS}`,
+      `- 05/01/2026, commit ${c0}, só no histórico. Também esteve em velha.csv.`,
+      `- 05/01/2026, commit ${c0}, só no histórico.`,
+      "Não foi lida. O arquivo está vazio. Confira se é o arquivo certo.",
+      `- 06/01/2026, commit ${c1}, só no histórico.`,
+    ]);
+    assert.ok(saida.includes("\nO total não inclui as 3 versões que não foram lidas.\n"));
+    assert.ok(
+      saida.includes(
+        "\n1 planilha no histórico, em 4 versões: 1 com algum dos dados procurados, 3 não lidas.\n",
+      ),
+    );
+  });
+
+  it("em uma linha: os tipos na ordem de sempre, sem a conta se não há como contar", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "a.csv": "CNPJ\n11.222.333/0001-81\n" } },
+      {
+        arquivos: {
+          "a.csv": `Dado;Outro\n***.258.369-**;11.222.333/0001-81\n`,
+        },
+      },
+      { arquivos: { "a.csv": `E-mail;CPF\na@exemplo.com.br;${CPF_A}\nb@exemplo.com.br;\n` } },
+      { arquivos: { "a.csv": comPessoas(1) } },
+    ]);
+    const [c0, c1, c2] = historico.commits.map((hash) => hash.slice(0, 7));
+
+    const { saida } = await analisar(historico);
+
+    assert.deepEqual(separarPlanilha(saida, "a.csv")?.slice(3), [
+      "Outras versões com algum dos dados procurados:",
+      `- 07/01/2026, commit ${c2}, só no histórico: CPF e e-mail, 1 pessoa.`,
+      `- 06/01/2026, commit ${c1}, só no histórico: CPF mascarado e CNPJ.`,
+      `- 05/01/2026, commit ${c0}, só no histórico: CNPJ.`,
+    ]);
+  });
+
+  it("em uma linha, a de um commit com data inválida diz que não a tem", async (t) => {
+    const historico = montarHistorico(t, [{ arquivos: { "a.csv": comPessoas(2) } }]);
+    const arvore = historico.git("rev-parse", "main^{tree}").trim();
+    const semData = historico
+      .gitCom(
+        `tree ${arvore}\nauthor X <x@exemplo.invalid> 1 +0000\ncommitter X <x@exemplo.invalid> lixo\n\nm\n`,
+        ...["hash-object", "-t", "commit", "-w", "--literally", "--stdin"],
+      )
+      .trim();
+    // Um filho dela, com outro conteúdo no mesmo caminho.
+    const blob = historico.gitCom(comPessoas(1), "hash-object", "-w", "--stdin").trim();
+    const nova = historico.gitCom(`100644 blob ${blob}\ta.csv\n`, "mktree").trim();
+    const atual = historico.git("commit-tree", nova, "-p", semData, "-m", "m").trim();
+    historico.git("update-ref", "refs/heads/main", atual);
+
+    const { saida } = await analisar(historico);
+
+    assert.equal(
+      separarPlanilha(saida, "a.csv")?.at(-1),
+      `- Sem data, commit ${semData.slice(0, 7)}, só no histórico: CPF, 2 pessoas.`,
+    );
+  });
+
+  it("a limpa só entra na contagem, mesmo com um aviso", async (t) => {
+    const comAviso = montarZip(
+      partesComAbas([
+        {
+          nome: "Loja",
+          conteudo: montarConteudo([
+            ["Produto", "Preço"],
+            ["Lápis", "3,90"],
+          ]),
+          relacoes: [{ tipo: "comments", alvo: "../comments1.xml" }],
+        },
+      ]),
+    );
+    const { pasta } = montarHistorico(t, [{ arquivos: { "a.xlsx": comAviso } }]);
+    const { codigo, saida } = await rodarComando(pasta, ["--historico", "."]);
+    assert.equal(codigo, 0);
+    assert.ok(saida.startsWith("1 planilha no histórico, em 1 versão, sem nenhum dos dados"));
+    // Controle: numa pasta, o aviso aparece.
+    const numaPasta = await rodarComando(gravarArquivos(t, { "a.xlsx": comAviso }), ["."]);
+    assert.ok(numaPasta.saida.includes("- Aviso, aba Loja:"));
+  });
+
+  it("um nome com um dado sai omitido, sem a posição, também entre os outros caminhos", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { [`${CPF_A}.csv`]: comPessoas(1), [`${CPF_B}.csv`]: comPessoas(2) } },
+      { arquivos: { [`${CPF_A}.csv`]: comPessoas(3) } },
+      { arquivos: { [`${CPF_B}.csv`]: null, "b.csv": comPessoas(2) } },
+    ]);
+
+    const { saida } = await analisar(historico);
+
+    assert.ok(!CPFS.some((cpf) => saida.includes(cpf)), "um dado do caminho saiu");
+    assert.deepEqual(listarVersoes(saida), [
+      esperar(historico, "[nome omitido]", 1, ATUAL, 3),
+      esperar(historico, "[nome omitido]", 0, ANTIGA, 1),
+      esperar(historico, "b.csv", 0, `${ATUAL} Também esteve em [nome omitido].`, 2),
+    ]);
+    assert.ok(!saida.includes("(arquivo "));
+  });
+});
+
+describe("--historico: o fim do resultado", () => {
+  /**
+   * Separa da saída a conta do histórico inteiro.
+   *
+   * @param {string} saida A saída padrão.
+   * @returns {string[]} As linhas dela; vazia se ela não aparece.
+   */
+  const separarTotal = (saida) => {
+    const linhas = saida.split("\n\n").at(-2)?.split("\n") ?? [];
+    return /^(Pelo menos )?\d+ pessoas?,|^Não há como contar/.test(linhas[0] ?? "") ? linhas : [];
+  };
+  const REPETIDOS = "Quem aparece em mais de uma versão conta uma vez.";
+
+  it("quem está em três versões e em dois caminhos conta uma vez", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "a.csv": comPessoas(1), "b.csv": comPessoas(4) } },
+      { arquivos: { "a.csv": comPessoas(2) } },
+      { arquivos: { "a.csv": comPessoas(3) } },
+    ]);
+    const { codigo, saida } = await analisar(historico);
+    assert.equal(codigo, 1);
+    assert.deepEqual(separarTotal(saida), [
+      "4 pessoas, contadas pelos CPFs diferentes.",
+      REPETIDOS,
+    ]);
+  });
+
+  it("com uma versão só, a conta dela basta, menos num histórico incompleto", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "leia.md": "x" } },
+      { arquivos: { "a.csv": comPessoas(1) } },
+    ]);
+    assert.deepEqual(separarTotal((await analisar(historico)).saida), []);
+
+    const pasta = join(dirname(historico.pasta), "raso");
+    const origem = pathToFileURL(historico.pasta).href;
+    historico.git("clone", "--quiet", "--no-checkout", "--depth=1", origem, pasta);
+    const { codigo, saida } = await analisar({ ...historico, pasta });
+
+    assert.equal(codigo, 2);
+    assert.deepEqual(separarTotal(saida), ["Pelo menos 1 pessoa, contada pelos CPFs diferentes."]);
+  });
+
+  it("sem como contar as pessoas, diz por quê, e não o que ficou fora do total", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "a.csv": "CNPJ\n11.222.333/0001-81\n", "b.csv": "" } },
+    ]);
+    const { saida } = await analisar(historico);
+    assert.deepEqual(separarTotal(saida), [
+      "Não há como contar as pessoas. Só foram encontrados CNPJs, que identificam empresas.",
+    ]);
+  });
+
+  for (const { tipos, codigo, frase } of [
+    {
+      tipos: "cnpj",
+      codigo: 0,
+      frase: "CPF foi encontrado, mas não muda o código de saída, por causa de --tipos.",
+    },
+    { tipos: "cpf,cnpj", codigo: 1, frase: null },
+  ]) {
+    it(`com --tipos ${tipos}: ${codigo}, como numa pasta`, async (t) => {
+      const opcoes = ["--tipos", tipos];
+      const historico = montarHistorico(t, COM_UMA_APAGADA);
+      const numaPasta = await rodarComando(gravarArquivos(t, { "a.csv": comPessoas(1) }), [
+        ".",
+        ...opcoes,
+      ]);
+      for (const resultado of [await analisar(historico, opcoes), numaPasta]) {
+        assert.equal(resultado.codigo, codigo);
+        assert.equal(resultado.saida.includes("por causa de --tipos."), frase !== null);
+        if (frase !== null) assert.ok(resultado.saida.includes(`\n${frase}\n`));
+      }
+    });
+  }
+
+  for (const { caso, commits, aparece } of [
+    { caso: "um achado que está só no histórico", commits: COM_UMA_APAGADA, aparece: true },
+    {
+      caso: "o achado ainda no commit atual, e só uma limpa no histórico",
+      commits: [
+        { arquivos: { "a.csv": comPessoas(1), "b.csv": LIMPO } },
+        { arquivos: { "b.csv": null } },
+      ],
+      aparece: false,
+    },
+    {
+      caso: "uma versão antiga com achado, e a atual limpa",
+      commits: [{ arquivos: { "a.csv": comPessoas(1) } }, { arquivos: { "a.csv": LIMPO } }],
+      aparece: true,
+    },
+  ]) {
+    it(`${aparece ? "diz" : "não diz"} que apagar não basta com ${caso}`, async (t) => {
+      const { codigo, saida } = await analisar(montarHistorico(t, commits));
+      assert.equal(codigo, 1);
+      assert.equal(saida.endsWith(`\n${APAGAR}\n`), aparece);
+      assert.equal(saida.includes("Apagar um arquivo"), aparece);
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------

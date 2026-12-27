@@ -196,7 +196,7 @@ const analisarCaminhos = async ({ caminhos, json, ignorar, tipos }, ambiente) =>
     nada: () => escreverNada(caminhos, escolha),
     item: (item) => {
       const { caminho = "", posicao = 1 } = arquivos[item.arquivo - 1] ?? {};
-      return escreverPlanilha([escreverCaminho(caminho, posicao, total)], item);
+      return escreverPlanilha(escreverCaminho(caminho, posicao, total), item);
     },
     fim: (itens, conjunto) => escreverFim(itens, conjunto, escolha, tipos),
   };
