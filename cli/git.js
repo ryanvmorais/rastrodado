@@ -191,6 +191,7 @@ const abrirEntrega = (argumentos, ambiente) => {
   const pedacos = processo.stdout[Symbol.asyncIterator]();
   /** @type {Uint8Array} */
   let sobra = new Uint8Array();
+  let falhou = false;
 
   /**
    * Pega os próximos bytes da resposta.
@@ -224,6 +225,7 @@ const abrirEntrega = (argumentos, ambiente) => {
 
   return {
     ler: async (conteudo, tamanho) => {
+      if (falhou) throw new FalhaDoGit("outro");
       try {
         processo.stdin.write(`${conteudo}\n`);
         if ((await lerLinha()) !== `${conteudo} blob ${tamanho}`) throw new FalhaDoGit("outro");
@@ -240,7 +242,9 @@ const abrirEntrega = (argumentos, ambiente) => {
         await lerLinha();
         return bytes;
       } catch (erro) {
-        // O resto desta resposta passaria pela seguinte. Encerrado, ele não responde mais nada.
+        // O resto desta resposta passaria pela seguinte. Encerrar o processo não basta: no Windows,
+        // o `git` do PATH pode ser um lançador, e o Git que ele abriu continua a responder.
+        falhou = true;
         processo.kill();
         throw erro;
       }
