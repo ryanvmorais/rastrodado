@@ -8,7 +8,7 @@ A [página](https://rastrodado.ryanmorais.com.br/) não tem versão numerada, e 
 
 ### Adicionado
 
-- **Análise de arquivos e de pastas inteiras.** O comando diz em quais colunas de cada planilha há CPF, CNPJ, e-mail ou telefone, e de quantas pessoas são os dados. Lê CSV, TSV, TXT, XLSX e XLSM. Quem aparece em mais de um arquivo conta uma vez no total do conjunto.
+- **Análise de arquivos e de pastas inteiras.** O comando diz em quais colunas de cada planilha há CPF, CNPJ, e-mail ou telefone, e de quantas pessoas são os dados. Um CPF, um CNPJ ou um telefone é achado também com os hífens, os espaços e as barras tipográficos que um editor de texto põe no lugar dos do teclado. Lê CSV, TSV, TXT, XLSX e XLSM. Quem aparece em mais de um arquivo conta uma vez no total do conjunto.
 - **Nenhum valor da planilha no resultado.** Ele traz posições e contagens. O nome de uma coluna, de uma aba, de um arquivo ou de uma pasta que contém um dos dados procurados é omitido, também se há espaços em volta do hífen ou da barra do documento, sinais tipográficos no lugar deles, ou caracteres invisíveis no meio dele. O comando não usa a rede, não grava nenhum arquivo e não altera as planilhas.
 - **Nomes que um CI não confunde com instruções.** O nome de uma coluna, de uma aba ou de um arquivo sai no log sempre como texto, também se traz as marcas que o GitHub Actions e outros serviços interpretam.
 - **Um limite para o tamanho da estrutura de um XLSX.** Um arquivo com mais de 10 mil abas não é lido. Um com mais de 1 milhão de colunas, na soma das abas, é lido até onde cabe, com um aviso. Nos dois casos, o comando termina em `2`.
