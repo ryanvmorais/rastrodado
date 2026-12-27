@@ -57,31 +57,23 @@ const temOQueDizer = (item) =>
 /**
  * Escreve o resultado de uma planilha.
  *
- * @param {readonly string[]} titulo As linhas que dizem qual é ela, já prontas para sair.
+ * @param {string} caminho O caminho dela, já pronto para sair.
  * @param {ItemDeArquivo} item O resultado.
  * @returns {string[]} As linhas, com uma em branco no fim. Vazia para a planilha limpa, que só
  *   aparece na contagem.
  */
-export const escreverPlanilha = (titulo, item) =>
-  temOQueDizer(item) ? [...titulo, ...escreverItem(item, true, COMANDO), ""] : [];
+export const escreverPlanilha = (caminho, item) =>
+  temOQueDizer(item) ? [caminho, ...escreverItem(item, true, COMANDO), ""] : [];
 
 // ---------------------------------------------------------------------------
 // O FIM
 // ---------------------------------------------------------------------------
 
 /**
- * O que não pôde ser aberto, numa pasta ou num histórico.
- *
- * @typedef {object} Fechado
- * @property {string} caminho O caminho.
- * @property {boolean} [ehPasta] Se é uma pasta.
- */
-
-/**
  * Escreve o que ficou de fora do total.
  *
  * @param {number} recusados Quantos arquivos o motor não leu.
- * @param {readonly Fechado[]} fechados O que não pôde ser aberto.
+ * @param {Escolha["fechados"]} fechados O que não pôde ser aberto.
  * @returns {string[]} A frase, ou nada se tudo foi lido.
  */
 const escreverFaltaNoTotal = (recusados, fechados) => {
@@ -101,7 +93,7 @@ const escreverFaltaNoTotal = (recusados, fechados) => {
  *
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo.
  * @param {ItemConjunto} conjunto O total deles.
- * @param {readonly Fechado[]} fechados O que não pôde ser aberto.
+ * @param {Escolha["fechados"]} fechados O que não pôde ser aberto.
  * @returns {string[]} As linhas, com uma em branco no fim. Vazia com um arquivo só, que já disse a
  *   conta dele, e sem nenhum achado, porque a contagem das planilhas já diz isso.
  */
@@ -116,46 +108,48 @@ const escreverTotal = (itens, conjunto, fechados) => {
 };
 
 /**
- * Escreve quantas planilhas há em cada situação.
+ * Escreve quantas planilhas, ou quantas versões delas, há em cada situação.
  *
- * @param {readonly ItemDeArquivo[]} itens O resultado de cada uma, pelo menos um.
- * @returns {string} A frase. A situação sem nenhuma planilha não aparece.
+ * @param {string} quantas Quantas são ao todo, como em "3 planilhas".
+ * @param {readonly ItemDeArquivo[]} itens O resultado de cada uma que foi ao motor, pelo menos um.
+ * @param {number} [fechadas=0] Quantas não foram: contam entre as não lidas.
+ * @returns {string} A frase. A situação sem nenhuma não aparece.
  */
-const escreverContagem = (itens) => {
+export const escreverSituacoes = (quantas, itens, fechadas = 0) => {
   const lidas = itens.filter(({ tipo }) => tipo === "planilha");
   const comAchado = lidas.filter(temAchado).length;
   const limpas = lidas.filter((item) => !temAchado(item) && foiLidoInteiro(item)).length;
   const emParte = lidas.length - comAchado - limpas;
-  const recusadas = itens.length - lidas.length;
+  const naoLidas = itens.length - lidas.length + fechadas;
   const situacoes = [
-    { quantas: comAchado, frase: "com algum dos dados procurados" },
+    { numero: comAchado, frase: "com algum dos dados procurados" },
     {
-      quantas: limpas,
+      numero: limpas,
       frase: comAchado > 0 ? "sem nenhum deles" : "sem nenhum dos dados procurados",
     },
-    { quantas: emParte, frase: emParte === 1 ? "lida só em parte" : "lidas só em parte" },
-    { quantas: recusadas, frase: recusadas === 1 ? "não lida" : "não lidas" },
-  ].filter(({ quantas }) => quantas > 0);
+    { numero: emParte, frase: emParte === 1 ? "lida só em parte" : "lidas só em parte" },
+    { numero: naoLidas, frase: naoLidas === 1 ? "não lida" : "não lidas" },
+  ].filter(({ numero }) => numero > 0);
 
-  const nome = itens.length === 1 ? "planilha" : "planilhas";
-  const planilhas = `${escreverNumero(itens.length)} ${nome}`;
   // Todas na mesma situação: repetir a quantidade não diria nada.
-  if (situacoes.length === 1) return `${planilhas}, ${situacoes[0]?.frase}.`;
-  const partes = situacoes.map(({ quantas, frase }) => `${escreverNumero(quantas)} ${frase}`);
-  return `${planilhas}: ${partes.join(", ")}.`;
+  if (situacoes.length === 1) return `${quantas}, ${situacoes[0]?.frase}.`;
+  const partes = situacoes.map(({ numero, frase }) => `${escreverNumero(numero)} ${frase}`);
+  return `${quantas}: ${partes.join(", ")}.`;
 };
 
 /**
  * Escreve quais achados não mudam o código de saída.
  *
- * @param {readonly Tipo[]} tipos Os tipos deles.
+ * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo ou versão.
+ * @param {ReadonlySet<Tipo> | null} tipos Os que mudam o código; `null` são todos.
  * @returns {string[]} A frase, ou nada se todos mudam.
  */
-const escreverSemEfeito = (tipos) => {
-  if (tipos.length === 0) return [];
-  const nomes = enumerarTipos(tipos);
+export const escreverSemEfeito = (itens, tipos) => {
+  const semEfeito = listarSemEfeito(itens, tipos);
+  if (semEfeito.length === 0) return [];
+  const nomes = enumerarTipos(semEfeito);
   const frase =
-    tipos.length === 1
+    semEfeito.length === 1
       ? "foi encontrado, mas não muda o código de saída"
       : "foram encontrados, mas não mudam o código de saída";
   return [`${nomes.charAt(0).toUpperCase()}${nomes.slice(1)} ${frase}, por causa de --tipos.`];
@@ -223,16 +217,18 @@ export const escreverNada = (caminhos, { fechados, fora }) => {
  *
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo, pelo menos um.
  * @param {ItemConjunto} conjunto O total deles.
- * @param {{ fechados: readonly Fechado[], fora: ForaDaAnalise }} escolha O que ficou de
- *   fora.
+ * @param {Escolha} escolha O que ficou de fora.
  * @param {ReadonlySet<Tipo> | null} tipos Os que mudam o código de saída; `null` são todos.
  * @returns {string[]} As linhas: o total de pessoas, a contagem, os achados que não mudam o código,
  *   o que ficou de fora e o que foi procurado.
  */
 export const escreverFim = (itens, conjunto, { fechados, fora }, tipos) => [
   ...escreverTotal(itens, conjunto, fechados),
-  escreverContagem(itens),
-  ...escreverSemEfeito(listarSemEfeito(itens, tipos)),
+  escreverSituacoes(
+    `${escreverNumero(itens.length)} ${itens.length === 1 ? "planilha" : "planilhas"}`,
+    itens,
+  ),
+  ...escreverSemEfeito(itens, tipos),
   ...escreverFora(fora),
   ...O_QUE_FOI_PROCURADO,
 ];

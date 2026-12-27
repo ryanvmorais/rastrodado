@@ -460,7 +460,7 @@ describe("--historico: nenhum valor sai, nem quem fez o commit", () => {
 
     assert.deepEqual([codigo, erro], [2, ""]);
     // As quatro versões estão mesmo ali, e os nomes com um dado saem sem a posição ao lado.
-    assert.equal(saida.match(/^Versão /gm)?.length, 4);
+    assert.equal(saida.match(/, commit [\da-f]+, /g)?.length, 4);
     assert.ok(saida.includes("Também esteve em [nome omitido]/[nome omitido].\n"));
     assert.ok(saida.startsWith("[nome omitido]\nVersão "), "o caminho saiu errado");
     assert.deepEqual(achar(VALORES, saida), []);

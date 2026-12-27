@@ -204,6 +204,12 @@ Apagar um arquivo não o tira do histórico. Veja o que fazer em https://github.
 
 A última linha só aparece com um achado que está só no histórico. Uma versão com achado em que não há como contar pessoas traz os tipos e mais nada depois deles.
 
+Com mais de uma versão não lida pelo mesmo motivo, a frase começa por "Não foram lidas.", e o motivo é o mesmo. Os outros caminhos de uma versão em uma linha vêm no fim dela, como na completa.
+
+Com uma versão só, o total repetiria a conta dela e não aparece, a não ser que falte algo no histórico: aí ele é um "pelo menos", e a conta da versão, não.
+
+A linha sobre o que não foi olhado fecha também a saída em que nada foi analisado. É o caso em que ela mais importa: um repositório pode ter perdido todas as branches e ainda guardar os commits.
+
 ### As outras mensagens
 
 | Quando                              | Saída  | Texto                                                                                                                                                                 |
@@ -212,10 +218,10 @@ A última linha só aparece com um achado que está só no histórico. Uma vers�
 | Clone parcial                       | padrão | "O histórico está incompleto: este clone é parcial, e falta o conteúdo de alguns arquivos. Clone o repositório de novo, sem --filter, e analise o clone novo."        |
 | O Git parou na listagem             | padrão | "O histórico está incompleto: o Git parou antes do fim. Confira o repositório com git fsck."                                                                          |
 | Versão cujo conteúdo falta          | padrão | "Não foi lida. O conteúdo não está neste clone."                                                                                                                      |
-| Versão acima do limite              | padrão | "Não foi lida. Ela passa de 256 MB, o limite para uma versão do histórico. Copie-a para um arquivo com git show e analise o arquivo."                                 |
+| Versão acima do limite              | padrão | "Não foi lida. Uma versão do histórico pode ter até 256 MB. Uma maior precisa ser copiada para um arquivo, com git show, e analisada ali."                            |
 | Versão danificada                   | padrão | "Não foi lida. O Git não conseguiu entregar o conteúdo até o fim. Confira o repositório com git fsck."                                                                |
 | Git LFS                             | padrão | "Não foi lida. O histórico só tem a referência do Git LFS, e não a planilha."                                                                                         |
-| Commit com data inválida            | padrão | "Versão sem data, commit [8272546], …"                                                                                                                                |
+| Commit com data inválida            | padrão | "Versão sem data, commit [8272546], …" ou, em uma linha, "- Sem data, commit [8272546], …"                                                                            |
 | Repositório sem commits             | padrão | "O repositório não tem nenhum commit. Nada foi analisado."                                                                                                            |
 | Nenhuma planilha                    | padrão | "Nenhuma planilha encontrada no histórico. Nada foi analisado."                                                                                                       |
 | Sem caminho, ou com mais de um      | erro   | "Com --historico, indique a pasta de um repositório, e só uma. Exemplo: rastrodado --historico ."                                                                     |
