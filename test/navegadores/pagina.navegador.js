@@ -369,6 +369,34 @@ for (const { nome, motor } of NAVEGADORES) {
       }
     }
 
+    it("a tabela do começo cabe no quadro também no zoom de 400%", async (t) => {
+      const { pagina } = await abrir(t);
+      // O zoom de 400% numa tela de 1280 px deixa 320; em 360, a letra volta para o lado do nome.
+      for (const [width, direcao] of /** @type {const} */ ([
+        [320, "column"],
+        [359, "column"],
+        [360, "row"],
+      ])) {
+        await pagina.setViewportSize({ width, height: 800 });
+        const { sobra, ...visto } = await pagina.locator(".exemplo .painel").evaluate((quadro) => {
+          const tabela = quadro.querySelector("table");
+          const coluna = quadro.querySelector("tbody .coluna");
+          if (tabela === null || coluna === null) throw new Error("O começo está sem a tabela");
+          const { paddingRight, borderRightWidth } = getComputedStyle(quadro);
+          const dentro =
+            quadro.getBoundingClientRect().right -
+            parseFloat(paddingRight) -
+            parseFloat(borderRightWidth);
+          return {
+            sobra: tabela.getBoundingClientRect().right - dentro,
+            direcao: getComputedStyle(coluna).flexDirection,
+          };
+        });
+        assert.ok(sobra < 1, `a ${width} px, passa ${sobra.toFixed(1)} px`);
+        assert.deepEqual(visto, { direcao }, `a ${width} px`);
+      }
+    });
+
     for (const [parte, caminho] of [
       ["o começo", ""],
       ["a página de erro", ENDERECO_ERRADO],
