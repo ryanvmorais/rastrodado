@@ -69,6 +69,8 @@ Num repositório do Git, uma pasta mostra só os arquivos de agora. O que já fo
 
 O `--tipos` muda só o código de saída. Os achados dos outros tipos continuam no resultado, e uma frase diz que eles não contam para o código.
 
+No PowerShell, com o comando instalado pelo npm, escreva a lista entre aspas, como em `--tipos "cpf,cpf-mascarado"`. Para um nome que começa com hífen, use `./-clientes.csv`: o `--` não chega ao comando.
+
 ### Padrões do `--ignorar`
 
 Escreva o padrão entre aspas, para o terminal não o trocar por nomes de arquivo, e com a barra `/`, também no Windows:
