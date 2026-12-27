@@ -174,6 +174,7 @@ export const criarTabela = ({ posicao: aba, nome, oculta }, limites) => {
    * Anota as colunas ocultas de uma linha que passam do cabeçalho.
    *
    * @param {Linha} linha A linha, com pelo menos uma célula preenchida.
+   * @returns {void}
    */
   const anotarOcultas = ({ posicoes }) => {
     if (ocultas === null || (posicoes.at(-1) ?? 0) <= larguraEsperada) return;

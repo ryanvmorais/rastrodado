@@ -139,6 +139,7 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
    * @param {Lugar} lugar Onde ele está.
    * @param {MotivoDeNaoAbrir} motivo Por que não.
    * @param {boolean} ehPasta Se é uma pasta.
+   * @returns {void}
    */
   const fechar = ({ caminho, real }, motivo, ehPasta) => {
     vistos.add(real);
@@ -149,6 +150,7 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
    * Percorre uma pasta e as que estão nela.
    *
    * @param {Lugar} lugar Onde ela está.
+   * @returns {Promise<void>} Quando todas foram percorridas.
    */
   const percorrer = async (lugar) => {
     /** @type {import("node:fs").Dirent[]} */
@@ -193,6 +195,7 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
    * @param {Lugar} lugar Onde ele está.
    * @param {Stats} estado O que ele é.
    * @param {string} nome O nome dele.
+   * @returns {Promise<void>} Quando está decidido.
    */
   const avaliarEntrada = async (lugar, estado, nome) => {
     if (estado.isSymbolicLink()) {
@@ -227,6 +230,7 @@ export const escolherArquivos = async (caminhos, { ignorar, pasta }) => {
    *
    * @param {Lugar} lugar Onde ele está.
    * @param {Stats} estado O que ele é.
+   * @returns {Promise<void>} Quando estão na lista.
    */
   const incluir = async (lugar, estado) => {
     const { caminho, endereco, real } = lugar;

@@ -69,7 +69,9 @@ export const nomeDaColuna = (nome, cabecalho) =>
     ? { nome: null, nomeOmitido: "cabecalho-incerto" }
     : nomeDaAba(nome);
 
-// --- O que o nome anuncia ---
+// ---------------------------------------------------------------------------
+// O QUE O NOME ANUNCIA
+// ---------------------------------------------------------------------------
 
 /**
  * O que anuncia cada tipo, num nome sem acento e em minúsculas: um trecho em qualquer lugar ou, se

@@ -52,6 +52,7 @@ const PASSOU = { saida: "", codigo: 0 };
  *
  * @param {string} caminho O caminho absoluto.
  * @param {string} conteudo O texto do arquivo.
+ * @returns {void}
  */
 const escrever = (caminho, conteudo) => {
   mkdirSync(dirname(caminho), { recursive: true });

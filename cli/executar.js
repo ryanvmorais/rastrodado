@@ -128,6 +128,7 @@ const contarOQueFaltou = (conjunto, faltaram) => {
  *
  * @param {readonly string[]} semUso Os padrões.
  * @param {Ambiente} ambiente Onde o aviso aparece.
+ * @returns {void}
  */
 const avisarSemUso = (semUso, { erro }) => {
   for (const padrao of semUso) {
@@ -151,6 +152,7 @@ const analisar = async (arquivos, faltaram, tipos, relatorio, ambiente) => {
    * Escreve na saída padrão.
    *
    * @param {readonly string[]} linhas As linhas, ou nenhuma.
+   * @returns {void}
    */
   const escrever = (linhas) => {
     if (linhas.length > 0) ambiente.saida(`${linhas.join("\n")}\n`);

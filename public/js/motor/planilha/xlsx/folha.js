@@ -173,6 +173,7 @@ const criarMontagem = (limites, daFolha) => {
    * Começa uma linha.
    *
    * @param {string} atributos Os da linha.
+   * @returns {void}
    * @throws {FalhaDeLeitura} `parte-corrompida`, se o endereço não existe ou volta a uma linha
    *   anterior. O Excel também recusa a que volta, e aceita a que continua a mesma linha.
    */
@@ -192,6 +193,7 @@ const criarMontagem = (limites, daFolha) => {
    * Começa uma célula.
    *
    * @param {string} atributos Os da célula.
+   * @returns {void}
    * @throws {FalhaDeLeitura} `parte-corrompida`, se o endereço não existe, volta ou se repete. O
    *   Excel também recusa.
    * @throws {LimiteAtingido} Se a coluna passa da última.
@@ -233,6 +235,7 @@ const criarMontagem = (limites, daFolha) => {
   /**
    * Põe na linha o valor da célula que terminou, se ela tem um.
    *
+   * @returns {void}
    * @throws {LimiteAtingido} Se a linha ou o arquivo passam do limite de caracteres.
    */
   const fecharCelula = () => {
@@ -253,6 +256,7 @@ const criarMontagem = (limites, daFolha) => {
    * Conta a quem lê a aba as colunas ocultas de um elemento `col`.
    *
    * @param {string} atributos Os dele.
+   * @returns {void}
    */
   const lerColunas = (atributos) => {
     if (!estaOculta(atributos)) return;

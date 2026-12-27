@@ -147,7 +147,9 @@ describe("o arquivo que não é planilha", () => {
   });
 });
 
-// --- Os binários ---
+// ---------------------------------------------------------------------------
+// OS BINÁRIOS
+// ---------------------------------------------------------------------------
 
 const TIPO_DO_ODS = "application/vnd.oasis.opendocument.spreadsheet";
 
@@ -597,7 +599,9 @@ describe("o binário que o sistema deixa de entregar", () => {
   });
 });
 
-// --- O texto que não é outra coisa ---
+// ---------------------------------------------------------------------------
+// O TEXTO QUE NÃO É OUTRA COISA
+// ---------------------------------------------------------------------------
 
 describe("o CSV que só parece outra coisa", () => {
   const COM_NULOS = "nome;cidade\nAna\0\0;Recife\n";

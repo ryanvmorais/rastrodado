@@ -3,9 +3,9 @@
  * RF-11 e RNF-06; ADR-4, 5, 7 e 8).
  *
  * O `workflow_run` usa o `deploy.yml` da `main`, e por isso não há como experimentá-lo antes do
- * merge. Estes testes leem o texto dele, sem leitor de YAML, que seria uma dependência só para isto,
- * e fixam o que abriria um buraco se mudasse sem querer: quem dispara o deploy, onde o segredo
- * entra, que código roda no job que o recebe e em que versão.
+ * merge. Estes testes leem o texto dele, sem leitor de YAML, que seria uma dependência só para
+ * isto, e fixam o que abriria um buraco se mudasse sem querer: quem dispara o deploy, onde o
+ * segredo entra, que código roda no job que o recebe e em que versão.
  */
 
 // @ts-check

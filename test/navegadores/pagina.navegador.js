@@ -100,8 +100,8 @@ for (const { nome, motor } of NAVEGADORES) {
      * @param {BrowserContextOptions} [opcoes] O tema, a largura e o JavaScript.
      * @param {(pagina: Page) => Promise<unknown>} [preparar] O que fazer antes de abrir.
      * @param {string} [caminho] O que abrir, a partir da raiz; sem ele, o começo da página.
-     * @returns {Promise<{ pagina: Page, pedidos: string[], erros: string[] }>} A página, os endereços
-     *   pedidos e os erros que o navegador escreveu.
+     * @returns {Promise<{ pagina: Page, pedidos: string[], erros: string[] }>} A página, os
+     *   endereços pedidos e os erros que o navegador escreveu.
      */
     const abrir = async (t, opcoes = {}, preparar = async () => {}, caminho = "") => {
       const sessao = await navegador.newContext(opcoes);
@@ -143,6 +143,7 @@ for (const { nome, motor } of NAVEGADORES) {
      *
      * @param {Page} pagina A página aberta.
      * @param {string} titulo O título esperado.
+     * @returns {Promise<void>} Quando ele foi conferido.
      */
     const conferirTitulo = async (pagina, titulo) => {
       const vistos = await pagina.locator("h1:visible").allInnerTexts();
@@ -246,8 +247,8 @@ for (const { nome, motor } of NAVEGADORES) {
       const { pagina } = await abrir(t, { javaScriptEnabled: false });
       await conferirTitulo(pagina, SEM_SUPORTE);
       assert.ok(await pagina.getByText("Funciona no Chrome 123").isVisible());
-      // O link da tela da falha e o da ANPD esperam escondidos no HTML, e aqui nenhum script os tira
-      // dali.
+      // O link da tela da falha e o da ANPD esperam escondidos no HTML, e aqui nenhum script os
+      // tira dali.
       for (const link of ["#recarregar", "#link-da-anpd"]) {
         assert.equal(await pagina.locator(link).count(), 1);
         assert.equal(await pagina.locator(link).isVisible(), false, link);

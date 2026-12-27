@@ -32,7 +32,9 @@ const BYTES_DO_SUBSTITUTO = {
   "windows-1252": [],
 };
 
-// --- Descoberta ---
+// ---------------------------------------------------------------------------
+// DESCOBERTA
+// ---------------------------------------------------------------------------
 
 /**
  * Descobre um UTF-16 sem BOM pelos bytes zero.
@@ -115,7 +117,9 @@ export const descobrirCodificacao = async (blob) => {
   }
 };
 
-// --- Leitura do texto ---
+// ---------------------------------------------------------------------------
+// LEITURA DO TEXTO
+// ---------------------------------------------------------------------------
 
 /**
  * Cria a contagem dos caracteres que a codificação não explica.

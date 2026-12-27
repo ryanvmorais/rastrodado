@@ -73,6 +73,7 @@ const CNPJS = [
  *
  * @param {(texto: string) => boolean} valido A função testada.
  * @param {Exemplo[]} exemplos Os exemplos.
+ * @returns {void}
  */
 const testarExemplos = (valido, exemplos) => {
   for (const { caso, base, certos, primeiroErrado, segundoErrado } of exemplos) {

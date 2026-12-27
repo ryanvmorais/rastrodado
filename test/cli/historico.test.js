@@ -800,6 +800,7 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
    *
    * @param {Historico} clone O clone.
    * @param {string} caminho Onde ele está, com o commit antes, como em "main:a.csv".
+   * @returns {void}
    */
   const baixar = ({ pasta }, caminho) =>
     void execFileSync("git", ["cat-file", "blob", caminho], { cwd: pasta, env: ambienteLimpo() });

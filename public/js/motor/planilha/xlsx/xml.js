@@ -215,6 +215,7 @@ export const criarLeitorDeXml = (ouvinte, limites) => {
    * @param {string} texto O texto.
    * @param {number} inicio A posição do primeiro caractere do nome.
    * @param {number} fim A posição do `>`.
+   * @returns {void}
    */
   const abrir = (texto, inicio, fim) => {
     const fechaLogo = texto.charAt(fim - 1) === "/";

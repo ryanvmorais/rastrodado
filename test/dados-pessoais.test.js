@@ -198,6 +198,7 @@ const conferir = ({ caminho, conteudo }) => {
  * Exige que nenhum arquivo tenha problema.
  *
  * @param {import("./ajudas/arquivos-versionados.js").ArquivoVersionado[]} lista Os arquivos.
+ * @returns {void}
  * @throws {assert.AssertionError} Se algum tem; a mensagem lista os problemas e o que fazer.
  */
 const exigirSemDadoPessoal = (lista) => {

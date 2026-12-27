@@ -74,7 +74,9 @@ const estaMascarado = (trecho) =>
   ((trecho.match(ESCONDIDAS)?.length ?? 0) >= MENOR_PARTE_DA_MASCARA &&
     (trecho.match(/\d/g)?.length ?? 0) >= MENOR_PARTE_DA_MASCARA);
 
-// --- Numa célula ---
+// ---------------------------------------------------------------------------
+// NUMA CÉLULA
+// ---------------------------------------------------------------------------
 
 const TAMANHO_DO_CPF = 11;
 const TAMANHO_DO_CNPJ = 14;
@@ -382,7 +384,9 @@ export const acharDados = (celula, semDddTambem) => {
   ];
 };
 
-// --- No nome de uma coluna ou de uma aba ---
+// ---------------------------------------------------------------------------
+// NO NOME DE UMA COLUNA OU DE UMA ABA
+// ---------------------------------------------------------------------------
 
 // Dentro de um nome, a busca é mais larga: omitir um nome à toa custa menos do que mostrar um
 // documento. A pontuação pode faltar, dobrar ou ser outra, porque o Excel não aceita a barra no

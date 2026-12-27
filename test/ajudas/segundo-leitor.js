@@ -84,6 +84,7 @@ export const foiLidoInteiro = ({ recusa, avisos, tabelas }) =>
  *
  * @param {Blob} blob O arquivo.
  * @param {Leitura} leitura O que `lerPlanilha` entregou dele.
+ * @returns {Promise<void>} Quando os dois foram comparados.
  * @throws {Error} Se os dois não dão o mesmo, ou se o segundo não abre o arquivo.
  */
 export const conferirComOSegundo = async (blob, leitura) => {

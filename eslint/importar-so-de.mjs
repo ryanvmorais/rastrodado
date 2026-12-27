@@ -78,6 +78,7 @@ export default {
      *
      * @param {{ source?: Origem | null }} no O nó; sem origem num `export` que não é
      *   reexport.
+     * @returns {void}
      */
     const conferir = ({ source }) => {
       if (!source) return;
