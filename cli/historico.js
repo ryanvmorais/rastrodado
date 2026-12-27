@@ -32,13 +32,29 @@ import { criarVersaoDoGit } from "./versao-do-git.js";
  */
 
 /**
+ * Por que uma versão não vai ao motor. O `leitura-interrompida` é também o motivo que o motor dá
+ * a uma versão que o Git não entrega até o fim.
+ *
+ * @typedef {"conteudo-ausente" | "grande-demais" | "leitura-interrompida"} MotivoDeNaoIr
+ */
+
+/**
+ * Uma versão que não vai ao motor.
+ *
+ * @typedef {object} VersaoFechada
+ * @property {string} caminho O caminho dela.
+ * @property {number} posicao A posição entre todas as versões, a partir de 1.
+ * @property {Versao} versao A versão.
+ * @property {MotivoDeNaoIr} motivo Por que ela não vai.
+ */
+
+/**
  * O que o histórico tem para analisar.
  *
  * @typedef {object} EscolhaDoHistorico
  * @property {{ caminho: string, posicao: number, versao: Versao, arquivo: Blob }[]} arquivos As
  *   versões que vão ao motor, na ordem da saída.
- * @property {{ caminho: string, posicao: number, versao: Versao, motivo: "conteudo-ausente" }[]} fechados
- *   As que não vão.
+ * @property {VersaoFechada[]} fechados As que não vão, na mesma ordem.
  * @property {Escolha["fora"]} fora O que ficou de fora sem ser uma falha. Conta caminhos, e não
  *   versões.
  * @property {string[]} semUso Os padrões que não casaram com nada.
@@ -74,6 +90,10 @@ const QUEBRA_DE_LINHA = 10;
 // Os tipos que o Git dá ao que está num caminho. O que não é nenhum destes é um submódulo.
 const ARQUIVOS = new Set(["100644", "100755"]);
 const LINK = "120000";
+
+// Uma versão fica inteira na memória enquanto é analisada. O GitHub recusa arquivos de mais de
+// 100 MB.
+const MAIOR_VERSAO = 256 * 1024 * 1024;
 
 // O Git devolve o próprio `%cI` quando não entende a data, e o começo de 1970 quando ela não cabe.
 const DATA = /^(?!1970-01-01T00:00:00)\d{4,}-\d\d-\d\dT/;
@@ -345,29 +365,37 @@ const comparar = (a, b) => {
  * Lista as versões de planilha que as branches, as tags e o `stash` alcançam.
  *
  * @param {Git} git O Git, preso ao repositório.
- * @param {{ ignorar: readonly string[], raso: boolean }} opcoes Os padrões do que ignorar, a
- *   partir da raiz, e se o clone é raso.
+ * @param {{ ignorar: readonly string[], raso: boolean, parcial: boolean }} opcoes Os padrões do que
+ *   ignorar, a partir da raiz, e se o clone é raso ou parcial.
  * @returns {Promise<EscolhaDoHistorico>} As versões e o que ficou de fora.
  */
-export const escolherVersoes = async (git, { ignorar, raso }) => {
+export const escolherVersoes = async (git, { ignorar, raso, parcial }) => {
   const regras = prepararRegras(ignorar);
   /** @type {Set<Falta>} */
   const faltas = new Set(raso ? ["clone-raso"] : []);
 
   /**
-   * Percorre o que o Git responde. Se ele para no meio, anota que o histórico está incompleto.
+   * Percorre o que o Git responde.
    *
    * @template T
    * @param {AsyncIterable<T>} respostas O que ele responde.
    * @param {(resposta: T) => void} usar O que fazer com cada resposta.
+   * @returns {Promise<boolean>} `false` se ele parou no meio.
    */
-  const percorrer = async (respostas, usar) => {
+  const chegarAoFim = async (respostas, usar) => {
     try {
       for await (const resposta of respostas) usar(resposta);
+      return true;
     } catch (erro) {
       if (!(erro instanceof FalhaDoGit)) throw erro;
-      faltas.add("leitura-interrompida");
+      return false;
     }
+  };
+  /** @type {typeof chegarAoFim} */
+  const percorrer = async (respostas, usar) => {
+    const chegou = await chegarAoFim(respostas, usar);
+    if (!chegou) faltas.add("leitura-interrompida");
+    return chegou;
   };
 
   // 1. Os commits.
@@ -387,30 +415,33 @@ export const escolherVersoes = async (git, { ignorar, raso }) => {
     ["diff-tree", "--stdin", "-r", "-m", "--root", "--raw", "--no-abbrev", "--no-renames", "-z"],
     [...commits.keys()].map((hash) => `${hash}\n`).join(""),
   );
-  await percorrer(lerMudancas(mudancas), ({ commit, tipo, conteudo, caminho }) => {
-    if (!regras.entra(caminho, tipo)) return;
-    const ordem = commits.get(commit)?.ordem ?? 0;
-    const achado = achados.get(conteudo);
-    if (achado === undefined) {
-      achados.set(conteudo, {
-        commit,
-        ultimaEntrada: ordem,
-        ultimoCaminho: caminho,
-        caminhos: new Set([caminho]),
-        noCommitAtual: null,
-      });
-      return;
-    }
-    achado.caminhos.add(caminho);
-    // Dois caminhos no mesmo commit: fica o primeiro.
-    if (ordem > achado.ultimaEntrada) {
-      achado.ultimaEntrada = ordem;
-      achado.ultimoCaminho = caminho;
-    }
-  });
+  const leuMudancas = await chegarAoFim(
+    lerMudancas(mudancas),
+    ({ commit, tipo, conteudo, caminho }) => {
+      if (!regras.entra(caminho, tipo)) return;
+      const ordem = commits.get(commit)?.ordem ?? 0;
+      const achado = achados.get(conteudo);
+      if (achado === undefined) {
+        achados.set(conteudo, {
+          commit,
+          ultimaEntrada: ordem,
+          ultimoCaminho: caminho,
+          caminhos: new Set([caminho]),
+          noCommitAtual: null,
+        });
+        return;
+      }
+      achado.caminhos.add(caminho);
+      // Dois caminhos no mesmo commit: fica o primeiro.
+      if (ordem > achado.ultimaEntrada) {
+        achado.ultimaEntrada = ordem;
+        achado.ultimoCaminho = caminho;
+      }
+    },
+  );
 
   // 3. O que ainda está no commit atual.
-  await percorrer(listarAtual(git), ({ tipo, conteudo, caminho }) => {
+  const leuAtual = await chegarAoFim(listarAtual(git), ({ tipo, conteudo, caminho }) => {
     if (!regras.entra(caminho, tipo)) return;
     const achado = achados.get(conteudo);
     if (achado !== undefined) achado.noCommitAtual ??= caminho;
@@ -421,8 +452,15 @@ export const escolherVersoes = async (git, { ignorar, raso }) => {
   const ausentes = new Set();
   /** @type {Map<string, number>} */
   const tamanhos = new Map();
-  if (achados.size > 0) {
+  const leuArvores = leuMudancas && leuAtual;
+  if (achados.size > 0 || !leuArvores) {
     await percorrer(listarAusentes(git, doStash), (objeto) => void ausentes.add(objeto));
+  }
+  // Num clone parcial podem faltar também as listas de arquivos, e o Git para ao procurar uma.
+  if (!leuArvores) {
+    faltas.add(parcial && ausentes.size > 0 ? "clone-parcial" : "leitura-interrompida");
+  }
+  if (achados.size > 0) {
     const presentes = [...achados.keys()].filter((conteudo) => !ausentes.has(conteudo));
     await percorrer(medir(git, presentes), ([conteudo, tamanho]) => {
       tamanhos.set(conteudo, tamanho);
@@ -459,9 +497,14 @@ export const escolherVersoes = async (git, { ignorar, raso }) => {
     };
     const tamanho = tamanhos.get(conteudo);
     const item = { caminho, posicao: i + 1, versao };
-    if (tamanho === undefined) {
+    if (parcial && ausentes.has(conteudo)) {
       faltas.add("clone-parcial");
       fechados.push({ ...item, motivo: "conteudo-ausente" });
+    } else if (tamanho === undefined) {
+      // Apagado ou ilegível, num repositório que deveria tê-lo.
+      fechados.push({ ...item, motivo: "leitura-interrompida" });
+    } else if (tamanho > MAIOR_VERSAO) {
+      fechados.push({ ...item, motivo: "grande-demais" });
     } else {
       arquivos.push({ ...item, arquivo: criarVersaoDoGit(git, conteudo, tamanho) });
     }

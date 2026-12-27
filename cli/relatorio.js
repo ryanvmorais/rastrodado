@@ -167,7 +167,7 @@ const escreverSemEfeito = (tipos) => {
  * @param {ForaDaAnalise} fora Quanto há de cada coisa.
  * @returns {string[]} A linha, ou nada se nada ficou.
  */
-const escreverFora = ({ ignorados, txt, temporarios, links }) => {
+export const escreverFora = ({ ignorados, txt, temporarios, links }) => {
   const partes = [
     {
       quantos: ignorados.arquivos,

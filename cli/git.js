@@ -10,6 +10,7 @@
 // @ts-check
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { dirname } from "node:path";
 
 /** @import { ChildProcessWithoutNullStreams } from "node:child_process" */
@@ -32,7 +33,7 @@ import { dirname } from "node:path";
  *   Roda uma pergunta e devolve a saída aos poucos. No fim dela, lança a `FalhaDoGit` se o Git
  *   terminou com erro: o que já saiu vale, mas pode faltar algo.
  * @property {(conteudo: string, tamanho: number) => Promise<Uint8Array>} lerConteudo Entrega um
- *   conteúdo inteiro. Só o último pedido fica na memória.
+ *   conteúdo inteiro, ou falha se ele está danificado. Só o último pedido fica na memória.
  * @property {() => Promise<void>} encerrar Fecha o processo que entrega conteúdos e espera
  *   ele sair.
  */
@@ -109,8 +110,12 @@ const reconhecer = (mensagem) => {
  * @param {AmbienteDoGit} ambiente De onde ele roda.
  * @returns {{ processo: ChildProcessWithoutNullStreams, fim: Promise<void> }} O processo e o fim
  *   dele, que falha com a `FalhaDoGit`.
+ * @throws {unknown} O motivo da parada, se o comando já foi interrompido.
  */
 const abrir = (argumentos, { variaveis, sinal }) => {
+  // Depois do Ctrl+C, a análise ainda corre por um instante. Aqui ela para, em vez de seguir com um
+  // histórico que pareceria vazio.
+  sinal.throwIfAborted();
   const processo = spawn("git", [...SEM_MONITOR, ...argumentos], {
     cwd: PASTA_DE_TRABALHO,
     env: prepararVariaveis(variaveis),
@@ -184,14 +189,14 @@ export const perguntarVersao = (ambiente) => juntarSaida(rodar(["version"], "", 
  * @param {readonly string[]} argumentos O que vem depois de `git`.
  * @param {AmbienteDoGit} ambiente De onde ele roda.
  * @returns {{ ler: Git["lerConteudo"], encerrar: Git["encerrar"] }} A leitura, que precisa esperar
- *   a anterior, e o fim do processo.
+ *   a anterior, e o fim do processo. Depois de uma leitura que falhou, só resta encerrá-lo: o resto
+ *   daquela resposta passaria pela seguinte.
  */
 const abrirEntrega = (argumentos, ambiente) => {
   const { processo, fim } = abrir(argumentos, ambiente);
   const pedacos = processo.stdout[Symbol.asyncIterator]();
   /** @type {Uint8Array} */
   let sobra = new Uint8Array();
-  let falhou = false;
 
   /**
    * Pega os próximos bytes da resposta.
@@ -225,29 +230,20 @@ const abrirEntrega = (argumentos, ambiente) => {
 
   return {
     ler: async (conteudo, tamanho) => {
-      if (falhou) throw new FalhaDoGit("outro");
-      try {
-        processo.stdin.write(`${conteudo}\n`);
-        if ((await lerLinha()) !== `${conteudo} blob ${tamanho}`) throw new FalhaDoGit("outro");
-        const bytes = new Uint8Array(tamanho);
-        let lidos = 0;
-        while (lidos < tamanho) {
-          const pedaco = await receber();
-          const cabe = pedaco.subarray(0, tamanho - lidos);
-          bytes.set(cabe, lidos);
-          lidos += cabe.length;
-          sobra = pedaco.subarray(cabe.length);
-        }
-        // A quebra que fecha a resposta.
-        await lerLinha();
-        return bytes;
-      } catch (erro) {
-        // O resto desta resposta passaria pela seguinte. Encerrar o processo não basta: no Windows,
-        // o `git` do PATH pode ser um lançador, e o Git que ele abriu continua a responder.
-        falhou = true;
-        processo.kill();
-        throw erro;
+      processo.stdin.write(`${conteudo}\n`);
+      if ((await lerLinha()) !== `${conteudo} blob ${tamanho}`) throw new FalhaDoGit("outro");
+      const bytes = new Uint8Array(tamanho);
+      let lidos = 0;
+      while (lidos < tamanho) {
+        const pedaco = await receber();
+        const cabe = pedaco.subarray(0, tamanho - lidos);
+        bytes.set(cabe, lidos);
+        lidos += cabe.length;
+        sobra = pedaco.subarray(cabe.length);
       }
+      // A quebra que fecha a resposta.
+      await lerLinha();
+      return bytes;
     },
     encerrar: async () => {
       processo.kill();
@@ -257,6 +253,20 @@ const abrirEntrega = (argumentos, ambiente) => {
     },
   };
 };
+
+/**
+ * Calcula o identificador que o Git dá a um conteúdo.
+ *
+ * @param {Uint8Array} bytes O conteúdo.
+ * @param {string} esperado O identificador que ele deveria ter: o tamanho dele diz qual é a conta,
+ *   porque um repositório pode usar SHA-1 ou SHA-256.
+ * @returns {string} O identificador, em hexadecimal.
+ */
+const identificar = (bytes, esperado) =>
+  createHash(esperado.length === 64 ? "sha256" : "sha1")
+    .update(`blob ${bytes.length}\0`)
+    .update(bytes)
+    .digest("hex");
 
 /**
  * Prende o Git a um repositório. Nenhum processo é aberto aqui.
@@ -271,18 +281,34 @@ export const criarGit = (repositorio, ambiente) => {
   /** @type {{ conteudo: string | null, bytes: Promise<Uint8Array> }} */
   let ultimo = { conteudo: null, bytes: Promise.resolve(new Uint8Array()) };
 
+  /** @type {Git["lerConteudo"]} */
+  const pedir = async (conteudo, tamanho) => {
+    entrega ??= abrirEntrega(["-C", repositorio, "cat-file", "--batch"], ambiente);
+    /** @type {Uint8Array} */
+    let bytes;
+    try {
+      bytes = await entrega.ler(conteudo, tamanho);
+    } catch (erro) {
+      // O Git para num conteúdo danificado. O seguinte abre outro processo.
+      await entrega.encerrar();
+      entrega = null;
+      throw erro;
+    }
+    // O Git entrega sem avisar um conteúdo trocado no disco, com o identificador que foi pedido.
+    if (identificar(bytes, conteudo) !== conteudo) throw new FalhaDoGit("outro");
+    return bytes;
+  };
+
   return {
     perguntar: (argumentos, entrada = "") =>
       rodar(["-C", repositorio, ...argumentos], entrada, ambiente),
     lerConteudo: (conteudo, tamanho) => {
       if (conteudo !== ultimo.conteudo) {
-        entrega ??= abrirEntrega(["-C", repositorio, "cat-file", "--batch"], ambiente);
-        const { ler } = entrega;
         const anterior = ultimo.bytes.then(
           () => {},
           () => {},
         );
-        ultimo = { conteudo, bytes: anterior.then(() => ler(conteudo, tamanho)) };
+        ultimo = { conteudo, bytes: anterior.then(() => pedir(conteudo, tamanho)) };
       }
       return ultimo.bytes;
     },

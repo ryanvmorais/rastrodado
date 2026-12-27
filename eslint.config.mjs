@@ -333,12 +333,14 @@ export default [
           paths: [
             ...IMPORTS_DO_COMANDO,
             { name: "node:child_process", allowImportNames: ["spawn"], message: MSG_PROCESSO },
+            // Só a conta do identificador: o `setEngine` carregaria uma biblioteca.
+            { name: "node:crypto", allowImportNames: ["createHash"], message: MSG_MODULO },
           ],
         },
       ],
       "local/importar-so-de": [
         "error",
-        { raiz: ".", modulos: [...MODULOS_DO_COMANDO, "node:child_process"] },
+        { raiz: ".", modulos: [...MODULOS_DO_COMANDO, "node:child_process", "node:crypto"] },
       ],
     },
   },

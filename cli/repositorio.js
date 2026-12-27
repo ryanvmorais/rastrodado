@@ -61,12 +61,32 @@ const conferirVersao = async (ambiente) => {
 };
 
 /**
+ * Diz se um clone é parcial, isto é, se ficou combinado com a origem que algo podia faltar nele.
+ *
+ * @param {Git} git O Git, preso ao repositório.
+ * @returns {Promise<boolean>} `true` se é. Um conteúdo que falta em outro repositório é um dano.
+ */
+const ehParcial = async (git) => {
+  // As duas marcas que um clone assim pode ter: a de cada origem e a de versões antigas do Git.
+  const marcas = String.raw`^(remote\..*\.partialclonefilter|extensions\.partialclone)$`;
+  try {
+    return (
+      (await juntarSaida(git.perguntar(["config", "--name-only", "--get-regexp", marcas]))) !== ""
+    );
+  } catch (erro) {
+    if (!(erro instanceof FalhaDoGit)) throw erro;
+    // Sem nenhuma, o Git termina com erro.
+    return false;
+  }
+};
+
+/**
  * Abre o repositório indicado.
  *
  * @param {string} caminho O caminho, como foi escrito.
  * @param {AmbienteDoGit & { pasta: string }} ambiente De onde o Git roda, e a pasta atual.
- * @returns {Promise<{ git: Git, raso: boolean } | { erro: string }>} O Git preso a ele e se é um
- *   clone raso, ou a mensagem para a pessoa, sem a quebra do fim.
+ * @returns {Promise<{ git: Git, raso: boolean, parcial: boolean } | { erro: string }>} O Git preso
+ *   a ele e se é um clone raso ou parcial, ou a mensagem para a pessoa, sem a quebra do fim.
  */
 export const conferirRepositorio = async (caminho, { pasta, ...ambiente }) => {
   const escrito = escreverCaminho(caminho);
@@ -111,5 +131,5 @@ export const conferirRepositorio = async (caminho, { pasta, ...ambiente }) => {
       erro: `${escrito} está dentro de um repositório, mas não é a raiz dele. Indique a raiz: o histórico é analisado inteiro.`,
     };
   }
-  return { git, raso: raso === "true" };
+  return { git, raso: raso === "true", parcial: await ehParcial(git) };
 };

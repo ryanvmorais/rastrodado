@@ -54,13 +54,13 @@ Parte 1a:
 
 Parte 1b:
 
-- [ ] `cli/historico.js`, `cli/repositorio.js` e `cli/relatorio-do-historico.js`: o clone raso, o clone parcial, o Git que para na listagem, o conteúdo que falta, o limite de 256 MB, o conteúdo danificado e o Git LFS, cada um com a sua frase. O total vira um "pelo menos". — RF-04, RF-07, ADR-5, ADR-8
-- [ ] `cli/git.js`: um processo novo depois de um conteúdo danificado, para as versões seguintes serem lidas. — RF-04, ADR-6
-- [ ] `cli/executar.js`: o andamento, com a procura e depois a contagem das versões. — RF-10
-- [ ] `test/cli/historico.test.js`: cada falta termina em `2`, com a frase dela, também com um achado; as outras versões são analisadas. O conteúdo é trocado, cortado e apagado, e o limite é reduzido no teste. O controle é o mesmo repositório inteiro. — RF-04, RF-09
-- [ ] `test/cli/historico.test.js`: o repositório sem commits e o sem planilhas, cada um com a sua frase e `0`; o sem planilhas num clone raso, com `2`. — RF-03, RF-04
-- [ ] `test/cli/processo.test.js`: o Ctrl+C e a saída fechada no meio de uma análise do histórico, com o código certo e nenhum `git` do comando ainda a rodar. O que não vale no Windows é pulado, com o motivo escrito. — RF-10
-- [ ] Portão da parte 1b.
+- [x] `cli/historico.js`, `cli/repositorio.js` e `cli/relatorio-do-historico.js`: o clone raso, o clone parcial, o Git que para na listagem, o conteúdo que falta, o limite de 256 MB, o conteúdo danificado e o Git LFS, cada um com a sua frase. O total vira um "pelo menos". — RF-04, RF-07, ADR-5, ADR-8
+- [x] `cli/git.js`: a conferência do conteúdo pelo identificador, que o Git não faz, e um processo novo depois de um conteúdo danificado, para as versões seguintes serem lidas. — RF-04, ADR-6
+- [x] `cli/executar.js`: o andamento, com a procura e depois a contagem das versões. — RF-10
+- [x] `test/cli/historico.test.js`: cada falta termina em `2`, com a frase dela, também com um achado; as outras versões são analisadas. O conteúdo é trocado, cortado e apagado, e o tamanho da versão acima do limite é o que um Git de teste responde. O controle é o mesmo repositório inteiro. — RF-04, RF-09
+- [x] `test/cli/historico.test.js`: o repositório sem commits e o sem planilhas, cada um com a sua frase e `0`; o sem planilhas num clone raso, com `2`. — RF-03, RF-04
+- [x] `test/cli/processo.test.js`: o Ctrl+C e a saída fechada no meio de uma análise do histórico, com o código certo e nenhum `git` do comando ainda a rodar. O que não vale no Windows é pulado, com o motivo escrito. — RF-10
+- [x] Portão da parte 1b. — 2026-12-26: 2626 passaram e 8 foram pulados no Windows; Prettier, ESLint e `tsc` limpos. O Ctrl+C e a saída fechada, vistos também no Linux.
 
 ## Etapa 2 — O resultado por planilha
 

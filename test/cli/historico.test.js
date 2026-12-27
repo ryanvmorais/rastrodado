@@ -9,10 +9,11 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
+import { deflateSync, inflateSync } from "node:zlib";
 
 import { montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
 import { guardarNoStash, montarHistorico, plantarGit } from "../ajudas/montar-historico.js";
@@ -37,8 +38,6 @@ const CPFS = montarCpfs(9).map(pontuarCpf);
 const comPessoas = (quantas) => `CPF\n${CPFS.slice(0, quantas).join("\n")}\n`;
 
 const LIMPO = "Produto;Preço\nLápis;3,90\nCaneta;4,50\n";
-const INCOMPLETO =
-  "O histórico está incompleto: faltam commits ou arquivos neste clone, ou o Git parou antes do fim.";
 const PROCURADO = [
   "Procurados: CPF, CNPJ, e-mail e telefone.",
   "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
@@ -629,6 +628,15 @@ describe("--historico: o que entra na análise", () => {
     assert.deepEqual(listarVersoes(saida), [esperar(historico, "dados/a.csv", 0, ANTIGA, 1)]);
   });
 
+  it("só com planilhas ignoradas, a saída não diz que não há nenhuma", async (t) => {
+    const historico = montarHistorico(t, [{ arquivos: { "a.csv": comPessoas(1) } }]);
+    assert.deepEqual(await analisar(historico, ["--ignorar", "a.csv"]), {
+      codigo: 0,
+      saida: "Nada foi analisado.\nFora da análise: 1 arquivo ignorado.\n",
+      erro: "",
+    });
+  });
+
   for (const { caso, commits, esperado } of [
     {
       caso: "sem nenhum commit",
@@ -655,16 +663,42 @@ describe("--historico: o que entra na análise", () => {
 // O QUE FALTA (RF-04)
 // ---------------------------------------------------------------------------
 
-describe("--historico: um histórico incompleto termina em 2", () => {
+const RASO =
+  "O histórico está incompleto: este clone é raso, e faltam os commits mais antigos. Baixe-os com git fetch --unshallow e analise de novo.";
+const PARCIAL =
+  "O histórico está incompleto: este clone é parcial, e falta o conteúdo de alguns arquivos. Clone o repositório de novo, sem --filter, e analise o clone novo.";
+const PAROU =
+  "O histórico está incompleto: o Git parou antes do fim. Confira o repositório com git fsck.";
+const AUSENTE = "Não foi lida. O conteúdo não está neste clone.";
+const DANIFICADA =
+  "Não foi lida. O Git não conseguiu entregar o conteúdo até o fim. Confira o repositório com git fsck.";
+const GRANDE =
+  "Não foi lida. Ela passa de 256 MB, o limite para uma versão do histórico. Copie-a para um arquivo com git show e analise o arquivo.";
+
+/**
+ * Lista as versões não lidas.
+ *
+ * @param {string} saida A saída padrão.
+ * @returns {string[]} O caminho e a frase de cada uma, na ordem da saída.
+ */
+const listarNaoLidas = (saida) => {
+  const linhas = saida.split("\n");
+  return linhas.flatMap((linha, i) =>
+    linha.startsWith("Não foi lida.") ? [`${linhas[i - 2]} | ${linha}`] : [],
+  );
+};
+
+describe("--historico: o clone em que falta algo termina em 2", () => {
   /**
    * Monta um repositório e um clone dele.
    *
    * @param {TestContext} t O contexto do teste.
    * @param {readonly string[]} opcoes As do `git clone`.
+   * @param {readonly Commit[]} [commits=COM_UMA_APAGADA] Os commits do original.
    * @returns {{ inteiro: Historico, clone: Historico }} Os dois.
    */
-  const clonar = (t, opcoes) => {
-    const inteiro = montarHistorico(t, COM_UMA_APAGADA);
+  const clonar = (t, opcoes, commits = COM_UMA_APAGADA) => {
+    const inteiro = montarHistorico(t, commits);
     inteiro.git("config", "uploadpack.allowFilter", "true");
     const pasta = join(dirname(inteiro.pasta), "clone");
     const origem = pathToFileURL(inteiro.pasta).href;
@@ -672,42 +706,388 @@ describe("--historico: um histórico incompleto termina em 2", () => {
     return { inteiro, clone: { ...inteiro, pasta } };
   };
 
+  /**
+   * Traz um conteúdo para um clone parcial, pedindo-o ao Git.
+   *
+   * @param {Historico} clone O clone.
+   * @param {string} caminho Onde ele está, com o commit antes, como em "main:a.csv".
+   */
+  const baixar = ({ pasta }, caminho) =>
+    void execFileSync("git", ["cat-file", "blob", caminho], { cwd: pasta, env: ambienteLimpo() });
+
   it("controle: o clone inteiro termina como o original", async (t) => {
     const { inteiro, clone } = clonar(t, []);
     const certo = await analisar(inteiro);
     assert.equal(certo.codigo, 1);
-    assert.ok(!certo.saida.includes(INCOMPLETO));
+    assert.ok(!certo.saida.includes("incompleto"));
     assert.deepEqual(await analisar(clone), certo);
   });
 
-  it("o clone raso, em que a planilha apagada nem aparece", async (t) => {
+  it("o raso, em que a planilha apagada nem aparece", async (t) => {
     const { codigo, saida, erro } = await analisar(clonar(t, ["--depth=1"]).clone);
     assert.deepEqual([codigo, erro], [2, ""]);
     assert.equal(
       saida,
-      [INCOMPLETO, "", "1 planilha, sem nenhum dos dados procurados.", ...PROCURADO, ""].join("\n"),
+      [RASO, "", "1 planilha, sem nenhum dos dados procurados.", ...PROCURADO, ""].join("\n"),
     );
   });
 
-  for (const filtro of ["blob:none", "tree:0"]) {
-    it(`o clone parcial, com ${filtro}`, async (t) => {
-      const { codigo, saida, erro } = await analisar(clonar(t, [`--filter=${filtro}`]).clone);
+  it("o raso com um achado: o código continua 2", async (t) => {
+    const { clone } = clonar(
+      t,
+      ["--depth=1"],
+      [
+        { arquivos: { "a.csv": comPessoas(3) } },
+        { arquivos: { "a.csv": comPessoas(1), "b.csv": comPessoas(2) } },
+      ],
+    );
+    const { codigo, saida } = await analisar(clone);
+    assert.equal(codigo, 2);
+    assert.equal(listarVersoes(saida).length, 2);
+    assert.ok(saida.includes(`\n${RASO}\n\nPelo menos 2 pessoas,`));
+  });
+
+  it("o raso em que não sobrou nenhuma planilha", async (t) => {
+    const { clone } = clonar(
+      t,
+      ["--depth=1"],
+      [{ arquivos: { "a.csv": comPessoas(1), "leia.md": "x" } }, { arquivos: { "a.csv": null } }],
+    );
+    assert.deepEqual(await analisar(clone), {
+      codigo: 2,
+      saida: `Nada foi analisado.\n${RASO}\n`,
+      erro: "",
+    });
+  });
+
+  it("o parcial sem nenhum conteúdo: cada versão sai como não lida", async (t) => {
+    const { inteiro, clone } = clonar(t, ["--filter=blob:none"]);
+    const curto = inteiro.commits[0]?.slice(0, 7);
+    assert.deepEqual(await analisar(clone), {
+      codigo: 2,
+      saida: [
+        "dados/a.csv",
+        `Versão de 05/01/2026, commit ${curto}, só no histórico.`,
+        AUSENTE,
+        "",
+        "estoque.csv",
+        `Versão de 05/01/2026, commit ${curto}, ainda no commit atual.`,
+        AUSENTE,
+        "",
+        "Nada foi analisado.",
+        PARCIAL,
+        "",
+      ].join("\n"),
+      erro: "",
+    });
+  });
+
+  it("o parcial sem as listas de arquivos, em que o Git para: a frase é a do clone", async (t) => {
+    assert.deepEqual(await analisar(clonar(t, ["--filter=tree:0"]).clone), {
+      codigo: 2,
+      saida: `Nada foi analisado.\n${PARCIAL}\n`,
+      erro: "",
+    });
+  });
+
+  it("o parcial em que falta só uma: o resto é analisado, e cada uma sai no lugar dela", async (t) => {
+    const { inteiro, clone } = clonar(
+      t,
+      ["--filter=blob:none"],
+      [
+        {
+          arquivos: {
+            "a.csv": comPessoas(1),
+            "b.csv": comPessoas(2),
+            "c.csv": comPessoas(3),
+            "d.csv": comPessoas(4),
+          },
+        },
+      ],
+    );
+    baixar(clone, "HEAD:a.csv");
+    baixar(clone, "HEAD:c.csv");
+
+    const { codigo, saida, erro } = await analisar(clone);
+
+    assert.deepEqual([codigo, erro], [2, ""]);
+    assert.deepEqual(listarVersoes(saida), [
+      esperar(inteiro, "a.csv", 0, ATUAL, 1),
+      `b.csv | Versão de 05/01/2026, commit ${inteiro.commits[0]?.slice(0, 7)}, ${ATUAL} | undefined`,
+      esperar(inteiro, "c.csv", 0, ATUAL, 3),
+      `d.csv | Versão de 05/01/2026, commit ${inteiro.commits[0]?.slice(0, 7)}, ${ATUAL} | undefined`,
+    ]);
+    assert.deepEqual(listarNaoLidas(saida), [`b.csv | ${AUSENTE}`, `d.csv | ${AUSENTE}`]);
+    assert.ok(saida.includes(`\n\n${PARCIAL}\n\nPelo menos 3 pessoas,`));
+  });
+
+  it("controle: o parcial em que só falta o que não é planilha está completo", async (t) => {
+    const { clone } = clonar(
+      t,
+      ["--filter=blob:none"],
+      [{ arquivos: { "a.csv": comPessoas(1), "leia.md": "um texto" } }],
+    );
+    baixar(clone, "HEAD:a.csv");
+    const { codigo, saida } = await analisar(clone);
+    assert.equal(codigo, 1);
+    assert.ok(!saida.includes("incompleto"));
+  });
+
+  it("o raso e parcial ao mesmo tempo: as duas frases", async (t) => {
+    const { clone } = clonar(t, ["--depth=1", "--filter=blob:none"]);
+    const { codigo, saida } = await analisar(clone);
+    assert.equal(codigo, 2);
+    assert.ok(saida.endsWith(`\nNada foi analisado.\n${RASO}\n${PARCIAL}\n`));
+  });
+});
+
+describe("--historico: o conteúdo que o Git não entrega termina em 2", () => {
+  /** @type {Commit[]} */
+  const TRES = [
+    {
+      arquivos: {
+        "a.csv": comPessoas(1),
+        // Passa do que o Git entrega de uma vez: cortado, ele para no meio da resposta.
+        "b.csv": comPessoas(2) + Array.from({ length: 200_000 }, (_, i) => `${i * i}\n`).join(""),
+        "c.csv": comPessoas(3),
+      },
+    },
+  ];
+
+  /**
+   * Acha o arquivo em que o Git guarda um conteúdo.
+   *
+   * @param {Historico} historico O repositório.
+   * @param {string} caminho O caminho da planilha, no commit atual.
+   * @returns {string} O endereço dele.
+   */
+  const acharObjeto = ({ pasta, git }, caminho) => {
+    const conteudo = git("rev-parse", `main:${caminho}`).trim();
+    return join(pasta, ".git", "objects", conteudo.slice(0, 2), conteudo.slice(2));
+  };
+
+  it("controle: o mesmo repositório, inteiro", async (t) => {
+    const { codigo, saida } = await analisar(montarHistorico(t, TRES));
+    assert.equal(codigo, 1);
+    assert.deepEqual(listarNaoLidas(saida), []);
+    assert.ok(saida.includes("\n\n3 pessoas, contadas"));
+  });
+
+  for (const { caso, danificar } of [
+    {
+      // O Git o entrega sem reclamar. Sem a conferência, a planilha passaria por limpa.
+      caso: "trocado por outro",
+      danificar: () => deflateSync(`blob ${Buffer.byteLength(LIMPO)}\0${LIMPO}`),
+    },
+    {
+      caso: "trocado por outro do mesmo tamanho",
+      danificar: (/** @type {Buffer} */ objeto) => {
+        const claro = inflateSync(objeto);
+        claro.write("X", claro.length - 2);
+        return deflateSync(claro);
+      },
+    },
+    {
+      caso: "cortado",
+      danificar: (/** @type {Buffer} */ objeto) => objeto.subarray(0, objeto.length / 2),
+    },
+    { caso: "ilegível", danificar: () => Buffer.from("lixo") },
+    { caso: "apagado", danificar: () => null },
+  ]) {
+    it(`${caso}: a versão sai como danificada, e as outras são analisadas`, async (t) => {
+      const historico = montarHistorico(t, TRES);
+      const endereco = acharObjeto(historico, "b.csv");
+      const danificado = danificar(readFileSync(endereco));
+      // O Git o grava só para leitura.
+      rmSync(endereco, { force: true });
+      if (danificado !== null) writeFileSync(endereco, danificado);
+
+      const { codigo, saida, erro } = await analisar(historico);
+
       assert.deepEqual([codigo, erro], [2, ""]);
-      assert.equal(saida, `Nada foi analisado.\n${INCOMPLETO}\n`);
+      assert.deepEqual(listarNaoLidas(saida), [`b.csv | ${DANIFICADA}`]);
+      const vistas = listarVersoes(saida);
+      assert.deepEqual(
+        [vistas[0], vistas[2]],
+        [esperar(historico, "a.csv", 0, ATUAL, 1), esperar(historico, "c.csv", 0, ATUAL, 3)],
+      );
+      assert.ok(saida.includes("\n\nPelo menos 3 pessoas,"));
+      // Nada falta no histórico: a frase de um clone mandaria fazer o que não resolve.
+      assert.ok(!saida.includes("incompleto"));
     });
   }
 
-  it("o clone parcial em que falta só uma: o resto é analisado, e a conta é um pelo menos", async (t) => {
-    const { inteiro, clone } = clonar(t, ["--filter=blob:none"]);
-    // Pedir o conteúdo o traz para o clone.
-    const env = ambienteLimpo();
-    const atual = inteiro.git("rev-parse", `${inteiro.commits[0]}:dados/a.csv`).trim();
-    execFileSync("git", ["cat-file", "blob", atual], { cwd: clone.pasta, env });
-
-    const { codigo, saida } = await analisar(clone);
-
+  it("sem nenhuma que possa ser lida, a saída não diz que não há planilhas", async (t) => {
+    const historico = montarHistorico(t, [{ arquivos: { "a.csv": comPessoas(1) } }]);
+    rmSync(acharObjeto(historico, "a.csv"), { force: true });
+    const { codigo, saida } = await analisar(historico);
     assert.equal(codigo, 2);
-    assert.deepEqual(listarVersoes(saida), [esperar(inteiro, "dados/a.csv", 0, ANTIGA, 1)]);
-    assert.ok(saida.includes(`\n${INCOMPLETO}\n\nPelo menos 1 pessoa,`));
+    assert.ok(saida.endsWith(`\n${DANIFICADA}\n\nNada foi analisado.\n`));
+  });
+
+  it("a referência do Git LFS: a frase não manda baixar a planilha de agora", async (t) => {
+    const historico = montarHistorico(t, [
+      {
+        arquivos: {
+          "a.csv": comPessoas(1),
+          "b.csv": `version https://git-lfs.github.com/spec/v1\noid sha256:${"0".repeat(64)}\nsize 1\n`,
+        },
+      },
+    ]);
+    const { codigo, saida } = await analisar(historico);
+    assert.equal(codigo, 2);
+    assert.deepEqual(listarNaoLidas(saida), [
+      "b.csv | Não foi lida. O histórico só tem a referência do Git LFS, e não a planilha.",
+    ]);
+    assert.ok(!saida.includes("incompleto"));
+  });
+
+  for (const { tamanho, frase } of [
+    { tamanho: 256 * 1024 * 1024 + 1, frase: GRANDE },
+    // No limite, ela é pedida. O tamanho não confere, e a frase é a de um dano.
+    { tamanho: 256 * 1024 * 1024, frase: DANIFICADA },
+  ]) {
+    it(`uma versão de ${tamanho} bytes: ${frase === GRANDE ? "não é" : "é"} pedida ao Git`, async (t) => {
+      const historico = montarHistorico(t, TRES);
+      // Só o tamanho é de mentira: um conteúdo destes encheria a memória da máquina do teste.
+      const tamanhos = Object.fromEntries(
+        ["a.csv", "b.csv", "c.csv"].map((nome) => [
+          historico.git("rev-parse", `main:${nome}`).trim(),
+          nome === "b.csv" ? tamanho : Number(historico.git("cat-file", "-s", `main:${nome}`)),
+        ]),
+      );
+      const variaveis = plantarGit(
+        t,
+        `if (!argumentos.includes("--batch-check")) chamarOVerdadeiro();
+        const tamanhos = ${JSON.stringify(tamanhos)};
+        const pedidos = require("node:fs").readFileSync(0, "utf8").trim().split("\\n");
+        process.stdout.write(pedidos.map((um) => um + " blob " + tamanhos[um] + "\\n").join(""));
+        process.exit(0);`,
+      );
+
+      const { codigo, saida } = await analisar(historico, [], { variaveis });
+
+      assert.equal(codigo, 2);
+      assert.deepEqual(listarNaoLidas(saida), [`b.csv | ${frase}`]);
+      assert.ok(saida.includes("\n\nPelo menos 3 pessoas,"));
+    });
+  }
+});
+
+describe("--historico: o Git que para no meio termina em 2", () => {
+  /**
+   * Analisa com um Git que faz tudo e, numa das perguntas, termina com erro.
+   *
+   * @param {TestContext} t O contexto do teste.
+   * @param {Historico} historico O repositório.
+   * @param {string} qual O argumento que só essa pergunta tem.
+   * @returns {Promise<Resultado>} O que o comando escreveu e o código.
+   */
+  const analisarComFalha = (t, historico, qual) =>
+    analisar(historico, [], {
+      variaveis: plantarGit(
+        t,
+        `chamarOVerdadeiro({}, argumentos.includes(${JSON.stringify(qual)}) ? 1 : undefined);`,
+      ),
+    });
+
+  for (const qual of ["for-each-ref", "--date-order", "diff-tree", "ls-tree", "--batch-check"]) {
+    it(`em ${qual}: o que já veio é analisado, e o total é um pelo menos`, async (t) => {
+      const historico = montarHistorico(t, [
+        { arquivos: { "a.csv": comPessoas(1), "b.csv": comPessoas(2) } },
+      ]);
+      const { codigo, saida, erro } = await analisarComFalha(t, historico, qual);
+      assert.deepEqual([codigo, erro], [2, ""]);
+      assert.equal(listarVersoes(saida).length, 2);
+      assert.ok(saida.includes(`\n\n${PAROU}\n\nPelo menos 2 pessoas,`));
+    });
+  }
+
+  it("sem nenhuma planilha até ali, a saída não diz que não há nenhuma", async (t) => {
+    const historico = montarHistorico(t, [{ arquivos: { "leia.md": "x" } }]);
+    assert.deepEqual(await analisarComFalha(t, historico, "diff-tree"), {
+      codigo: 2,
+      saida: `Nada foi analisado.\n${PAROU}\n`,
+      erro: "",
+    });
+  });
+
+  it("com uma lista de arquivos apagada, num repositório que não é um clone parcial", async (t) => {
+    const historico = montarHistorico(t, COM_UMA_APAGADA);
+    const arvore = historico.git("rev-parse", "main~1:dados").trim();
+    rmSync(join(historico.pasta, ".git", "objects", arvore.slice(0, 2), arvore.slice(2)), {
+      force: true,
+    });
+    const { codigo, saida } = await analisar(historico);
+    assert.equal(codigo, 2);
+    assert.ok(saida.includes(PAROU));
+    assert.ok(!saida.includes("parcial"));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// O ANDAMENTO E A PARADA (RF-10)
+// ---------------------------------------------------------------------------
+
+describe("--historico: o andamento", () => {
+  /**
+   * Monta a sequência que apaga uma linha do terminal.
+   *
+   * @param {string} linha A linha.
+   * @returns {string} Os espaços por cima dela.
+   */
+  const apagar = (linha) => `\r${" ".repeat(linha.length)}\r`;
+
+  const PROCURANDO = "Procurando as planilhas no histórico…";
+
+  it("num terminal, diz que procura e, depois, a versão da vez e de quantas", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "a.csv": comPessoas(1) } },
+      { arquivos: { "a.csv": LIMPO } },
+    ]);
+    /** @type {string[]} */
+    const escritos = [];
+
+    const { codigo } = await analisar(historico, ["--ignorar", "nada"], {
+      terminal: true,
+      saida: (texto) => void escritos.push(`saída: ${texto.split("\n")[0]}`),
+      erro: (texto) => void escritos.push(texto),
+    });
+
+    assert.equal(codigo, 1);
+    assert.deepEqual(escritos, [
+      `\r${PROCURANDO}`,
+      apagar(PROCURANDO),
+      "Nenhum arquivo casou com --ignorar nada. Confira se ele está escrito certo.\n",
+      "\rAnalisando a versão 1 de 2…",
+      "\rAnalisando a versão 2 de 2…",
+      apagar("Analisando a versão 2 de 2…"),
+      "saída: a.csv",
+      "saída: 1 pessoa, contada pelos CPFs diferentes.",
+    ]);
+  });
+
+  it("some antes da frase de um erro inesperado", async (t) => {
+    const parada = new AbortController();
+    let escrito = "";
+    const { codigo } = await analisar(montarHistorico(t, COM_UMA_APAGADA), [], {
+      terminal: true,
+      sinal: parada.signal,
+      erro: (texto) => {
+        escrito += texto;
+        // A procura não tem como seguir, e a falha não é uma do Git.
+        if (texto.includes(PROCURANDO)) parada.abort();
+      },
+    });
+    assert.equal(codigo, 2);
+    assert.equal(
+      escrito,
+      `\r${PROCURANDO}${apagar(PROCURANDO)}O comando teve um erro e parou. O resultado está incompleto.\n`,
+    );
+  });
+
+  it("some também quando não há nada para analisar", async (t) => {
+    const { erro } = await analisar(montarHistorico(t), [], { terminal: true });
+    assert.equal(erro, `\r${PROCURANDO}${apagar(PROCURANDO)}`);
   });
 });

@@ -17,11 +17,7 @@ import { escreverDocumento } from "./documento.js";
 import { escolherArquivos } from "./escolher.js";
 import { escolherVersoes } from "./historico.js";
 import { lerOpcoes } from "./opcoes.js";
-import {
-  escreverFimDoHistorico,
-  escreverNadaNoHistorico,
-  escreverVersao,
-} from "./relatorio-do-historico.js";
+import { criarRelatorioDoHistorico, PROCURANDO } from "./relatorio-do-historico.js";
 import { escreverFim, escreverNada, escreverNaoAberto, escreverPlanilha } from "./relatorio.js";
 import { conferirRepositorio } from "./repositorio.js";
 
@@ -53,26 +49,25 @@ const ERRO_INESPERADO = "O comando teve um erro e parou. O resultado está incom
  * O que muda na saída conforme a origem das planilhas e o formato pedido.
  *
  * @typedef {object} Relatorio
+ * @property {(posicao: number, total: number) => string} andamento A linha que diz qual planilha
+ *   está sendo analisada e de quantas.
  * @property {() => string[]} nada As linhas de quando não há nada para analisar.
  * @property {(item: ItemDeArquivo) => string[]} item As de cada planilha, quando ela fica pronta.
  * @property {(itens: readonly ItemDeArquivo[], conjunto: ItemConjunto) => string[]} fim As do fim.
  */
 
 /**
- * Prepara a linha que diz qual arquivo está sendo analisado. Ela se reescreve no mesmo lugar.
+ * Prepara a linha que diz o que o comando está fazendo. Ela se reescreve no mesmo lugar.
  *
  * @param {Ambiente} ambiente Onde ela aparece.
- * @param {number} total Quantos arquivos há.
- * @returns {{ mostrar: (posicao: number) => void, apagar: () => void }} Fora de um terminal, as
- *   duas não fazem nada.
+ * @returns {{ mostrar: (linha: string) => void, apagar: () => void }} Fora de um terminal, as duas
+ *   não fazem nada. Uma linha mais curta que a anterior não a cobre: apague-a antes.
  */
-const criarAndamento = ({ erro, terminal }, total) => {
+const criarAndamento = ({ erro, terminal }) => {
   let largura = 0;
   return {
-    mostrar: (posicao) => {
+    mostrar: (linha) => {
       if (!terminal) return;
-      const linha = `Analisando ${escreverNumero(posicao)} de ${escreverNumero(total)}…`;
-      // A posição só cresce: a linha nova cobre sempre a anterior.
       erro(`\r${linha}`);
       largura = linha.length;
     },
@@ -150,9 +145,12 @@ const analisar = async (arquivos, faltaram, tipos, relatorio, ambiente) => {
     return decidirCodigo(itens, faltaram, tipos);
   }
 
-  const andamento = criarAndamento(ambiente, arquivos.length);
+  const andamento = criarAndamento(ambiente);
+  /** Mostra a planilha da vez. A posição só cresce: a linha nova cobre sempre a anterior. */
+  const mostrarAVez = () =>
+    andamento.mostrar(relatorio.andamento(itens.length + 1, arquivos.length));
   try {
-    andamento.mostrar(1);
+    mostrarAVez();
     for await (const item of analisarPlanilhas(arquivos)) {
       /** @type {string[]} */
       let linhas;
@@ -164,7 +162,7 @@ const analisar = async (arquivos, faltaram, tipos, relatorio, ambiente) => {
       }
       if (linhas.length > 0) andamento.apagar();
       escrever(linhas);
-      if (itens.length < arquivos.length) andamento.mostrar(itens.length + 1);
+      if (itens.length < arquivos.length) mostrarAVez();
     }
   } finally {
     // Também numa falha: a mensagem dela sairia no fim desta linha.
@@ -189,8 +187,12 @@ const analisarCaminhos = async ({ caminhos, json, ignorar, tipos }, ambiente) =>
   }
   avisarSemUso(escolha.semUso, ambiente);
 
+  /** @type {Relatorio["andamento"]} */
+  const andamento = (vez, quantas) =>
+    `Analisando ${escreverNumero(vez)} de ${escreverNumero(quantas)}…`;
   /** @type {Relatorio} */
   const emTexto = {
+    andamento,
     nada: () => escreverNada(caminhos, escolha),
     item: (item) => {
       const { caminho = "", posicao = 1 } = arquivos[item.arquivo - 1] ?? {};
@@ -200,6 +202,7 @@ const analisarCaminhos = async ({ caminhos, json, ignorar, tipos }, ambiente) =>
   };
   /** @type {Relatorio} */
   const emJson = {
+    andamento,
     nada: () => [escreverDocumento([], null, escolha, tipos)],
     // Sai de uma vez, no fim: interrompido, não deixa metade de um documento.
     item: () => [],
@@ -227,30 +230,25 @@ const analisarHistorico = async ({ caminhos, ignorar, tipos }, ambiente) => {
     ambiente.erro(`${repositorio.erro}\n`);
     return 2;
   }
-  const { git, raso } = repositorio;
+  const { git, raso, parcial } = repositorio;
+  const andamento = criarAndamento(ambiente);
   try {
-    const escolha = await escolherVersoes(git, { ignorar, raso });
-    const { arquivos, fechados, faltas } = escolha;
+    andamento.mostrar(PROCURANDO);
+    const escolha = await escolherVersoes(git, { ignorar, raso, parcial });
+    andamento.apagar();
     avisarSemUso(escolha.semUso, ambiente);
-    /** @type {Relatorio} */
-    const relatorio = {
-      nada: () => escreverNadaNoHistorico(escolha),
-      item: (item) => {
-        const versao = arquivos[item.arquivo - 1]?.versao;
-        return versao === undefined ? [] : escreverVersao(versao, item);
-      },
-      fim: (itens, conjunto) => escreverFimDoHistorico(itens, conjunto, escolha, tipos),
-    };
     return await analisar(
-      arquivos.map(({ arquivo }) => arquivo),
+      escolha.arquivos.map(({ arquivo }) => arquivo),
       // Um histórico incompleto vale como um caminho que não abriu: o código é o mesmo.
-      fechados.length + faltas.length,
+      escolha.fechados.length + escolha.faltas.length,
       tipos,
-      relatorio,
+      criarRelatorioDoHistorico(escolha, tipos),
       ambiente,
     );
   } finally {
-    // Também numa falha: com um processo aberto, o comando não terminaria.
+    // Também numa falha: a mensagem dela sairia no fim da linha, e, com um processo aberto, o
+    // comando não terminaria.
+    andamento.apagar();
     await git.encerrar();
   }
 };
