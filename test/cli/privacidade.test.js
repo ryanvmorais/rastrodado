@@ -257,6 +257,11 @@ describe("escreverCaminho", () => {
       escrito: "[nome omitido]",
     },
     {
+      caso: "com um CNPJ que tem a meia-risca no lugar do hífen e a barra que separa as pastas",
+      caminho: `lojas/${CNPJ.replace("-", "\u{2013}")}.csv`,
+      escrito: "lojas/[nome omitido]/[nome omitido]",
+    },
+    {
       caso: "com sequências que mudam a cor, apagam a tela e voltam a linha",
       caminho: "a\u{1B}[31m\u{1B}[2J\r\u{9B}0m.csv",
       escrito: "a[31m[2J 0m.csv",
