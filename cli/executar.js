@@ -16,6 +16,7 @@ import { decidirCodigo } from "./codigo.js";
 import { escreverDocumento } from "./documento.js";
 import { escolherArquivos } from "./escolher.js";
 import { escolherVersoes } from "./historico.js";
+import { desfazerMarcas } from "./marcas-de-ci.js";
 import { lerOpcoes } from "./opcoes.js";
 import { criarRelatorioDoHistorico, PROCURANDO } from "./relatorio-do-historico.js";
 import { escreverFim, escreverNada, escreverNaoAberto, escreverPlanilha } from "./relatorio.js";
@@ -302,7 +303,12 @@ const atender = async (argumentos, ambiente) => {
  */
 export const executar = async (argumentos, ambiente) => {
   try {
-    return await atender(argumentos, ambiente);
+    return await atender(argumentos, {
+      ...ambiente,
+      // Só aqui, para nenhum texto novo sair sem passar por isto.
+      saida: (texto) => ambiente.saida(desfazerMarcas(texto)),
+      erro: (texto) => ambiente.erro(desfazerMarcas(texto)),
+    });
   } catch {
     ambiente.erro(`${ERRO_INESPERADO}\n`);
     return 2;
