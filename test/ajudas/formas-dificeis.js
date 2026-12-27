@@ -8,7 +8,7 @@
 
 // @ts-check
 
-import { montarCpfs } from "./montar-documentos.js";
+import { montarCpfs, pontuarCpf } from "./montar-documentos.js";
 
 const [CPF = ""] = montarCpfs(1);
 
@@ -34,4 +34,8 @@ export const FORMAS_DIFICEIS = [
   { forma: "DDDs sem número", pedaco: "(11)" },
   { forma: "códigos de país", pedaco: "+55" },
   { forma: "só espaços no meio", pedaco: " " },
+  { forma: "números com a meia-risca", pedaco: "1\u{2013}" },
+  { forma: "CPFs com o hífen entre espaços", pedaco: `${pontuarCpf(CPF).replace("-", " - ")},` },
+  { forma: "marcas fora da ordem do Unicode", pedaco: "\u{301}\u{323}" },
+  { forma: "um caractere que o Unicode expande", pedaco: "\u{FDFA}" },
 ];
