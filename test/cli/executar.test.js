@@ -929,6 +929,7 @@ describe("o comando: ajuda e versão", () => {
       // As partes que o RF-13 pede, cada uma por uma linha dela.
       for (const linha of [
         "Uso: rastrodado [opções] <arquivo ou pasta>...",
+        "     rastrodado --historico [opções] <repositório>",
         "são só contados; indique cada um pelo nome para lê-lo. Também são só contados os arquivos ~$ que o",
         "Excel cria com uma planilha aberta. As pastas .git e node_modules ficam de fora.",
         "Nomes, endereços, datas de nascimento e outros dados não são procurados.",
@@ -936,14 +937,22 @@ describe("o comando: ajuda e versão", () => {
         '  "testes/"       terminado em barra, a pasta inteira, em qualquer lugar',
         "                       cpf-mascarado, cnpj, email e telefone",
         "  --json               escreve o resultado em JSON, para outro programa ler",
+        "  --historico          analisa os commits de um repositório do Git, e não os arquivos da pasta",
         "  --ajuda, --help      mostra esta ajuda",
         "  --versao, --version  mostra a versão",
+        "ou, com --historico, da raiz do repositório:",
+        "  São analisadas todas as versões de planilha das branches, das tags e do stash, também as que",
+        "  foram apagadas ou alteradas. O mesmo conteúdo, em vários commits, conta uma vez.",
+        "  Ficam de fora o que não entrou em nenhum commit, o que só o reflog alcança e os submódulos.",
+        "  Se falta uma parte dele, como num clone raso, o resto é analisado, e o código é 2.",
+        "  É preciso o Git 2.39 ou mais novo.",
         "  0    tudo foi lido, e nada do que foi procurado apareceu",
         "  1    tudo foi lido, e há pelo menos um achado",
         "  2    algo não foi lido por inteiro, ou o comando foi usado errado ou falhou",
         "  130  a análise foi interrompida com Ctrl+C",
         "  Com --tipos, os achados dos outros tipos continuam na saída e não mudam o código.",
         "  rastrodado clientes.xlsx",
+        "  rastrodado --historico .",
       ]) {
         assert.ok(saida.split("\n").includes(linha), `falta na ajuda: ${linha}`);
       }

@@ -1,7 +1,7 @@
 /**
  * @file Testes da leitura do que cada commit mudou, com a saída do Git montada aqui.
  *
- * Se o Git escreve mesmo deste jeito, quem confere é o `historico.test.js`, com o Git de verdade.
+ * Se o Git escreve mesmo deste jeito, quem confere é o `historico-hostil.test.js`, com o Git de verdade.
  */
 
 // @ts-check

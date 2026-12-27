@@ -308,6 +308,46 @@ describe("--historico: não roda nenhum programa do repositório", () => {
 // O QUE ESCONDERIA UMA VERSÃO
 // ---------------------------------------------------------------------------
 
+describe("--historico: um nome é sempre um nome", () => {
+  // Os que o Git escreveria entre aspas, os que passariam por uma opção e os que mexem com o
+  // terminal. Ao lado, como a saída os traz.
+  const NOMES = [
+    ["--output=x.csv", "--output=x.csv"],
+    ["-a.csv", "-a.csv"],
+    ['com "aspas".csv', 'com "aspas".csv'],
+    ["com  espaços .csv", "com  espaços .csv"],
+    ["com\nquebra.csv", "com quebra.csv"],
+    ["com\u001b[31mcor.csv", "com[31mcor.csv"],
+    ["$(touch x).csv", "$(touch x).csv"],
+    ["ação.csv", "ação.csv"],
+  ];
+
+  it("as planilhas e as branches de nome estranho são todas lidas", async (t) => {
+    const { pasta, git } = montarHistorico(t, [
+      {
+        arquivos: Object.fromEntries(
+          NOMES.map(([nome = ""], i) => [nome, `CPF\n${montarCpfs(9)[i]}\n`]),
+        ),
+      },
+      { arquivos: Object.fromEntries(NOMES.map(([nome = ""]) => [nome, null])) },
+      { arquivos: { "so-na-branch.csv": COM_CPF }, ramo: "refs/heads/--upload-pack=x" },
+    ]);
+    // Controle: os nomes estão no repositório como foram escritos, e o Git põe alguns entre aspas.
+    assert.ok(git("ls-tree", "-r", "--name-only", "main~1").includes('"com\\nquebra.csv"'));
+    assert.ok(git("for-each-ref").includes("refs/heads/--upload-pack=x"));
+
+    const { codigo, saida, erro } = await rodarComando(pasta, HISTORICO);
+
+    assert.deepEqual([codigo, erro], [1, ""]);
+    const caminhos = saida.split("\n\n").slice(0, NOMES.length + 1);
+    assert.deepEqual(
+      caminhos.map((planilha) => planilha.split("\n")[0]).sort(),
+      [...NOMES.map(([, escrito]) => escrito), "so-na-branch.csv"].sort(),
+    );
+    assert.ok(saida.includes("9 planilhas no histórico, em 9 versões, com algum dos dados"));
+  });
+});
+
 describe("--historico: a configuração do repositório não esconde uma versão", () => {
   for (const { caso, esconder } of [
     {

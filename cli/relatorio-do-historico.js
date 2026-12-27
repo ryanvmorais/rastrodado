@@ -255,7 +255,7 @@ const escreverTotal = (itens, conjunto, { fechados, faltas }) => {
  * @returns {string[]} As linhas.
  */
 const escreverNada = ({ commits, faltas, fechados, fora }) => {
-  const linhaDeFora = escreverFora(fora);
+  const linhaDeFora = escreverFora(fora, true);
   const { arquivos, pastas } = fora.ignorados;
   // Com algo que falta, não lido ou ignorado, talvez houvesse uma planilha ali.
   if (faltas.length + fechados.length + arquivos + pastas > 0) {
@@ -349,7 +349,7 @@ export const criarRelatorioDoHistorico = (escolha, tipos) => {
         ...escreverTotal(itens, conjunto, escolha),
         escreverContagem(itens),
         ...escreverSemEfeito(itens, tipos),
-        ...escreverFora(escolha.fora),
+        ...escreverFora(escolha.fora, true),
         NAO_OLHADO,
         ...O_QUE_FOI_PROCURADO,
         ...(soNoHistorico ? [APAGAR_NAO_BASTA] : []),

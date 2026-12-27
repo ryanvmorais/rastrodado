@@ -159,9 +159,11 @@ export const escreverSemEfeito = (itens, tipos) => {
  * Escreve o que ficou de fora sem ser uma falha.
  *
  * @param {ForaDaAnalise} fora Quanto há de cada coisa.
+ * @param {boolean} [noHistorico=false] Se os arquivos são de um histórico, em que um TXT não
+ *   pode ser indicado pelo nome.
  * @returns {string[]} A linha, ou nada se nada ficou.
  */
-export const escreverFora = ({ ignorados, txt, temporarios, links }) => {
+export const escreverFora = ({ ignorados, txt, temporarios, links }, noHistorico = false) => {
   const partes = [
     {
       quantos: ignorados.arquivos,
@@ -171,8 +173,8 @@ export const escreverFora = ({ ignorados, txt, temporarios, links }) => {
     { quantos: ignorados.pastas, um: "pasta ignorada", varios: "pastas ignoradas" },
     {
       quantos: txt,
-      um: "arquivo TXT (indique-o pelo nome para lê-lo)",
-      varios: "arquivos TXT (indique cada um pelo nome para lê-lo)",
+      um: `arquivo TXT (${noHistorico ? "não lido num histórico" : "indique-o pelo nome para lê-lo"})`,
+      varios: `arquivos TXT (${noHistorico ? "não lidos num histórico" : "indique cada um pelo nome para lê-lo"})`,
     },
     {
       quantos: temporarios,
