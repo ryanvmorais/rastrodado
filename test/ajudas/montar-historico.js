@@ -11,7 +11,8 @@
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { ambienteLimpo, criarPastaTemporaria } from "./repositorio-temporario.js";
 
@@ -152,6 +153,24 @@ export const montarHistorico = (t, lista = [], nome = "repositorio") => {
     { cwd: pasta, env: ambienteLimpo(), input: Buffer.concat(fluxo), encoding: "utf8" },
   );
   return { pasta, commits: saida.trim().split("\n"), git, gitCom };
+};
+
+/**
+ * Monta um repositório e um clone dele, na pasta ao lado.
+ *
+ * @param {import("node:test").TestContext} t O contexto do teste.
+ * @param {readonly string[]} opcoes As do `git clone`.
+ * @param {readonly Commit[]} commits Os do original.
+ * @returns {{ inteiro: Historico, clone: Historico }} Os dois. O `git` do segundo ainda roda no
+ *   primeiro.
+ */
+export const clonarHistorico = (t, opcoes, commits) => {
+  const inteiro = montarHistorico(t, commits);
+  inteiro.git("config", "uploadpack.allowFilter", "true");
+  const pasta = join(dirname(inteiro.pasta), "clone");
+  const origem = pathToFileURL(inteiro.pasta).href;
+  inteiro.git("clone", "--quiet", "--no-checkout", ...opcoes, origem, pasta);
+  return { inteiro, clone: { ...inteiro, pasta } };
 };
 
 /**

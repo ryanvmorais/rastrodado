@@ -13,10 +13,12 @@ import { describe, it } from "node:test";
 import { escreverDocumento } from "../../cli/documento.js";
 import { juntarAnalise } from "../ajudas/juntar-analise.js";
 import { montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
+import { clonarHistorico, montarHistorico } from "../ajudas/montar-historico.js";
 import { montarConteudo, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
 import { gravarArquivos, rodarComando } from "../ajudas/rodar-comando.js";
 
 /** @import { Reducoes } from "../../public/js/motor/analise/analisar-planilhas.js" */
+/** @import { Commit, Historico } from "../ajudas/montar-historico.js" */
 
 const [A = "", B = ""] = montarCpfs(2).map(pontuarCpf);
 
@@ -82,8 +84,14 @@ describe("o comando com --json: o documento", () => {
     assert.deepEqual([codigo, erro], [2, ""]);
     assert.deepEqual(JSON.parse(saida), {
       versaoDoFormato: 1,
+      historico: null,
       tiposQueMudamOCodigo: TODOS_OS_TIPOS,
-      arquivos: itens.map((item, i) => ({ caminho: nomes[i], caminhoOmitido: false, ...item })),
+      arquivos: itens.map((item, i) => ({
+        caminho: nomes[i],
+        caminhoOmitido: false,
+        versao: null,
+        ...item,
+      })),
       conjunto,
       foraDaAnalise: NADA_DE_FORA,
     });
@@ -130,7 +138,7 @@ describe("o comando com --json: o documento", () => {
       txt: 1,
       temporarios: 1,
       links: 0,
-      naoAbertos: [{ caminho: "sumiu.csv", motivo: "nao-existe" }],
+      naoAbertos: [{ caminho: "sumiu.csv", motivo: "nao-existe", versao: null }],
     });
     assert.deepEqual(
       [conjunto.distintos, conjunto.pessoas],
@@ -155,6 +163,7 @@ describe("o comando com --json: o documento", () => {
     assert.deepEqual([vazia.codigo, vazia.erro], [0, ""]);
     assert.deepEqual(JSON.parse(vazia.saida), {
       versaoDoFormato: 1,
+      historico: null,
       tiposQueMudamOCodigo: TODOS_OS_TIPOS,
       arquivos: [],
       conjunto: null,
@@ -163,12 +172,13 @@ describe("o comando com --json: o documento", () => {
     assert.deepEqual([fechada.codigo, fechada.erro], [2, "Não encontrei sumiu.\n"]);
     assert.deepEqual(JSON.parse(fechada.saida), {
       versaoDoFormato: 1,
+      historico: null,
       tiposQueMudamOCodigo: TODOS_OS_TIPOS,
       arquivos: [],
       conjunto: null,
       foraDaAnalise: {
         ...NADA_DE_FORA,
-        naoAbertos: [{ caminho: "sumiu", motivo: "nao-existe" }],
+        naoAbertos: [{ caminho: "sumiu", motivo: "nao-existe", versao: null }],
       },
     });
   });
@@ -235,6 +245,162 @@ describe("o comando com --json: o documento", () => {
 });
 
 // ---------------------------------------------------------------------------
+// O DOCUMENTO DE UM HISTÓRICO
+// ---------------------------------------------------------------------------
+
+/**
+ * Escreve a versão esperada.
+ *
+ * @param {Historico} historico O repositório.
+ * @param {number} commit A posição do commit na lista do teste, um por dia.
+ * @param {{ noCommitAtual?: boolean, outros?: string[] }} [resto={}] Se ela está no commit atual e
+ *   os outros caminhos.
+ * @returns {object} O campo `versao`.
+ */
+const esperarVersao = ({ commits }, commit, { noCommitAtual = false, outros = [] } = {}) => ({
+  commit: commits[commit],
+  data: `2026-01-${String(5 + commit).padStart(2, "0")}T12:00:00-03:00`,
+  noCommitAtual,
+  outrosCaminhos: outros.map((caminho) => ({ caminho, caminhoOmitido: false })),
+});
+
+describe("--historico com --json: o documento", () => {
+  it("traz todas as versões, também as sem achado, com o commit, a data e os caminhos", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "clientes.csv": COM_CPF, "vazio.csv": "" } },
+      { arquivos: { "clientes.csv": null, "dados/clientes.csv": COM_CPF, "vazio.csv": null } },
+      { arquivos: { "dados/clientes.csv": LIMPO } },
+    ]);
+    const { itens, conjunto } = await juntarAnalise(
+      [LIMPO, COM_CPF, ""].map((conteudo) => new Blob([conteudo])),
+    );
+    let erro = "";
+
+    const { codigo, saida } = await rodarComando(historico.pasta, ["--historico", ".", "--json"], {
+      terminal: true,
+      erro: (texto) => void (erro += texto),
+    });
+
+    assert.equal(codigo, 2);
+    assert.ok(erro.includes("\rAnalisando a versão 3 de 3…"), "o andamento não é o do histórico");
+    const lugares = [
+      {
+        caminho: "dados/clientes.csv",
+        versao: esperarVersao(historico, 2, { noCommitAtual: true }),
+      },
+      {
+        caminho: "dados/clientes.csv",
+        versao: esperarVersao(historico, 0, { outros: ["clientes.csv"] }),
+      },
+      { caminho: "vazio.csv", versao: esperarVersao(historico, 0) },
+    ];
+    assert.deepEqual(JSON.parse(saida), {
+      versaoDoFormato: 1,
+      // A recusa muda o código, e não o histórico: nada falta nele.
+      historico: { completo: true, faltas: [] },
+      tiposQueMudamOCodigo: TODOS_OS_TIPOS,
+      arquivos: itens.map((item, i) => ({ caminhoOmitido: false, ...lugares[i], ...item })),
+      conjunto,
+      foraDaAnalise: NADA_DE_FORA,
+    });
+  });
+
+  it("diz o que falta no histórico, e as contas do conjunto viram parciais", async (t) => {
+    const { clone } = clonarHistorico(
+      t,
+      ["--depth=1"],
+      [{ arquivos: { "antiga.csv": COM_CPF } }, { arquivos: { "clientes.csv": COM_CPF } }],
+    );
+
+    const { codigo, saida, erro } = await rodarComando(clone.pasta, ["--historico", ".", "--json"]);
+
+    assert.deepEqual([codigo, erro], [2, ""]);
+    const { historico, arquivos, conjunto } = JSON.parse(saida);
+    assert.deepEqual(historico, { completo: false, faltas: ["clone-raso"] });
+    assert.equal(arquivos.length, 1);
+    assert.deepEqual(conjunto.pessoas.total, { total: 2, parcial: true });
+  });
+
+  it("a versão que não chega ao motor sai entre as não abertas, com o motivo", async (t) => {
+    const { inteiro, clone } = clonarHistorico(
+      t,
+      ["--filter=blob:none"],
+      [
+        { arquivos: { "antiga.csv": COM_CPF } },
+        { arquivos: { "antiga.csv": null, [`pasta/${A}.csv`]: LIMPO } },
+      ],
+    );
+
+    const { codigo, saida, erro } = await rodarComando(clone.pasta, ["--historico", ".", "--json"]);
+
+    assert.deepEqual([codigo, erro], [2, ""]);
+    assert.deepEqual(JSON.parse(saida), {
+      versaoDoFormato: 1,
+      historico: { completo: false, faltas: ["clone-parcial"] },
+      tiposQueMudamOCodigo: TODOS_OS_TIPOS,
+      arquivos: [],
+      conjunto: null,
+      foraDaAnalise: {
+        ...NADA_DE_FORA,
+        naoAbertos: [
+          {
+            caminho: "antiga.csv",
+            motivo: "conteudo-ausente",
+            versao: esperarVersao(inteiro, 0),
+          },
+          {
+            // Sem a posição ao lado, que uma pasta daria: o commit já diz onde ela está.
+            caminho: "pasta/[nome omitido]",
+            motivo: "conteudo-ausente",
+            versao: esperarVersao(inteiro, 1, { noCommitAtual: true }),
+          },
+        ],
+      },
+    });
+  });
+
+  it("sem nenhuma planilha, diz que o histórico está completo", async (t) => {
+    const historico = montarHistorico(t, [{ arquivos: { "leia.md": "x" } }]);
+
+    const { codigo, saida } = await rodarComando(historico.pasta, ["--historico", ".", "--json"]);
+
+    assert.equal(codigo, 0);
+    assert.deepEqual(JSON.parse(saida), {
+      versaoDoFormato: 1,
+      historico: { completo: true, faltas: [] },
+      tiposQueMudamOCodigo: TODOS_OS_TIPOS,
+      arquivos: [],
+      conjunto: null,
+      foraDaAnalise: NADA_DE_FORA,
+    });
+  });
+
+  it("o item de uma versão é o do mesmo arquivo numa pasta, em CSV e em XLSX", async (t) => {
+    const arquivos = { "clientes.csv": COM_CPF, "fichas.xlsx": XLSX, "metas.xlsx": PARCIAL };
+    const pasta = gravarArquivos(t, arquivos);
+    const historico = montarHistorico(t, [{ arquivos }]);
+
+    const daPasta = await rodarComando(pasta, [...Object.keys(arquivos), "--json"]);
+    const doHistorico = await rodarComando(historico.pasta, ["--historico", ".", "--json"]);
+
+    /**
+     * Tira de cada item o campo que só tem valor num histórico.
+     *
+     * @param {string} saida O documento.
+     * @returns {object[]} Os itens, sem ele.
+     */
+    const semVersao = (saida) =>
+      JSON.parse(saida).arquivos.map((/** @type {{ versao: unknown }} */ { versao, ...item }) => {
+        assert.notEqual(versao, undefined);
+        return item;
+      });
+    const itens = semVersao(doHistorico.saida);
+    assert.equal(itens.length, 3);
+    assert.deepEqual(itens, semVersao(daPasta.saida));
+  });
+});
+
+// ---------------------------------------------------------------------------
 // O CÓDIGO
 // ---------------------------------------------------------------------------
 
@@ -267,6 +433,33 @@ describe("o comando com --json: o código e as mensagens são os da saída em te
       assert.deepEqual([texto.codigo, json.codigo], [codigo, codigo]);
       assert.equal(json.erro, texto.erro);
       assert.equal(JSON.parse(json.saida).versaoDoFormato, 1);
+    });
+  }
+
+  /** @type {Commit[]} */
+  const APAGADA = [
+    { arquivos: { "clientes.csv": COM_CPF } },
+    { arquivos: { "clientes.csv": null, "estoque.csv": LIMPO } },
+  ];
+  for (const { caso, commits, clone = [], opcoes = [], codigo } of [
+    { caso: "um histórico limpo", commits: APAGADA.slice(1), codigo: 0 },
+    { caso: "um achado só no histórico", commits: APAGADA, codigo: 1 },
+    { caso: "outro tipo em --tipos", commits: APAGADA, opcoes: ["--tipos", "cnpj"], codigo: 0 },
+    { caso: "um padrão sem uso", commits: APAGADA, opcoes: ["--ignorar", "nada"], codigo: 1 },
+    { caso: "um clone raso", commits: APAGADA, clone: ["--depth=1"], codigo: 2 },
+    { caso: "uma versão recusada", commits: [{ arquivos: { "vazio.csv": "" } }], codigo: 2 },
+  ]) {
+    it(`--historico: ${codigo} com ${caso}`, async (t) => {
+      const { pasta } =
+        clone.length > 0 ? clonarHistorico(t, clone, commits).clone : montarHistorico(t, commits);
+      const argumentos = ["--historico", ".", ...opcoes];
+
+      const texto = await rodarComando(pasta, argumentos);
+      const json = await rodarComando(pasta, [...argumentos, "--json"]);
+
+      assert.deepEqual([texto.codigo, json.codigo], [codigo, codigo]);
+      assert.equal(json.erro, texto.erro);
+      assert.notEqual(JSON.parse(json.saida).historico, null);
     });
   }
 });
@@ -338,13 +531,28 @@ describe("os campos do JSON, versão 1", () => {
     "avisos",
     "avisos[].codigo",
   ];
+  const VERSAO = [
+    "versao",
+    ...[
+      "commit",
+      "data",
+      "noCommitAtual",
+      "outrosCaminhos",
+      "outrosCaminhos[].caminho",
+      "outrosCaminhos[].caminhoOmitido",
+    ].map((nome) => `versao.${nome}`),
+  ];
   const CAMPOS = [
     "versaoDoFormato",
+    "historico",
+    "historico.completo",
+    "historico.faltas",
     "tiposQueMudamOCodigo",
     "arquivos",
     ...[
       "caminho",
       "caminhoOmitido",
+      ...VERSAO,
       "tipo",
       "arquivo",
       "motivo",
@@ -402,6 +610,7 @@ describe("os campos do JSON, versão 1", () => {
       "naoAbertos",
       "naoAbertos[].caminho",
       "naoAbertos[].motivo",
+      ...VERSAO.map((nome) => `naoAbertos[].${nome}`),
     ].map((nome) => `foraDaAnalise.${nome}`),
   ];
 
@@ -431,8 +640,18 @@ describe("os campos do JSON, versão 1", () => {
       ),
     });
     const { saida } = await rodarComando(pasta, [".", "sumiu.csv", "--json"]);
+    // A mesma planilha em dois caminhos: no original, ela é lida; no clone, falta.
+    const { inteiro, clone } = clonarHistorico(
+      t,
+      ["--filter=blob:none"],
+      [{ arquivos: { "a.csv": LIMPO, "b.csv": LIMPO } }],
+    );
+    const lida = await rodarComando(inteiro.pasta, ["--historico", ".", "--json"]);
+    const ausente = await rodarComando(clone.pasta, ["--historico", ".", "--json"]);
     const documentos = [
       JSON.parse(saida),
+      JSON.parse(lida.saida),
+      JSON.parse(ausente.saida),
       await escreverComLimites("a;b\n1;2\n3;4;5\n", { colunas: 2 }),
       await escreverComLimites('a;b\n"Ana" Lima;1\nBeto;2\n', { caracteresRelidos: 0 }),
       await escreverComLimites(COM_CPF, { valoresGuardados: 1 }),

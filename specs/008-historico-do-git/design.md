@@ -157,7 +157,7 @@ As lidas por inteiro e sem achado só entram na contagem do fim, mesmo com um av
 
 ### Documento (`documento.js`)
 
-O item de cada versão ganha o campo `versao`, e o documento, o campo `historico`. Numa pasta, os dois são `null` (RF-08).
+O item de cada versão ganha o campo `versao`, e o documento, o campo `historico`. Numa pasta, os dois são `null` (RF-08). Como no texto, um nome omitido sai sem a posição ao lado, e o que falta no histórico não vai para a saída de erro: está no `historico` e no `naoAbertos`.
 
 ### Código de saída (`codigo.js`)
 

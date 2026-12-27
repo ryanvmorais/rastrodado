@@ -17,7 +17,12 @@ import { pathToFileURL } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
 
 import { montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
-import { guardarNoStash, montarHistorico, plantarGit } from "../ajudas/montar-historico.js";
+import {
+  clonarHistorico,
+  guardarNoStash,
+  montarHistorico,
+  plantarGit,
+} from "../ajudas/montar-historico.js";
 import { montarOle } from "../ajudas/montar-ole.js";
 import { montarConteudo, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
 import { ambienteLimpo } from "../ajudas/repositorio-temporario.js";
@@ -416,11 +421,6 @@ describe("--historico: como ele é usado", () => {
       esperado: SEM_VALOR,
     },
     {
-      caso: "com --json",
-      argumentos: ["--historico", "repositorio", "--json"],
-      esperado: "As opções --historico e --json não podem ser usadas juntas.",
-    },
-    {
       caso: "com um caminho que não existe",
       argumentos: ["--historico", "nada"],
       esperado: "Não encontrei nada.",
@@ -718,14 +718,7 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
    * @param {readonly Commit[]} [commits=COM_UMA_APAGADA] Os commits do original.
    * @returns {{ inteiro: Historico, clone: Historico }} Os dois.
    */
-  const clonar = (t, opcoes, commits = COM_UMA_APAGADA) => {
-    const inteiro = montarHistorico(t, commits);
-    inteiro.git("config", "uploadpack.allowFilter", "true");
-    const pasta = join(dirname(inteiro.pasta), "clone");
-    const origem = pathToFileURL(inteiro.pasta).href;
-    inteiro.git("clone", "--quiet", "--no-checkout", ...opcoes, origem, pasta);
-    return { inteiro, clone: { ...inteiro, pasta } };
-  };
+  const clonar = (t, opcoes, commits = COM_UMA_APAGADA) => clonarHistorico(t, opcoes, commits);
 
   /**
    * Traz um conteúdo para um clone parcial, pedindo-o ao Git.

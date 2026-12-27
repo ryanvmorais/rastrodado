@@ -466,6 +466,28 @@ describe("--historico: nenhum valor sai, nem quem fez o commit", () => {
     assert.deepEqual(achar(VALORES, saida), []);
     assert.deepEqual(achar(conteudos, saida), []);
 
+    const emJson = await rodarComando(pasta, [...HISTORICO, "--json"]);
+
+    assert.deepEqual([emJson.codigo, emJson.erro], [2, ""]);
+    /** @type {{ arquivos: { caminho: string, caminhoOmitido: boolean, versao: unknown }[] }} */
+    const { arquivos } = JSON.parse(emJson.saida);
+    // As quatro também estão no documento, com a marca em cada caminho a que falta um nome.
+    assert.deepEqual(
+      arquivos.map(({ caminho, caminhoOmitido }) => [caminho, caminhoOmitido]),
+      [
+        ["[nome omitido]", true],
+        ["b.csv", false],
+        ["c.csv", false],
+        ["quebrado.xlsx", false],
+      ],
+    );
+    assert.deepEqual(
+      arquivos.map(({ versao }) => /** @type {Record<string, unknown>} */ (versao).outrosCaminhos),
+      [[], [{ caminho: "[nome omitido]/[nome omitido]", caminhoOmitido: true }], [], []],
+    );
+    assert.deepEqual(achar(VALORES, emJson.saida), []);
+    assert.deepEqual(achar(conteudos, emJson.saida), []);
+
     // Controle: a mesma busca acha todos no repositório.
     const tudo = [
       git("log", "--all", "-p", "--format=%an %ae %B %D"),
@@ -499,6 +521,14 @@ describe("--historico: nenhum valor sai, nem quem fez o commit", () => {
       assert.deepEqual([saida === "", erro !== ""], [vazia, vazia], subcomando);
       if (!vazia) assert.ok(saida.includes("O histórico está incompleto"), subcomando);
       assert.deepEqual(achar(VALORES, saida + erro), [], subcomando);
+
+      const emJson = await rodarComando(pasta, [...HISTORICO, "--json"], {
+        variaveis: { ...variaveis, FALHA: subcomando },
+      });
+      assert.deepEqual([emJson.codigo, emJson.erro], [codigo, erro], subcomando);
+      assert.equal(emJson.saida === "", vazia, subcomando);
+      if (!vazia) assert.equal(JSON.parse(emJson.saida).historico.completo, false, subcomando);
+      assert.deepEqual(achar(VALORES, emJson.saida), [], subcomando);
     }
   });
 

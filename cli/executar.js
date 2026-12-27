@@ -24,6 +24,8 @@ import { conferirRepositorio } from "./repositorio.js";
 /** @import { ItemConjunto } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { Tipo } from "../public/js/motor/analise/formas.js" */
+/** @import { Escolha } from "./escolher.js" */
+/** @import { EscolhaDoHistorico } from "./historico.js" */
 /** @import { Opcoes } from "./opcoes.js" */
 
 // A mais antiga em que os testes do comando rodam. É a mesma do `engines`.
@@ -55,6 +57,22 @@ const ERRO_INESPERADO = "O comando teve um erro e parou. O resultado está incom
  * @property {(item: ItemDeArquivo) => string[]} item As de cada planilha, quando ela fica pronta.
  * @property {(itens: readonly ItemDeArquivo[], conjunto: ItemConjunto) => string[]} fim As do fim.
  */
+
+/**
+ * Prepara a escrita do resultado em JSON.
+ *
+ * @param {Escolha | EscolhaDoHistorico} escolha O que vai à análise e o que ficou de fora.
+ * @param {ReadonlySet<Tipo> | null} tipos Os que mudam o código de saída; `null` são todos.
+ * @param {Relatorio["andamento"]} andamento A mesma linha da saída em texto.
+ * @returns {Relatorio} O que escrever em cada momento da análise.
+ */
+const criarRelatorioEmJson = (escolha, tipos, andamento) => ({
+  andamento,
+  nada: () => [escreverDocumento([], null, escolha, tipos)],
+  // Sai de uma vez, no fim: interrompido, não deixa metade de um documento.
+  item: () => [],
+  fim: (itens, conjunto) => [escreverDocumento(itens, conjunto, escolha, tipos)],
+});
 
 /**
  * Prepara a linha que diz o que o comando está fazendo. Ela se reescreve no mesmo lugar.
@@ -187,12 +205,9 @@ const analisarCaminhos = async ({ caminhos, json, ignorar, tipos }, ambiente) =>
   }
   avisarSemUso(escolha.semUso, ambiente);
 
-  /** @type {Relatorio["andamento"]} */
-  const andamento = (vez, quantas) =>
-    `Analisando ${escreverNumero(vez)} de ${escreverNumero(quantas)}…`;
   /** @type {Relatorio} */
   const emTexto = {
-    andamento,
+    andamento: (vez, quantas) => `Analisando ${escreverNumero(vez)} de ${escreverNumero(quantas)}…`,
     nada: () => escreverNada(caminhos, escolha),
     item: (item) => {
       const { caminho = "", posicao = 1 } = arquivos[item.arquivo - 1] ?? {};
@@ -200,19 +215,11 @@ const analisarCaminhos = async ({ caminhos, json, ignorar, tipos }, ambiente) =>
     },
     fim: (itens, conjunto) => escreverFim(itens, conjunto, escolha, tipos),
   };
-  /** @type {Relatorio} */
-  const emJson = {
-    andamento,
-    nada: () => [escreverDocumento([], null, escolha, tipos)],
-    // Sai de uma vez, no fim: interrompido, não deixa metade de um documento.
-    item: () => [],
-    fim: (itens, conjunto) => [escreverDocumento(itens, conjunto, escolha, tipos)],
-  };
   return analisar(
     arquivos.map(({ arquivo }) => arquivo),
     fechados.length,
     tipos,
-    json ? emJson : emTexto,
+    json ? criarRelatorioEmJson(escolha, tipos, emTexto.andamento) : emTexto,
     ambiente,
   );
 };
@@ -224,7 +231,7 @@ const analisarCaminhos = async ({ caminhos, json, ignorar, tipos }, ambiente) =>
  * @param {Ambiente} ambiente De onde o comando roda.
  * @returns {Promise<number>} O código de saída.
  */
-const analisarHistorico = async ({ caminhos, ignorar, tipos }, ambiente) => {
+const analisarHistorico = async ({ caminhos, json, ignorar, tipos }, ambiente) => {
   const repositorio = await conferirRepositorio(caminhos[0] ?? "", ambiente);
   if ("erro" in repositorio) {
     ambiente.erro(`${repositorio.erro}\n`);
@@ -237,12 +244,13 @@ const analisarHistorico = async ({ caminhos, ignorar, tipos }, ambiente) => {
     const escolha = await escolherVersoes(git, { ignorar, raso, parcial });
     andamento.apagar();
     avisarSemUso(escolha.semUso, ambiente);
+    const emTexto = criarRelatorioDoHistorico(escolha, tipos);
     return await analisar(
       escolha.arquivos.map(({ arquivo }) => arquivo),
       // Um histórico incompleto vale como um caminho que não abriu: o código é o mesmo.
       escolha.fechados.length + escolha.faltas.length,
       tipos,
-      criarRelatorioDoHistorico(escolha, tipos),
+      json ? criarRelatorioEmJson(escolha, tipos, emTexto.andamento) : emTexto,
       ambiente,
     );
   } finally {
