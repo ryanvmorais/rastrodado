@@ -6,7 +6,7 @@ Este arquivo orienta o Claude Code (claude.ai/code) ao trabalhar neste repositó
 
 O propósito do **Rastrodado** é dizer em quais colunas de uma planilha (CSV ou XLSX) há dado pessoal brasileiro e de quantas pessoas, sem que a planilha saia do computador. O motor é um só, em JavaScript, feito para servir a uma página e a uma linha de comando.
 
-Stack: JavaScript puro (módulos ES, sem build e sem dependência em `public/`); Node 26 e pnpm 12 só para as ferramentas de desenvolvimento. Público, Apache-2.0, sem versão numerada.
+Stack: JavaScript puro (módulos ES, sem build e sem dependência em `public/`); Node 26 e pnpm 12 só para as ferramentas de desenvolvimento. Público, Apache-2.0. Só o comando tem versão numerada; a página, não.
 
 O que existe hoje, sobre a fundação ([specs/001-fundacao/](specs/001-fundacao/)), que tem o portão de qualidade, as guardas de privacidade e o CI:
 

@@ -263,7 +263,7 @@ A plataforma acrescenta os cabeçalhos `NEL` e `Report-To`: se um pedido à pág
 
 ### npm: a publicação do comando
 
-O registro de pacotes a que o comando é enviado. Uma tag `vX.Y.Z` dispara o `publicar.yml`, que confere o CI, a versão e o `CHANGELOG` e envia o pacote com o `npm stage publish`: a versão fica retida no npm até quem mantém o pacote a aprovar, com o segundo fator. Não há segredo guardado: o npm reconhece o workflow pelo token OIDC do GitHub (_trusted publishing_) e gera a proveniência, que liga o pacote ao commit. À mão, o workflow é um ensaio, que confere tudo e não envia nada. Uma prévia, como a `1.0.0-rc.1`, o workflow recusa: o que ele envia é sempre uma versão estável.
+O registro de pacotes a que o comando é enviado. Uma tag `vX.Y.Z` dispara o `publicar.yml`, que confere o CI, a versão e o `CHANGELOG` e envia o pacote com o `npm stage publish`: a versão fica retida no npm até quem mantém o pacote a aprovar, com o segundo fator. Não há segredo guardado: o npm reconhece o workflow pelo token OIDC do GitHub (_trusted publishing_) e gera a proveniência, que liga o pacote ao commit. À mão, o workflow é um ensaio, que confere tudo e não envia nada. Uma prévia, como a `1.0.0-rc.1`, o workflow recusa: o que ele envia é sempre uma versão estável. Essa prévia, que cria o pacote, é enviada à mão e não tem proveniência.
 
 **Por que este:** quem já tem o Node instala com um comando, e a proveniência deixa conferir que o pacote saiu deste repositório. Alternativa descartada: um token de publicação nos segredos do GitHub, que publicaria sem aprovação se vazasse. Trade-off: cada versão pede uma aprovação à mão, e uma versão publicada nunca pode ser trocada.
 
