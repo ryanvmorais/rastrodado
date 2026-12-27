@@ -19,6 +19,7 @@ import { deflateSync, inflateSync } from "node:zlib";
 import { montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
 import {
   clonarHistorico,
+  gravarCommitComData,
   guardarNoStash,
   montarHistorico,
   plantarGit,
@@ -199,6 +200,30 @@ describe("--historico: o que ele alcança", () => {
       commits: [{ arquivos: { "a.csv": comPessoas(1), "b.csv": comPessoas(1) } }],
       versoes: [["a.csv", 0, `${ATUAL} Também esteve em b.csv.`, 1]],
     },
+    {
+      caso: "a mesma em dois caminhos, os dois apagados: sob o primeiro",
+      commits: [
+        { arquivos: { "a.csv": comPessoas(1), "b.csv": comPessoas(1) } },
+        { arquivos: { "a.csv": null, "b.csv": null } },
+      ],
+      versoes: [["a.csv", 0, `${ANTIGA} Também esteve em b.csv.`, 1]],
+    },
+    {
+      caso: "a marcada como executável",
+      commits: [{ arquivos: { "a.csv": { executavel: comPessoas(1) } } }],
+      versoes: [["a.csv", 0, ATUAL, 1]],
+    },
+    {
+      caso: "a atual antes da mais recente, que está em outra branch",
+      commits: [
+        { arquivos: { "a.csv": comPessoas(1) } },
+        { ramo: "refs/heads/outra", arquivos: { "a.csv": comPessoas(2) } },
+      ],
+      versoes: [
+        ["a.csv", 0, ATUAL, 1],
+        ["a.csv", 1, ANTIGA, 2],
+      ],
+    },
     ...["refs/heads/outra", "refs/remotes/origin/outra", "refs/tags/v1"].map((ramo) => ({
       caso: `a que só está em ${ramo}`,
       commits: /** @type {Commit[]} */ ([
@@ -243,6 +268,22 @@ describe("--historico: o que ele alcança", () => {
       );
     });
   }
+
+  it("com o relógio atrasado, a do commit seguinte ainda é a mais recente", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "a.csv": comPessoas(1) } },
+      // Filho do primeiro, com uma data de antes dele.
+      { ramo: "refs/heads/outra", dia: -3, arquivos: { "a.csv": comPessoas(2) } },
+      { pais: [0], arquivos: { "a.csv": null } },
+    ]);
+
+    const { saida } = await analisar(historico);
+
+    assert.deepEqual(listarVersoes(saida), [
+      `a.csv | 02/01/2026, commit ${historico.commits[1]?.slice(0, 7)}, ${ANTIGA} | 2 pessoas`,
+      esperar(historico, "a.csv", 0, ANTIGA, 1),
+    ]);
+  });
 
   it("as do stash, a mais recente e as anteriores", async (t) => {
     const historico = montarHistorico(t, [{ arquivos: { "estoque.csv": LIMPO } }]);
@@ -322,13 +363,7 @@ describe("--historico: o que ele alcança", () => {
   it("a versão de um commit com data inválida sai sem ela", async (t) => {
     for (const data of ["lixo", "99999999999999999999 +0000"]) {
       const historico = montarHistorico(t, [{ arquivos: { "a.csv": comPessoas(1) } }]);
-      const arvore = historico.git("rev-parse", "main^{tree}").trim();
-      const commit = historico
-        .gitCom(
-          `tree ${arvore}\nauthor X <x@exemplo.invalid> 1 +0000\ncommitter X <x@exemplo.invalid> ${data}\n\nm\n`,
-          ...["hash-object", "-t", "commit", "-w", "--literally", "--stdin"],
-        )
-        .trim();
+      const commit = gravarCommitComData(historico, data);
       historico.git("update-ref", "refs/heads/main", commit);
 
       const { codigo, saida } = await analisar(historico);
@@ -683,14 +718,19 @@ describe("--historico: o que entra na análise", () => {
     assert.deepEqual(listarVersoes(saida), [esperar(historico, "dados/a.csv", 0, ANTIGA, 1)]);
   });
 
-  it("só com planilhas ignoradas, a saída não diz que não há nenhuma", async (t) => {
-    const historico = montarHistorico(t, [{ arquivos: { "a.csv": comPessoas(1) } }]);
-    assert.deepEqual(await analisar(historico, ["--ignorar", "a.csv"]), {
-      codigo: 0,
-      saida: `Nada foi analisado.\nFora da análise: 1 arquivo ignorado.\n${NAO_OLHADO}\n`,
-      erro: "",
+  for (const { padrao, ignorado } of [
+    { padrao: "a.csv", ignorado: "1 arquivo ignorado" },
+    { padrao: "dados/", ignorado: "1 pasta ignorada" },
+  ]) {
+    it(`só com ${ignorado}, a saída não diz que não há nenhuma planilha`, async (t) => {
+      const historico = montarHistorico(t, [{ arquivos: { "dados/a.csv": comPessoas(1) } }]);
+      assert.deepEqual(await analisar(historico, ["--ignorar", padrao]), {
+        codigo: 0,
+        saida: `Nada foi analisado.\nFora da análise: ${ignorado}.\n${NAO_OLHADO}\n`,
+        erro: "",
+      });
     });
-  });
+  }
 
   for (const { caso, commits, esperado } of [
     {
@@ -895,6 +935,25 @@ describe("--historico: o clone em que falta algo termina em 2", () => {
     assert.ok(!saida.includes("incompleto"));
   });
 
+  it("o parcial com a marca das versões antigas do Git: o mesmo resultado", async (t) => {
+    const { clone } = clonar(t, ["--filter=blob:none"]);
+    const certo = await analisar(clone);
+    /** @type {(...argumentos: string[]) => string} */
+    const configurar = (...argumentos) =>
+      execFileSync("git", ["config", ...argumentos], {
+        cwd: clone.pasta,
+        env: ambienteLimpo(),
+        encoding: "utf8",
+      });
+    configurar("--unset", "remote.origin.partialclonefilter");
+    configurar("extensions.partialClone", "origin");
+    // Controle: a marca de agora não está mais lá.
+    assert.ok(!configurar("--list").includes("partialclonefilter"));
+
+    assert.ok(certo.saida.includes(PARCIAL));
+    assert.deepEqual(await analisar(clone), certo);
+  });
+
   it("o raso e parcial ao mesmo tempo: as duas frases", async (t) => {
     const { clone } = clonar(t, ["--depth=1", "--filter=blob:none"]);
     const { codigo, saida } = await analisar(clone);
@@ -978,6 +1037,22 @@ describe("--historico: o conteúdo que o Git não entrega termina em 2", () => {
       assert.ok(!saida.includes("incompleto"));
     });
   }
+
+  it("com uma só lida, o total sai assim mesmo, e diz que falta a outra", async (t) => {
+    const historico = montarHistorico(t, [
+      { arquivos: { "a.csv": comPessoas(1), "b.csv": comPessoas(2) } },
+    ]);
+    rmSync(acharObjeto(historico, "b.csv"), { force: true });
+
+    const { codigo, saida } = await analisar(historico);
+
+    assert.equal(codigo, 2);
+    assert.ok(
+      saida.includes(
+        "\n\nPelo menos 1 pessoa, contada pelos CPFs diferentes.\nO total não inclui a versão que não foi lida.\n\n",
+      ),
+    );
+  });
 
   it("sem nenhuma que possa ser lida, a saída não diz que não há planilhas", async (t) => {
     const historico = montarHistorico(t, [{ arquivos: { "a.csv": comPessoas(1) } }]);
@@ -1287,13 +1362,7 @@ describe("--historico: o resultado por planilha", () => {
 
   it("em uma linha, a de um commit com data inválida diz que não a tem", async (t) => {
     const historico = montarHistorico(t, [{ arquivos: { "a.csv": comPessoas(2) } }]);
-    const arvore = historico.git("rev-parse", "main^{tree}").trim();
-    const semData = historico
-      .gitCom(
-        `tree ${arvore}\nauthor X <x@exemplo.invalid> 1 +0000\ncommitter X <x@exemplo.invalid> lixo\n\nm\n`,
-        ...["hash-object", "-t", "commit", "-w", "--literally", "--stdin"],
-      )
-      .trim();
+    const semData = gravarCommitComData(historico, "lixo");
     // Um filho dela, com outro conteúdo no mesmo caminho.
     const blob = historico.gitCom(comPessoas(1), "hash-object", "-w", "--stdin").trim();
     const nova = historico.gitCom(`100644 blob ${blob}\ta.csv\n`, "mktree").trim();

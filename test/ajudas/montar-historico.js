@@ -23,7 +23,12 @@ const PRIMEIRA_DATA = Date.UTC(2026, 0, 5, 15) / 1000;
 const FUSO = "-0300";
 const UM_DIA = 24 * 60 * 60;
 
-/** @typedef {string | Uint8Array | null | { link: string } | { submodulo: string }} Conteudo */
+/**
+ * O que fica num caminho; `null` o apaga.
+ *
+ * @typedef {string | Uint8Array | null | { link: string } | { submodulo: string }
+ *   | { executavel: string }} Conteudo
+ */
 
 /**
  * Um commit a montar.
@@ -33,6 +38,7 @@ const UM_DIA = 24 * 60 * 60;
  *   resto continua como no primeiro pai.
  * @property {string} [ramo="refs/heads/main"] A referência que passa a apontar para ele.
  * @property {number[]} [pais] A posição de cada pai na lista; sem isto, o commit anterior.
+ * @property {number} [dia] Quantos dias depois de 05/01/2026; sem isto, a posição dele na lista.
  * @property {string} [autor="Pessoa Inventada <pessoa@exemplo.invalid>"] Quem o fez.
  * @property {string} [mensagem="commit"] A mensagem.
  */
@@ -81,11 +87,15 @@ const mudar = (caminho, conteudo) => {
   if (typeof conteudo === "object" && "submodulo" in conteudo) {
     return Buffer.from(`M 160000 ${conteudo.submodulo} ${nome}\n`);
   }
-  const ehLink = typeof conteudo === "object" && "link" in conteudo;
-  return Buffer.concat([
-    Buffer.from(`M ${ehLink ? "120000" : "100644"} inline ${nome}\n`),
-    bloco(ehLink ? conteudo.link : conteudo),
-  ]);
+  /** @type {(tipo: string, dados: string | Uint8Array) => Buffer} */
+  const gravar = (tipo, dados) =>
+    Buffer.concat([Buffer.from(`M ${tipo} inline ${nome}\n`), bloco(dados)]);
+  if (typeof conteudo === "string" || conteudo instanceof Uint8Array) {
+    return gravar("100644", conteudo);
+  }
+  return "link" in conteudo
+    ? gravar("120000", conteudo.link)
+    : gravar("100755", conteudo.executavel);
 };
 
 /**
@@ -130,13 +140,14 @@ export const montarHistorico = (t, lista = [], nome = "repositorio") => {
         pais,
         autor = "Pessoa Inventada <pessoa@exemplo.invalid>",
         mensagem = "commit",
+        dia,
       },
       i,
     ) => {
       const [primeiro, ...outros] = pais ?? (i === 0 ? [] : [i - 1]);
       return [
         Buffer.from(
-          `commit ${ramo}\nmark :${i + 1}\ncommitter ${autor} ${PRIMEIRA_DATA + i * UM_DIA} ${FUSO}\n`,
+          `commit ${ramo}\nmark :${i + 1}\ncommitter ${autor} ${PRIMEIRA_DATA + (dia ?? i) * UM_DIA} ${FUSO}\n`,
         ),
         bloco(mensagem),
         ...(primeiro === undefined ? [] : [Buffer.from(`from :${primeiro + 1}\n`)]),
@@ -171,6 +182,22 @@ export const clonarHistorico = (t, opcoes, commits) => {
   const origem = pathToFileURL(inteiro.pasta).href;
   inteiro.git("clone", "--quiet", "--no-checkout", ...opcoes, origem, pasta);
   return { inteiro, clone: { ...inteiro, pasta } };
+};
+
+/**
+ * Grava um commit com os arquivos do atual e a data pedida, também uma que o Git não entende.
+ *
+ * @param {Historico} historico O repositório, com pelo menos um commit.
+ * @param {string} data A data, na forma em que o Git a guarda.
+ * @returns {string} O hash dele. Nenhuma branch o alcança ainda.
+ */
+export const gravarCommitComData = ({ git, gitCom }, data) => {
+  const arvore = git("rev-parse", "main^{tree}").trim();
+  const pessoa = "X <x@exemplo.invalid>";
+  return gitCom(
+    `tree ${arvore}\nauthor ${pessoa} 1 +0000\ncommitter ${pessoa} ${data}\n\nm\n`,
+    ...["hash-object", "-t", "commit", "-w", "--literally", "--stdin"],
+  ).trim();
 };
 
 /**

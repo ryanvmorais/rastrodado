@@ -8,12 +8,18 @@
 // @ts-check
 
 import assert from "node:assert/strict";
+import { symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import { escreverDocumento } from "../../cli/documento.js";
 import { juntarAnalise } from "../ajudas/juntar-analise.js";
 import { montarCpfs, pontuarCpf } from "../ajudas/montar-documentos.js";
-import { clonarHistorico, montarHistorico } from "../ajudas/montar-historico.js";
+import {
+  clonarHistorico,
+  gravarCommitComData,
+  montarHistorico,
+} from "../ajudas/montar-historico.js";
 import { montarConteudo, montarZip, partesComAbas } from "../ajudas/montar-xlsx.js";
 import { gravarArquivos, rodarComando } from "../ajudas/rodar-comando.js";
 
@@ -104,7 +110,10 @@ describe("o comando com --json: o documento", () => {
       "dados/notas.txt": "x",
       "dados/~$clientes.xlsx": "x",
       "dados/testes/a.csv": LIMPO,
+      "fora/b.csv": LIMPO,
     });
+    // O Windows cria este tipo de link sem permissão especial; os outros sistemas o ignoram.
+    symlinkSync(join(pasta, "fora"), join(pasta, "dados", "atalho"), "junction");
     const argumentos = [
       "sumiu.csv",
       "dados",
@@ -137,7 +146,7 @@ describe("o comando com --json: o documento", () => {
       padroesSemUso: ["*.cvs"],
       txt: 1,
       temporarios: 1,
-      links: 0,
+      links: 1,
       naoAbertos: [{ caminho: "sumiu.csv", motivo: "nao-existe", versao: null }],
     });
     assert.deepEqual(
@@ -302,6 +311,21 @@ describe("--historico com --json: o documento", () => {
       arquivos: itens.map((item, i) => ({ caminhoOmitido: false, ...lugares[i], ...item })),
       conjunto,
       foraDaAnalise: NADA_DE_FORA,
+    });
+  });
+
+  it("a data inválida de um commit sai null", async (t) => {
+    const historico = montarHistorico(t, [{ arquivos: { "estoque.csv": LIMPO } }]);
+    const commit = gravarCommitComData(historico, "lixo");
+    historico.git("update-ref", "refs/heads/main", commit);
+
+    const { saida } = await rodarComando(historico.pasta, ["--historico", ".", "--json"]);
+
+    assert.deepEqual(JSON.parse(saida).arquivos[0].versao, {
+      commit,
+      data: null,
+      noCommitAtual: true,
+      outrosCaminhos: [],
     });
   });
 

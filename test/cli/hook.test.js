@@ -107,6 +107,10 @@ describe("um commit com o comando no hook", () => {
 });
 
 describe("o hook que o framework pre-commit instala", () => {
+  it("analisa todas as planilhas do commit de uma vez", () => {
+    assert.equal(lerDoHook("require_serial"), "true");
+  });
+
   it("chama o comando do pacote", () => {
     assert.deepEqual([lerDoHook("entry"), lerDoHook("language")], ["rastrodado", "node"]);
     assert.deepEqual(Object.keys(MANIFESTO.bin), ["rastrodado"]);
