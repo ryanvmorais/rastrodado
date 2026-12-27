@@ -143,7 +143,8 @@ describe("--historico: não usa a rede", () => {
     assert.deepEqual(
       new Set(processos.map(({ subcomando }) => subcomando)),
       new Set([
-        ...["version", "rev-parse", "for-each-ref", "rev-list", "diff-tree", "ls-tree", "cat-file"],
+        ...["version", "rev-parse", "config", "for-each-ref", "rev-list", "diff-tree", "ls-tree"],
+        "cat-file",
       ]),
     );
     for (const processo of processos) {

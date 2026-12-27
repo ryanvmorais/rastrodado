@@ -516,6 +516,7 @@ describe("guardas do lint: só o git.js abre um processo, e só o Git (RNF-01 da
   for (const trecho of [
     `${IMPORT} export const f = (a) => spawn('git', a);`,
     `${IMPORT} export const f = (a, sinal) => spawn('git', [...a], { signal: sinal });`,
+    "import { createHash } from 'node:crypto'; export const f = () => createHash('sha1');",
   ]) {
     it(`aceita: ${trecho}`, async () => {
       assert.deepEqual(await lintar(trecho, ARQUIVO_GIT), []);
@@ -551,6 +552,17 @@ describe("guardas do lint: só o git.js abre um processo, e só o Git (RNF-01 da
 
       assert.deepEqual(resumir(mensagens), [[regra, LINHA_DO_TRECHO, ERRO]]);
       assert.match(mensagens[0]?.message ?? "", /O comando só roda o Git/);
+    });
+  }
+
+  for (const trecho of [
+    "import { setEngine } from 'node:crypto'; setEngine;",
+    "import crypto from 'node:crypto'; crypto;",
+  ]) {
+    it(`do node:crypto, só a conta de um hash: recusa ${trecho}`, async () => {
+      assert.deepEqual(resumir(await lintar(trecho, ARQUIVO_GIT)), [
+        ["no-restricted-imports", LINHA_DO_TRECHO, ERRO],
+      ]);
     });
   }
 });

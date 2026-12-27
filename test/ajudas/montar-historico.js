@@ -181,8 +181,8 @@ export const guardarNoStash = ({ git, gitCom }, guardados, mensagem = "guardado"
  *
  * @param {import("node:test").TestContext} t O contexto do teste.
  * @param {string} roteiro O que ele roda, em CommonJS. O subcomando está em `subcomando`, e os
- *   argumentos inteiros, em `argumentos`. `chamarOVerdadeiro(variaveis)` passa a vez ao Git de
- *   verdade, com as variáveis a mais, e termina com o código dele.
+ *   argumentos inteiros, em `argumentos`. `chamarOVerdadeiro(variaveis, codigo)` passa a vez ao Git
+ *   de verdade, com as variáveis a mais, e termina com o código pedido ou, sem ele, com o do Git.
  * @param {string} [pasta] Onde pôr o programa; sem isto, numa pasta temporária.
  * @returns {NodeJS.ProcessEnv} As variáveis de ambiente em que ele é achado primeiro.
  */
@@ -198,15 +198,17 @@ export const plantarGit = (t, roteiro, pasta = criarPastaTemporaria(t).pasta) =>
     arquivo,
     `const { spawnSync } = require("node:child_process");
 const { basename } = require("node:path");
+// Quando o comando roda num processo à parte, o Node dele também recebe este roteiro.
+if (process.argv0 !== "git") return;
 // O Node toma para si o -c e o -C, e resolve o que vem depois como se fosse um arquivo.
 const [, chamado = "", ...resto] = process.argv;
 const argumentos = [...process.execArgv, basename(chamado), ...resto];
 const subcomando = argumentos.find((um, i) => !um.startsWith("-") && !/^-c$/i.test(argumentos[i - 1]));
-const chamarOVerdadeiro = (variaveis = {}) => {
+const chamarOVerdadeiro = (variaveis = {}, codigo = undefined) => {
   const env = { ...process.env, ...variaveis, [${JSON.stringify(nome)}]: ${JSON.stringify(valor)} };
   delete env.NODE_OPTIONS;
   const { status } = spawnSync("git", argumentos, { env, stdio: "inherit" });
-  process.exit(status ?? 1);
+  process.exit(codigo ?? status ?? 1);
 };
 ${roteiro}
 `,

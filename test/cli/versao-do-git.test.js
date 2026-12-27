@@ -8,12 +8,13 @@
 // @ts-check
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { describe, it } from "node:test";
 
 import { criarGit } from "../../cli/git.js";
 import { criarVersaoDoGit } from "../../cli/versao-do-git.js";
 import { montarHistorico } from "../ajudas/montar-historico.js";
-import { ambienteLimpo } from "../ajudas/repositorio-temporario.js";
+import { ambienteLimpo, criarPastaTemporaria } from "../ajudas/repositorio-temporario.js";
 
 // Passa de dois pedaços e tem todos os bytes, também a quebra de linha que fecha uma resposta.
 const BYTES = Uint8Array.from({ length: 150_000 }, (_, i) => (i * 7 + (i >> 8)) % 256);
@@ -136,12 +137,32 @@ describe("a entrega dos conteúdos", () => {
       pedir: () => /** @type {const} */ (["1".repeat(40), OUTROS.length]),
     },
   ]) {
-    it(`um conteúdo ${caso} falha, e nada do que vem depois passa por ele`, async (t) => {
+    it(`um conteúdo ${caso} falha, e o seguinte chega certo, por outro processo`, async (t) => {
       const { git, a, b } = preparar(t);
-      await assert.rejects(git.lerConteudo(...pedir(b)), { message: "o Git falhou" });
-      await assert.rejects(git.lerConteudo(a, BYTES.length), { message: "o Git falhou" });
+      // Pedidos juntos: o segundo espera o primeiro falhar.
+      const pedidos = [git.lerConteudo(...pedir(b)), git.lerConteudo(a, BYTES.length)];
+      const [primeiro, segundo] = await Promise.allSettled(pedidos);
+      assert.equal(primeiro?.status, "rejected");
+      assert.match(String(primeiro.reason), /o Git falhou/);
+      assert.deepEqual(segundo, { status: "fulfilled", value: BYTES });
     });
   }
+
+  it("confere o conteúdo também num repositório que usa SHA-256", async (t) => {
+    const { pasta, ambiente, git: rodar } = criarPastaTemporaria(t);
+    rodar("init", "--quiet", "--object-format=sha256");
+    const comando = ["hash-object", "-w", "--stdin"];
+    const conteudo = execFileSync("git", comando, { cwd: pasta, env: ambiente, input: OUTROS })
+      .toString()
+      .trim();
+    assert.equal(conteudo.length, 64);
+    const git = criarGit(pasta, { variaveis: ambiente, sinal: new AbortController().signal });
+    try {
+      assert.deepEqual(await git.lerConteudo(conteudo, OUTROS.length), OUTROS);
+    } finally {
+      await git.encerrar();
+    }
+  });
 
   it("encerra também com uma resposta lida pela metade", { timeout: PRAZO }, async (t) => {
     const { git, a } = preparar(t);

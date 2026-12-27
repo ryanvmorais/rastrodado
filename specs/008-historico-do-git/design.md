@@ -72,13 +72,13 @@ No JSON, `commit` é só o hash inteiro, e cada um dos outros caminhos vira um o
 
 A forma da `Escolha` de uma pasta, para o resto do comando a receber igual, com dois campos a mais:
 
-| Campo      | O que muda no histórico                                                                      |
-| ---------- | -------------------------------------------------------------------------------------------- |
-| `arquivos` | um item por versão, com a `versao` ao lado do `caminho`                                      |
-| `fechados` | as versões que não chegam ao motor, com o motivo `conteudo-ausente` ou `grande-demais`       |
-| `fora`     | conta caminhos diferentes, e não versões                                                     |
-| `faltas`   | novo: `clone-raso`, `clone-parcial` e `leitura-interrompida`; vazia com o histórico completo |
-| `commits`  | novo: quantos há, para distinguir o repositório vazio do que não tem planilha                |
+| Campo      | O que muda no histórico                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------- |
+| `arquivos` | um item por versão, com a `versao` ao lado do `caminho`                                           |
+| `fechados` | as versões que não chegam ao motor: `conteudo-ausente`, `grande-demais` ou `leitura-interrompida` |
+| `fora`     | conta caminhos diferentes, e não versões                                                          |
+| `faltas`   | novo: `clone-raso`, `clone-parcial` e `leitura-interrompida`; vazia com o histórico completo      |
+| `commits`  | novo: quantos há, para distinguir o repositório vazio do que não tem planilha                     |
 
 Os formatos que o motor não lê e a referência do Git LFS não estão em `fechados`: chegam ao motor, que os recusa com o motivo, como numa pasta.
 
@@ -109,7 +109,7 @@ Todo processo nasce do mesmo jeito:
 
 A saída de erro do Git é lida só para reconhecer duas situações, a pasta que não é um repositório e a recusa de abri-lo. Ela nunca é mostrada (RF-11).
 
-O processo termina com o sinal que o `rastrodado.js` entrega. No Ctrl+C, e quando quem lia a saída a fecha, ele é encerrado antes de o comando sair, com os códigos de hoje, `130` e `2` (RF-10).
+O processo termina com o sinal que o `rastrodado.js` entrega, e nenhum outro é aberto depois dele. No Ctrl+C, e quando quem lia a saída a fecha, ele é encerrado antes de o comando sair, com os códigos de hoje, `130` e `2` (RF-10).
 
 ### Repositório (`repositorio.js`)
 
@@ -118,6 +118,7 @@ Só roda com `--historico`: sem a opção, o Git não é nem procurado. Na ordem
 1. O caminho existe e é uma pasta.
 2. O Git existe e é o 2.39 ou mais novo.
 3. O `rev-parse` diz se é um repositório, se a pasta indicada é a raiz e se o clone é raso. Valem como raiz a da pasta de trabalho, a de um repositório _bare_ e a própria `.git`.
+4. O `config` diz se o clone é parcial, pela marca que o `--filter` deixa (`remote.*.partialclonefilter` ou `extensions.partialclone`).
 
 ### Histórico (`historico.js`)
 
@@ -134,14 +135,14 @@ Quatro perguntas ao Git:
 - **A pilha do `stash` é pedida à parte.** O `--all` só alcança o mais recente; os anteriores estão na lista do próprio `stash` (RF-02).
 - **O commit mais antigo é o primeiro da lista.** A ordem é por data, mas um commit nunca vem antes do pai dele, mesmo com o relógio errado.
 - **As regras são as de uma pasta** (RF-03), aplicadas ao caminho a partir da raiz: primeiro a cada pasta dele e depois ao nome. Uma pasta ignorada conta uma vez, e os arquivos dela não são contados. Um link simbólico é reconhecido pelo tipo que o Git dá, e um submódulo é pulado.
-- **Um conteúdo que falta não é pedido.** Ele sai como `conteudo-ausente`, e o clone, como parcial (RF-04).
-- **Se faltam as listas de arquivos, o Git para no meio.** É o clone feito com `--filter=tree:0`. O que já foi listado é analisado, e o histórico sai como incompleto.
+- **Um conteúdo que falta não é pedido.** Num clone parcial, ele sai como `conteudo-ausente`, e o clone, como parcial (RF-04). Em outro repositório, o que foi apagado ou não abre é um dano: a versão sai como `leitura-interrompida`, porque clonar de novo sem `--filter` não mudaria nada.
+- **Se faltam as listas de arquivos, o Git para no meio.** É o clone feito com `--filter=tree:0`. O que já foi listado é analisado, e o histórico sai como incompleto, com a frase do clone parcial. Sem nada a faltar no clone, a frase é a do Git que parou.
 
 ### Versão do Git (`versao-do-git.js`)
 
 Uma classe com os quatro membros de `Blob` que o motor usa, como a do disco. O Git não entrega um trecho do meio de um conteúdo, e o XLSX pede um: por isso a versão fica inteira na memória enquanto é analisada, e sai quando a seguinte é pedida (RNF-06, ADR-5).
 
-O `cat-file --batch` entrega os conteúdos, um por pedido, no mesmo processo. O tamanho e o identificador da resposta são conferidos com os pedidos. Se o Git para no meio de um conteúdo danificado, a leitura daquela versão falha, o motor a dá como `leitura-interrompida`, e a seguinte abre um processo novo (RF-04).
+O `cat-file --batch` entrega os conteúdos, um por pedido, no mesmo processo. O tamanho e o identificador da resposta são conferidos com os pedidos. O comando também recalcula o identificador a partir dos bytes: num ensaio, com o conteúdo trocado no disco, o Git entregou o novo sem reclamar, e a versão passaria por limpa. Se o Git para no meio de um conteúdo danificado, a leitura daquela versão falha, o motor a dá como `leitura-interrompida`, e a seguinte abre um processo novo (RF-04).
 
 ### Relatório do histórico (`relatorio-do-historico.js`)
 
@@ -168,7 +169,7 @@ A ajuda ganha a opção, o que ela alcança e o que fica de fora: o reflog, os s
 
 ### Guardas do lint
 
-- `cli/git.js` pode importar o `node:child_process`, e dele só o `spawn`. O primeiro argumento de cada chamada tem de ser o texto `"git"`, a opção `shell` é recusada, e o `spawn` não pode ser entregue a outra função.
+- `cli/git.js` pode importar o `node:child_process`, e dele só o `spawn`, e o `node:crypto`, e dele só o `createHash`. O primeiro argumento de cada chamada tem de ser o texto `"git"`, a opção `shell` é recusada, e o `spawn` não pode ser entregue a outra função.
 - O resto de `cli/` continua sem o módulo. O bloco do `git.js` repete a lista inteira de proibições, porque o mais específico substitui o anterior.
 
 ## Textos
@@ -284,14 +285,14 @@ Os outros campos são os de hoje. Uma versão que não chega ao motor está em `
 
 ### Dentro do repositório
 
-| Interface                                     | Contrato                                                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `executar(argumentos, ambiente)`              | o `ambiente` ganha `variaveis`, as do processo, e `sinal`, que manda parar                                                                             |
-| `criarGit(repositorio, { variaveis, sinal })` | `perguntar(argumentos, entrada)`, que devolve a saída aos poucos; `lerConteudo(conteudo, tamanho)`; e `encerrar()`, que fecha o processo dos conteúdos |
-| `conferirRepositorio(caminho, ambiente)`      | o repositório aberto e se o clone é raso, ou a mensagem do erro                                                                                        |
-| `escolherVersoes(git, { ignorar, raso })`     | a escolha do histórico                                                                                                                                 |
-| `lerMudancas(saida)`                          | da saída do `diff-tree`, em pedaços de qualquer tamanho, a cada mudança: commit, tipo, conteúdo e caminho                                              |
-| `criarVersaoDoGit(git, conteudo, tamanho)`    | a versão, com os quatro membros de `Blob`                                                                                                              |
+| Interface                                          | Contrato                                                                                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `executar(argumentos, ambiente)`                   | o `ambiente` ganha `variaveis`, as do processo, e `sinal`, que manda parar                                                                             |
+| `criarGit(repositorio, { variaveis, sinal })`      | `perguntar(argumentos, entrada)`, que devolve a saída aos poucos; `lerConteudo(conteudo, tamanho)`; e `encerrar()`, que fecha o processo dos conteúdos |
+| `conferirRepositorio(caminho, ambiente)`           | o repositório aberto e se o clone é raso ou parcial, ou a mensagem do erro                                                                             |
+| `escolherVersoes(git, { ignorar, raso, parcial })` | a escolha do histórico                                                                                                                                 |
+| `lerMudancas(saida)`                               | da saída do `diff-tree`, em pedaços de qualquer tamanho, a cada mudança: commit, tipo, conteúdo e caminho                                              |
+| `criarVersaoDoGit(git, conteudo, tamanho)`         | a versão, com os quatro membros de `Blob`                                                                                                              |
 
 ## ADRs
 
@@ -381,7 +382,7 @@ O comando é chamado pelo `executar`. Só o Ctrl+C e a saída fechada antes do f
 ### O que cada parte cobre
 
 - **O alcance:** uma planilha apagada, movida, alterada, só numa branch, só numa branch remota, só numa tag, no `stash` mais recente, num mais antigo e nascida num merge. O controle positivo é uma que só o reflog alcança: ela existe no repositório e não aparece.
-- **Nada passa por limpo:** o clone raso, os clones parciais sem conteúdos e sem listas de arquivos, o Git LFS, a versão acima do limite, reduzido no teste, e o conteúdo trocado, cortado e apagado terminam em `2`. O controle é o mesmo repositório inteiro.
+- **Nada passa por limpo:** o clone raso, os clones parciais sem conteúdos e sem listas de arquivos, o Git LFS, a versão acima do limite, com o tamanho aumentado na resposta do Git, e o conteúdo trocado, cortado e apagado terminam em `2`. O controle é o mesmo repositório inteiro.
 - **O que esconderia uma versão:** um `git replace`, um enxerto e `log.showRoot` desligado não mudam o resultado. O controle confere que cada um a esconde do Git sem as travas.
 - **Nenhuma rede:** a origem do clone parcial é uma pasta local, e o repositório libera o protocolo dela. O que falta continua a faltar depois da análise. O controle o baixa sem a trava.
 - **Nenhum programa:** filtro, conversor, monitor de arquivos, hook, programa de assinatura e comando de rede apontam para um que deixa uma marca, e, no Windows, um `git.exe` plantado na raiz. O controle confere que cada um deixa a marca quando é chamado.
