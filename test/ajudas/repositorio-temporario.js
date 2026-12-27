@@ -38,7 +38,9 @@ export const ambienteLimpo = () => ({
  */
 export const criarPastaTemporaria = (t) => {
   const pasta = mkdtempSync(join(tmpdir(), "rastrodado-"));
-  t.after(() => rmSync(pasta, { recursive: true, force: true }));
+  // No Windows, um processo que acaba de ser encerrado ainda segura a pasta por um instante. Só se
+  // ela não sai, o Node espera e tenta de novo.
+  t.after(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const ambiente = ambienteLimpo();
   return {
     pasta,
