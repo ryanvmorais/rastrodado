@@ -20,6 +20,7 @@ import {
   celulaDaLista,
   celulaDeTexto,
   montarFolha,
+  montarRelacoes,
   montarTextos,
   montarZip,
   partesComAbas,
@@ -56,7 +57,9 @@ describe("os limites de sempre", () => {
       bytesPorParteDeEstrutura: 16_777_216,
       caracteresPorMarcacao: 1_000_000,
       elementosAbertos: 1_000,
+      abas: 10_000,
       colunas: 16_384,
+      colunasNoTotal: 1_000_000,
       caracteresPorCelula: 1_000_000,
       caracteresPorLinha: 16_000_000,
       caracteresRelidos: 64_000_000,
@@ -384,6 +387,132 @@ describe("o limite do texto entregue por XLSX", () => {
       ],
     );
     assert.deepEqual(avisos, [{ codigo: "aba-nao-lida", aba: 3, motivo: "limite" }]);
+  });
+});
+
+describe("o limite de abas do XLSX", () => {
+  const TRES = partesComAbas(
+    ["Um", "Dois", "Três"].map((nome) => ({
+      nome,
+      conteudo: montarFolha(`<row r="1">${celulaDeTexto("A1", nome)}</row>`),
+    })),
+  );
+
+  it("não muda nada no arquivo que chega a ele", async () => {
+    const { tabelas, avisos } = await lerPartes(TRES, { abas: 3 });
+    assert.deepEqual(
+      tabelas.map(({ inicio, todas }) => [inicio.nome, todas]),
+      ["Um", "Dois", "Três"].map((nome) => [nome, [comValores(1, { 1: nome })]]),
+    );
+    assert.deepEqual(avisos, []);
+  });
+
+  it("recusa o que passa dele, sem ler nenhuma", async () => {
+    const { tabelas, recusa } = await lerPartes(TRES, { abas: 2 });
+    assert.deepEqual([tabelas, recusa], [[], "limite"]);
+  });
+});
+
+describe("o limite de colunas do XLSX, na soma das abas", () => {
+  const numero = (/** @type {string} */ endereco) => `<c r="${endereco}"><v>7</v></c>`;
+  const DE_TRES =
+    `<row r="1">${numero("A1")}${numero("C1")}</row>` +
+    `<row r="2">${numero("B2")}${numero("C2")}</row>`;
+  const montar = (/** @type {string[]} */ ...abas) =>
+    partesComAbas(abas.map((linhas, i) => ({ nome: `${i}`, conteudo: montarFolha(linhas) })));
+
+  it("conta cada coluna uma vez, e não muda nada no arquivo que chega a ele", async () => {
+    const { tabelas, avisos } = await lerPartes(montar(DE_TRES, DE_TRES), { colunasNoTotal: 6 });
+    assert.deepEqual(
+      tabelas.map(({ todas, fim }) => [todas.length, fim.totalDeColunas, fim.avisos]),
+      [
+        [2, 3, []],
+        [2, 3, []],
+      ],
+    );
+    assert.deepEqual(avisos, []);
+  });
+
+  it("para a leitura na linha que passa dele, com as de antes", async () => {
+    const estreita = `<row r="1">${numero("A1")}</row><row r="2">${numero("C2")}</row>`;
+    const { tabelas } = await lerPartes(montar(DE_TRES, estreita), { colunasNoTotal: 5 });
+    assert.deepEqual(
+      tabelas.map(({ todas, fim }) => [todas.length, fim.completa, fim.avisos]),
+      [
+        [2, true, []],
+        [1, false, [parouEm("colunasNoTotal", 2)]],
+      ],
+    );
+  });
+
+  it("não lê a aba que não cabe, e lê a seguinte que ainda cabe", async () => {
+    const deDuas = `<row r="1">${numero("B1")}</row>`;
+    const partes = montar(DE_TRES, `<row r="1">${numero("C1")}</row>`, deDuas);
+    const { tabelas, avisos } = await lerPartes(partes, { colunasNoTotal: 5 });
+    assert.deepEqual(
+      tabelas.map(({ inicio, fim }) => [inicio.aba, fim.completa]),
+      [
+        [1, true],
+        [3, true],
+      ],
+    );
+    assert.deepEqual(avisos, [{ codigo: "aba-nao-lida", aba: 2, motivo: "limite" }]);
+  });
+});
+
+describe("o custo da estrutura de um XLSX", () => {
+  /**
+   * Lê um arquivo e mede quanto demorou.
+   *
+   * @param {import("../ajudas/montar-xlsx.js").Parte[]} partes As partes.
+   * @returns {Promise<{ leitura: import("../ajudas/juntar-eventos.js").Leitura, demorou: number }>}
+   *   O resultado e os milissegundos.
+   */
+  const medir = async (partes) => {
+    const blob = new Blob([montarZip(partes)]);
+    const comeco = performance.now();
+    const leitura = await juntarEventos(lerPlanilha(blob));
+    return { leitura, demorou: performance.now() - comeco };
+  };
+
+  it("não se multiplica com muitas abas e muitas relações", async () => {
+    const relacoes = Array.from({ length: 100_000 }, (_, i) => ({
+      id: `y${i}`,
+      tipo: "x",
+      alvo: "",
+    }));
+    const partes = partesComAbas([{ nome: "Um", conteudo: montarFolha("") }]).map((parte) => {
+      if (parte.nome === "xl/_rels/workbook.xml.rels") {
+        return { ...parte, conteudo: montarRelacoes(relacoes) };
+      }
+      if (parte.nome !== "xl/workbook.xml") return parte;
+      return {
+        ...parte,
+        conteudo: `${parte.conteudo}`.replace(/<sheet .*?\/>/, '<sheet name="a"/>'.repeat(10_000)),
+      };
+    });
+    const { leitura, demorou } = await medir(partes);
+    assert.equal(leitura.recusa, "corrompido");
+    // Leva décimos de segundo. Com cada aba procurada na lista inteira, passaria de cinco segundos.
+    assert.ok(demorou < 2_000, `demorou ${Math.round(demorou)} ms`);
+  });
+
+  it("não se multiplica com muitos atributos na mesma marcação", async () => {
+    const atributos = 'a="" '.repeat(198_000);
+    const linhas = Array.from(
+      { length: 5 },
+      (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" ${atributos}><v>${i}</v></c></row>`,
+    );
+    const { leitura, demorou } = await medir(
+      partesDoXlsx({ [FOLHA]: montarFolha(linhas.join("")) }),
+    );
+    const { todas } = unicaTabela(leitura);
+    assert.deepEqual(
+      todas.map(({ valores }) => valores),
+      [[0], [1], [2], [3], [4]],
+    );
+    // Leva décimos de segundo. Com o fim procurado de novo em cada atributo, passaria de dez.
+    assert.ok(demorou < 2_000, `demorou ${Math.round(demorou)} ms`);
   });
 });
 

@@ -186,6 +186,7 @@ async function* lerCsv(blob, limites) {
  * @property {Pasta} pasta A pasta em que as abas estão.
  * @property {ListaDeTextos} lista Os textos que as células apontam.
  * @property {number} caracteresEntregues Quantos já saíram, na soma das abas.
+ * @property {number} colunas Quantas as abas já têm, somadas.
  */
 
 /**
@@ -212,6 +213,7 @@ async function* lerAba(aberto, aba, limites) {
   }
 
   let usouLista = false;
+  let largura = 0;
   const linhas = lerFolha(zip.lerTexto(aba.entrada), limites, {
     acharTexto: (indice) => {
       usouLista = true;
@@ -223,7 +225,13 @@ async function* lerAba(aberto, aba, limites) {
     aoCortarCelula: () => {
       tabela.contar("celula-cortada", 1);
     },
-    aoLerValor: (caracteres) => {
+    aoLerValor: (caracteres, coluna) => {
+      if (coluna > largura) {
+        const colunas = aberto.colunas + coluna - largura;
+        if (colunas > limites.colunasNoTotal) throw new LimiteAtingido("colunasNoTotal");
+        aberto.colunas = colunas;
+        largura = coluna;
+      }
       const total = aberto.caracteresEntregues + caracteres;
       if (total > limites.caracteresEntregues) throw new LimiteAtingido("caracteresEntregues");
       aberto.caracteresEntregues = total;
@@ -271,7 +279,7 @@ async function* lerXlsx(zip, limites) {
   yield { tipo: "arquivo", formato: "xlsx", codificacao: null, separador: null };
   const lista = await lerTextos(zip, pasta.textos, limites);
   /** @type {XlsxAberto} */
-  const aberto = { zip, pasta, lista, caracteresEntregues: 0 };
+  const aberto = { zip, pasta, lista, caracteresEntregues: 0, colunas: 0 };
 
   /** @type {Aviso[]} */
   const avisos = [];

@@ -41,8 +41,14 @@ const ASPA_SIMPLES = "'".charCodeAt(0);
 const COMENTARIO = "<!--";
 const CDATA = "<![CDATA[";
 
-/** @type {Record<string, string>} */
-const ENTIDADES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+// Num objeto, um nome como `constructor` acharia o que todo objeto tem.
+const ENTIDADES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+]);
 // O XML manda ler as três quebras de linha como uma só, a `\n`. A que o arquivo traz pelo número,
 // `&#13;`, é conteúdo, e não passa por aqui.
 const QUEBRA_COM_CR = /\r\n?/g;
@@ -74,7 +80,7 @@ const malformado = () => new FalhaDeLeitura("parte-corrompida");
 const trocarReferencias = (texto) => {
   if (!texto.includes("&")) return texto;
   return texto.replace(REFERENCIA, (inteira, hexadecimal, decimal, nome) => {
-    if (nome !== undefined) return ENTIDADES[nome] ?? inteira;
+    if (nome !== undefined) return ENTIDADES.get(nome) ?? inteira;
     const codigo = decimal === undefined ? parseInt(hexadecimal, 16) : parseInt(decimal, 10);
     return codigo <= ULTIMO_CARACTERE ? String.fromCodePoint(codigo) : inteira;
   });
@@ -183,8 +189,11 @@ export const criarLeitorDeXml = (ouvinte, limites) => {
    */
   const acharFimDoElemento = (texto, inicio) => {
     let posicao = inicio + vistos;
+    let fim = -1;
     for (;;) {
-      const fim = texto.indexOf(">", posicao);
+      // Só se o anterior ficou para trás, dentro de um valor: com muitos atributos, procurá-lo em
+      // cada um percorreria a marcação inteira de novo.
+      if (fim < posicao) fim = texto.indexOf(">", posicao);
       let abre = posicao;
       while (abre < fim && !eAspa(texto.charCodeAt(abre))) abre += 1;
       if (fim !== -1 && abre === fim) {

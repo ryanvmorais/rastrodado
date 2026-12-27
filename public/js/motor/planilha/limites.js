@@ -22,7 +22,9 @@ const GB = 1024 ** 3;
  *   parte de estrutura.
  * @property {number} caracteresPorMarcacao Uma marcação do XML, com os atributos dela.
  * @property {number} elementosAbertos Os elementos do XML abertos um dentro do outro.
+ * @property {number} abas As abas de um XLSX.
  * @property {number} colunas As colunas de uma tabela.
+ * @property {number} colunasNoTotal As colunas de um XLSX, na soma das abas.
  * @property {number} caracteresPorCelula O texto de uma célula.
  * @property {number} caracteresPorLinha O texto de uma linha.
  * @property {number} caracteresRelidos O que o CSV relê por causa de aspas, no total.
@@ -58,8 +60,14 @@ export const LIMITES = Object.freeze({
   caracteresPorMarcacao: 1_000_000,
   // O nome de cada elemento aberto fica na memória. Uma planilha não passa de uma dúzia.
   elementosAbertos: 1_000,
+  // Muitas abas podem apontar para a mesma parte: poucos KB renderiam trabalho sem fim. Uma
+  // planilha comum tem dezenas.
+  abas: 10_000,
   // O máximo do Excel.
   colunas: 16_384,
+  // O resultado da análise guarda cada coluna de cada aba, também as vazias. São 61 abas com a
+  // largura máxima do Excel.
+  colunasNoTotal: 1_000_000,
   // O Excel para em 32.767; a folga é para o CSV.
   caracteresPorCelula: 1_000_000,
   // A linha fica inteira na memória.

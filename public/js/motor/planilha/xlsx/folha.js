@@ -28,8 +28,8 @@ import { criarLeitorDeXml, lerAtributo } from "./xml.js";
  *   não a conhece, como uma imagem: o valor dela no arquivo é um erro, e o resto está noutra parte.
  * @property {() => void} aoCortarCelula Chamado em cada célula que passa do limite de caracteres, e
  *   de que só sai o começo.
- * @property {(caracteres: number) => void} aoLerValor Recebe quantos caracteres tem cada valor. Se
- *   lança um erro, a leitura para antes dele.
+ * @property {(caracteres: number, coluna: number) => void} aoLerValor Recebe quantos caracteres tem
+ *   cada valor e em que coluna ele está. Se lança um erro, a leitura para antes dele.
  * @property {(primeira: number, ultima: number) => void} aoOcultarColunas Chamado em cada faixa de
  *   colunas ocultas, antes das linhas.
  */
@@ -243,7 +243,7 @@ const criarMontagem = (limites, daFolha) => {
     if (caracteresDaLinha > limites.caracteresPorLinha) {
       throw new LimiteAtingido("caracteresPorLinha");
     }
-    daFolha.aoLerValor(caracteres);
+    daFolha.aoLerValor(caracteres, coluna);
     if (cortada) daFolha.aoCortarCelula();
     posicoes.push(coluna);
     valores.push(lido);
