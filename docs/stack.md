@@ -117,7 +117,7 @@ As fontes dos títulos e do texto, em WOFF2, servidas pela própria página, cad
 
 A planilha é lida num worker, fora da tela, que continua respondendo. A página cria dois ao abrir: um trabalha, e o outro assume se o primeiro falhar ou não parar depois de um cancelamento. A CSP, num `<meta>` da própria página, proíbe conexão, envio de formulário e recurso de outra origem. O cabeçalho HTTP a repete e acrescenta o `frame-ancestors`, que impede outro site de mostrar a página dentro dele e na `<meta>` não vale.
 
-**Por que assim:** um worker carregado pelo endereço segue a CSP da resposta dele, e não a da página, e um envio feito lá dentro sairia. Criado de um `blob:`, ele segue a da página. A medição, nos três navegadores, está no ADR-1 da [spec 004](../specs/004-pagina/design.md). Alternativa descartada: a CSP só num cabeçalho HTTP, que uma cópia da página noutro servidor perderia. Trade-off: os módulos do motor são carregados duas vezes ao abrir.
+**Por que estes:** um worker carregado pelo endereço segue a CSP da resposta dele, e não a da página, e um envio feito lá dentro sairia. Criado de um `blob:`, ele segue a da página. A medição, nos três navegadores, está no ADR-1 da [spec 004](../specs/004-pagina/design.md). Alternativa descartada: a CSP só num cabeçalho HTTP, que uma cópia da página noutro servidor perderia. Trade-off: os módulos do motor são carregados duas vezes ao abrir.
 
 **Estudar:** `postMessage`, `URL.createObjectURL`, `default-src` e `connect-src`, `frame-ancestors`, o que a CSP não barra (a ida a outro endereço).
 
@@ -133,7 +133,7 @@ O comando usa só o que vem com o Node: o `util.parseArgs` separa os argumentos,
 
 O `--historico` é a única opção que precisa de outro programa: o Git instalado, do 2.39 em diante, que o `cli/git.js` abre com o `child_process.spawn`. As perguntas usam só os comandos feitos para programas, como o `rev-list` e o `cat-file --batch`, e o ambiente do processo trava a rede e os programas que a configuração do repositório mandaria rodar.
 
-**Por que assim:** sem dependências, quem instala o comando recebe só arquivos que pode ler aqui. O `fs.openAsBlob` do Node foi descartado porque custa alguns milissegundos por arquivo, e o `path.matchesGlob`, porque não casa com o que está em pasta oculta. A medida e o porquê estão nos ADR-3 e 4 da [spec 007](../specs/007-linha-de-comando/design.md). Trade-off: as mensagens, os padrões e a leitura são nossos para manter.
+**Por que estes:** sem dependências, quem instala o comando recebe só arquivos que pode ler aqui. O `fs.openAsBlob` do Node foi descartado porque custa alguns milissegundos por arquivo, e o `path.matchesGlob`, porque não casa com o que está em pasta oculta. A medida e o porquê estão nos ADR-3 e 4 da [spec 007](../specs/007-linha-de-comando/design.md). Trade-off: as mensagens, os padrões e a leitura são nossos para manter.
 
 **Por que o Git instalado:** ler o formato interno de um repositório seria manter um segundo leitor inteiro, com o risco de deixar algo passar. Alternativa descartada: o `git log`, que obedece à configuração do repositório e pode esconder commits ou rodar um programa. O porquê está nos ADR-1 e 2 da [spec 008](../specs/008-historico-do-git/design.md). Trade-off: quem usa a opção precisa ter o Git.
 

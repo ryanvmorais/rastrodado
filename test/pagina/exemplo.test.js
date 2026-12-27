@@ -33,7 +33,8 @@ const lerTexto = (html) =>
   html
     .replace(/<[^>]*>|&nbsp;/g, " ")
     .replace(/\s+/g, " ")
-    // A vírgula depois da letra, só para leitor de tela, tem marcas próprias, que viraram um espaço.
+    // A vírgula depois da letra, só para leitor de tela, tem marcas próprias, que viraram um
+    // espaço.
     .replace(/ ,/g, ",")
     .trim();
 

@@ -19,7 +19,7 @@ A opção já nasce com as travas do Git e com o código `2` para tudo o que fal
 ## Etapa 0 — As regras de uma pasta, prontas para outra origem
 
 Bloqueada por: nenhuma.
-PR: 1 de 1.
+PR: 1 de 1 (#71).
 
 Entrega: nada muda para quem usa o comando. As regras do que entra na análise ficam prontas para servir também a caminhos que não estão no disco.
 
@@ -31,7 +31,7 @@ Entrega: nada muda para quem usa o comando. As regras do que entra na análise f
 ## Etapa 1 — A planilha apagada aparece
 
 Bloqueada por: Etapa 0.
-PR: 2 (1a: da opção ao código de saída, com todo o alcance e todas as travas; 1b: cada falta com a sua frase, o andamento e a parada).
+PR: 2 (1a: da opção ao código de saída, com todo o alcance e todas as travas, #72; 1b: cada falta com a sua frase, o andamento e a parada, #73).
 
 Entrega: `node cli/rastrodado.js --historico .` analisa todas as versões que o repositório entrega e devolve o código certo. Até a Etapa 2, cada versão com algo a dizer sai completa, com o caminho, a data e o commit. Até a Etapa 3, `--json` junto com `--historico` é um erro de uso. A etapa conta com um motor que já recusa a referência do Git LFS (#69).
 
@@ -65,7 +65,7 @@ Parte 1b:
 ## Etapa 2 — O resultado por planilha
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#74).
 
 Entrega: uma planilha com cinquenta versões ocupa um trecho da saída, e não cinquenta, e o fim diz de quantas pessoas são os dados no histórico inteiro.
 
@@ -79,7 +79,7 @@ Entrega: uma planilha com cinquenta versões ocupa um trecho da saída, e não c
 ## Etapa 3 — O JSON
 
 Bloqueada por: Etapa 2.
-PR: 1 de 1.
+PR: 1 de 1 (#75).
 
 Entrega: outro programa lê todas as versões, com o commit e a data de cada uma, e sabe se o histórico estava completo.
 
@@ -92,7 +92,7 @@ Entrega: outro programa lê todas as versões, com o commit e a data de cada uma
 ## Etapa 4 — Documentação e fechamento
 
 Bloqueada por: Etapa 3.
-PR: 1 de 1.
+PR: 1 de 1 (#76).
 
 Entrega: quem nunca viu a opção a acha na ajuda, entende o que ela alcança e sabe o que fazer com um achado.
 

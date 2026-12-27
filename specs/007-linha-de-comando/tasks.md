@@ -19,7 +19,7 @@ O comando já nasce sem mostrar valores, sem rede e com o código `2` para o que
 ## Etapa 0 — As frases em comum
 
 Bloqueada por: nenhuma.
-PR: 1 de 1.
+PR: 1 de 1 (#61).
 
 Entrega: nada muda para quem usa a página. As frases ficam prontas para servir também ao comando.
 
@@ -34,7 +34,7 @@ Entrega: nada muda para quem usa a página. As frases ficam prontas para servir 
 ## Etapa 1 — Arquivos indicados pelo nome
 
 Bloqueada por: Etapa 0.
-PR: 2 (1a: um arquivo, do comando ao código de saída, sem nenhum dado num nome; 1b: vários arquivos, andamento e interrupção).
+PR: 2 (1a: um arquivo, do comando ao código de saída, sem nenhum dado num nome, #62; 1b: vários arquivos, andamento e interrupção, #63).
 
 Entrega: `node cli/rastrodado.js clientes.xlsx` diz o que há na planilha, com as frases da página, e devolve o código certo.
 
@@ -61,7 +61,7 @@ Entrega: `node cli/rastrodado.js clientes.xlsx` diz o que há na planilha, com a
 ## Etapa 2 — Pastas
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#64).
 
 Entrega: `node cli/rastrodado.js planilhas/` analisa a pasta inteira e diz o que ficou de fora.
 
@@ -76,7 +76,7 @@ Entrega: `node cli/rastrodado.js planilhas/` analisa a pasta inteira e diz o que
 ## Etapa 3 — JSON e tipos
 
 Bloqueada por: Etapa 2.
-PR: 1 de 1.
+PR: 1 de 1 (#65).
 
 Entrega: outro programa lê o resultado sem interpretar frases, e um hook pode barrar só alguns tipos.
 
@@ -91,7 +91,7 @@ Entrega: outro programa lê o resultado sem interpretar frases, e um hook pode b
 ## Etapa 4 — Pacote e hook
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#66).
 
 Entrega: o comando se instala fora do repositório e barra um commit.
 
@@ -106,7 +106,7 @@ Entrega: o comando se instala fora do repositório e barra um commit.
 ## Etapa 5 — Medidas, documentação e fechamento
 
 Bloqueada por: Etapas 2, 3 e 4.
-PR: 1 de 1.
+PR: 1 de 1 (#67).
 
 Entrega: as metas foram medidas, os documentos descrevem o comando, e a spec é fechada.
 

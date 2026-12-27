@@ -86,7 +86,10 @@ const SO_ALGARISMOS = /^\d+$/;
  */
 const textoDaCelula = (valor) => comoTexto(valor).trim();
 
-// --- Primeira leitura: o veredito ---
+// ---------------------------------------------------------------------------
+// PRIMEIRA LEITURA
+// O veredito da coluna.
+// ---------------------------------------------------------------------------
 
 /**
  * Cria os contadores de um tipo.
@@ -259,7 +262,10 @@ export const julgar = (contadores, ehColuna = true) => {
   return resposta;
 };
 
-// --- Segunda leitura: os distintos e as linhas ---
+// ---------------------------------------------------------------------------
+// SEGUNDA LEITURA
+// Os distintos e as linhas em que estão.
+// ---------------------------------------------------------------------------
 
 /**
  * @typedef {object} ContagemDaColuna

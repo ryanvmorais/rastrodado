@@ -18,7 +18,9 @@ import { abrirZip } from "./xlsx/zip.js";
 /** @import { Limites } from "./limites.js" */
 /** @import { Zip } from "./xlsx/zip.js" */
 
-// --- Os binários ---
+// ---------------------------------------------------------------------------
+// OS BINÁRIOS
+// ---------------------------------------------------------------------------
 
 // "PK" e dois bytes. Só o "PK" não basta: um CSV pode começar por ele.
 const ZIP = [0x50, 0x4b, 0x03, 0x04];
@@ -100,7 +102,9 @@ export const abrirBinario = async (blob, limites) => {
   return null;
 };
 
-// --- O texto ---
+// ---------------------------------------------------------------------------
+// O TEXTO
+// ---------------------------------------------------------------------------
 
 // Onde procurar um caractere de controle: um arquivo binário o tem logo no começo. Depois disso, um
 // deles perdido no meio de uma tabela é sujeira da exportação, e não motivo para recusá-la.

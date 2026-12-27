@@ -35,7 +35,8 @@ node --test --test-name-pattern="CNPJ" test/digitos.test.js
 # Abre a página em http://127.0.0.1:8000, só neste computador
 pnpm servir
 
-# Confere a página e lê as mesmas planilhas no Chromium, no Firefox e no WebKit; na primeira vez, baixe-os antes
+# Confere a página e lê as mesmas planilhas no Chromium, no Firefox e no WebKit; na primeira vez,
+# baixe-os antes
 pnpm exec playwright install chromium firefox webkit
 pnpm test:navegadores
 

@@ -312,6 +312,7 @@ const separarLinhas = (eventos) => {
  *
  * @param {Evento[]} eventos O que o navegador leu.
  * @param {Evento[]} esperados O que o Node leu.
+ * @returns {void}
  */
 const conferirIguais = (eventos, esperados) => {
   // Um evento por vez: a diferença entre as planilhas inteiras seria ilegível.

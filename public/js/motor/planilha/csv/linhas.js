@@ -107,6 +107,7 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
   /**
    * Põe na linha a célula que terminou, se ela tem algum texto.
    *
+   * @returns {void}
    * @throws {LimiteAtingido} Se a linha passa do limite de colunas ou do de caracteres.
    */
   const fecharCelula = () => {
@@ -147,6 +148,7 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
    * Desfaz a célula aberta: a leitura fica logo depois da aspa que a abriu, agora texto.
    *
    * @param {number} caracteres Quantos serão relidos.
+   * @returns {void}
    */
   const desfazerAspa = (caracteres) => {
     estado = SEM_ASPAS;
@@ -171,6 +173,7 @@ export const criarLeitorDeLinhas = (separador, limites, ouvinte) => {
    * @param {string} pedaco O próximo texto.
    * @param {boolean} acabou `true` se não há mais nenhum: a aspa ainda aberta não vai fechar.
    * @param {LinhaDoCsv[]} prontas Recebe as linhas que terminaram.
+   * @returns {void}
    */
   const percorrer = (pedaco, acabou, prontas) => {
     const texto = guardado + pedaco;

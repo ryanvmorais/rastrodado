@@ -853,7 +853,8 @@ describe("o que faltou ler", () => {
   const LIMITE = /** @type {const} */ ({ codigo: "limite", aba: 1, limite: "colunas" });
 
   for (const [caso, base, achou, daTabela, doArquivo, frase] of /**
-   * @type {[string, Base | null, boolean, TabelaAnalisada["avisos"], AvisoDoMotor[], string | null][]}
+   * @type {[string, Base | null, boolean, TabelaAnalisada["avisos"], AvisoDoMotor[],
+   *   string | null][]}
    */ ([
     ["com um total, fala das pessoas", "cpf", true, [LIMITE], [], GENTE],
     ["sem nenhum achado, fala dos dados", null, false, [LIMITE], [], DADOS],

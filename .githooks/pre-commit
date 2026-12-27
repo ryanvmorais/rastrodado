@@ -13,10 +13,6 @@ set -euo pipefail
 
 #######################################
 # Roda as etapas do portão, na ordem.
-# Globals:
-#   nenhuma
-# Arguments:
-#   nenhum
 # Outputs:
 #   uma linha por etapa e a saída da ferramenta, em STDOUT
 # Returns:

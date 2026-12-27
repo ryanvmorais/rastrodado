@@ -29,9 +29,10 @@ import { dirname } from "node:path";
  * O Git preso a um repositório.
  *
  * @typedef {object} Git
- * @property {(argumentos: readonly string[], entrada?: string) => AsyncGenerator<Uint8Array>} perguntar
- *   Roda uma pergunta e devolve a saída aos poucos. No fim dela, lança a `FalhaDoGit` se o Git
- *   terminou com erro: o que já saiu vale, mas pode faltar algo.
+ * @property {(argumentos: readonly string[], entrada?: string) =>
+ *   AsyncGenerator<Uint8Array>} perguntar Roda uma pergunta e devolve a saída aos poucos. No fim
+ *   dela, lança a `FalhaDoGit` se o Git terminou com erro: o que já saiu vale, mas pode faltar
+ *   algo.
  * @property {(conteudo: string, tamanho: number) => Promise<Uint8Array>} lerConteudo Entrega um
  *   conteúdo inteiro, ou falha se ele está danificado. Só o último pedido fica na memória.
  * @property {() => Promise<void>} encerrar Fecha o processo que entrega conteúdos e espera

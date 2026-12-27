@@ -40,7 +40,8 @@
 
 /* 2. Cores e escala
    Os nomes são os do Oat, que os lê. As duas cores de cada papel ficam na mesma linha, e o tema é o
-   do sistema (RNF-07): o `color-scheme` vem do Oat. */
+   do sistema (RNF-07): o `color-scheme` vem do Oat. Todo texto passa dos 4,5:1 (RNF-06). O de apoio
+   (`--muted-foreground`) é o que chega mais perto: 6,1:1 sobre `--muted` e 5,4:1 na faixa. */
 
 :root {
   --background: light-dark(#fff, #13101c);
@@ -55,6 +56,13 @@
   --border: light-dark(#d9d4e8, #373049);
   --input: light-dark(#877fa0, #827a9b);
   --ring: light-dark(#4b2e91, #c2b0f5);
+
+  /* Iguais nos dois temas: ficam sobre a faixa violeta ou são sombra. */
+  --link-na-faixa: #fff;
+  --fio-do-cabecalho: rgb(255 255 255 / 0.45);
+  --contorno-da-marca: rgb(255 255 255 / 0.7);
+  --sombra-de-perto: rgb(29 24 48 / 0.12);
+  --sombra-de-longe: rgb(29 24 48 / 0.45);
 
   --radius-small: 0.375rem;
   --radius-medium: 0.875rem;
@@ -106,8 +114,8 @@ html:not(.serve) main {
   display: grid;
 }
 
-/* Quem não tem `light-dark()` ficaria com texto branco sobre branco: as cores que a mensagem usa são
-   repetidas aqui do jeito antigo. */
+/* Quem não tem `light-dark()` ficaria com texto branco sobre branco: as cores que a mensagem usa
+   são repetidas aqui do jeito antigo. */
 html:not(.serve) {
   --background: #fff;
   --foreground: #1d1830;
@@ -136,8 +144,8 @@ html:not(.serve) .sobre-cor {
 }
 
 /* 4. Base
-   O que muda nos elementos em relação ao Oat, que dá margens a títulos, parágrafos e listas: aqui, a
-   distância entre eles é a da grade em que estão. */
+   O que muda nos elementos em relação ao Oat, que dá margens a títulos, parágrafos e listas: aqui,
+   a distância entre eles é a da grade em que estão. */
 
 /* Numa grade ou numa linha flexível, um item não encolhe abaixo do conteúdo sem isto, e um nome
    comprido alargaria a página. */
@@ -189,8 +197,8 @@ h1 {
   line-height: 1.12;
 }
 
-/* O título de uma tela nova recebe o foco só para o leitor de tela o ler (RNF-06). Nele não há o que
-   acionar, e o contorno o faria parecer um botão. */
+/* O título de uma tela nova recebe o foco só para o leitor de tela o ler (RNF-06). Nele não há o
+   que acionar, e o contorno o faria parecer um botão. */
 h1:focus-visible {
   outline: none;
 }
@@ -217,7 +225,7 @@ a:not(.button):hover {
 }
 
 .sobre-cor a:not(.button) {
-  color: #fff;
+  color: var(--link-na-faixa);
 }
 
 /* 5. Peças
@@ -493,6 +501,7 @@ details li {
   background: var(--muted);
 }
 
+/* Com mais de uma frase, o aviso é uma lista: quem põe a classe é o js/pagina/telas.js. */
 .aviso.varios {
   display: grid;
   gap: 0.5rem;
@@ -507,7 +516,7 @@ details li {
    Uma linha fina de ponta a ponta separa a página dos dois. */
 
 body > header {
-  border-bottom: 1px solid rgb(255 255 255 / 0.45);
+  border-bottom: 1px solid var(--fio-do-cabecalho);
 }
 
 .topo {
@@ -530,7 +539,7 @@ body > header {
 .marca img {
   width: 32px;
   height: 32px;
-  outline: 1.5px solid rgb(255 255 255 / 0.7);
+  outline: 1.5px solid var(--contorno-da-marca);
   border-radius: 22%;
 }
 
@@ -606,8 +615,8 @@ body > header {
   align-content: center;
   padding: 2.25rem 2rem;
   box-shadow:
-    0 1px 2px rgb(29 24 48 / 0.12),
-    0 18px 40px -18px rgb(29 24 48 / 0.45);
+    0 1px 2px var(--sombra-de-perto),
+    0 18px 40px -18px var(--sombra-de-longe);
   text-align: center;
 }
 
@@ -1020,7 +1029,8 @@ div.copia {
   margin: 0;
 }
 
-/* Um quadrado marcado, como o do formulário, feito só de borda para sobreviver ao alto contraste. */
+/* Um quadrado marcado, como o do formulário, feito só de borda para sobreviver ao alto
+   contraste. */
 .ficha .marcar {
   gap: 0.5rem;
   padding: 0;
@@ -1313,6 +1323,7 @@ ul.longa {
     content: " encontrados";
   }
 
+  /* A classe `um` é posta pelo `montarLinha`, do js/pagina/telas.js, quando só há um. */
   .pilha .num.um::after {
     content: " encontrado";
   }

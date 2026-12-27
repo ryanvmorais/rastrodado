@@ -138,7 +138,10 @@ const linhasForaDosDados = ({ anteriores, linhaDoCabecalho, colunas }) => {
   return [...anteriores, cabecalho];
 };
 
-// --- Primeira leitura: de que tipo é cada coluna ---
+// ---------------------------------------------------------------------------
+// PRIMEIRA LEITURA
+// De que tipo é cada coluna, o que só se sabe no fim da tabela.
+// ---------------------------------------------------------------------------
 
 /**
  * @typedef {object} TabelaAberta
@@ -285,7 +288,10 @@ const julgarArquivo = async (blob, reducoes) => {
   return { julgadas, avisos };
 };
 
-// --- Segunda leitura: quantos valores distintos há, e em que linhas ---
+// ---------------------------------------------------------------------------
+// SEGUNDA LEITURA
+// Quantos valores distintos há, e em que linhas.
+// ---------------------------------------------------------------------------
 
 /**
  * Abre a contagem de uma tabela que já foi julgada.
@@ -415,7 +421,9 @@ const contarArquivo = async (blob, { julgadas, avisos }, doArquivo, reserva, red
   return null;
 };
 
-// --- O arquivo ---
+// ---------------------------------------------------------------------------
+// O ARQUIVO
+// ---------------------------------------------------------------------------
 
 // Uma aba destas não guarda dados: é um gráfico, uma caixa de diálogo ou os comandos de uma macro.
 // Sem ela, não falta nada.

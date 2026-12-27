@@ -56,7 +56,7 @@ O primeiro comando baixa os navegadores para uma pasta do Playwright, fora do re
 
 ## Antes de abrir um pull request
 
-Rode o portão de qualidade inteiro e confira que ele está verde: `pnpm format:check`, `pnpm lint`, `pnpm typecheck` e `pnpm test`, nessa ordem. O hook e o CI rodam a mesma sequência.
+Rode o portão de qualidade inteiro, na ordem de [README → Desenvolvimento](README.md#desenvolvimento), e confira que ele está verde. O hook e o CI rodam a mesma sequência.
 
 Todo teste novo ou mudado é visto falhando uma vez antes do commit: sabote a linha que ele guarda, confira que ele fica vermelho e desfaça a sabotagem. Diga no PR o que foi sabotado (a regra completa está em [specs/README.md](specs/README.md#como-uma-spec-é-testada)).
 
@@ -86,7 +86,15 @@ Fixe toda Action pelo SHA do commit, com a versão em comentário, e escolha uma
 
 ## Claude Code
 
-Se você abrir o projeto com o [Claude Code](https://claude.com/claude-code), leia o [CLAUDE.md](CLAUDE.md): ele descreve os comandos, os hooks e as armadilhas do repositório. O uso é opcional: nada depende dele.
+Se você abrir o projeto com o [Claude Code](https://claude.com/claude-code), leia o [CLAUDE.md](CLAUDE.md): ele descreve os comandos e as armadilhas do repositório. O uso é opcional: nada depende dele.
+
+O `.claude/settings.json` liga três hooks no clone:
+
+- **`proteger-gerados`:** recusa a edição do `pnpm-lock.yaml`, que só muda pelo `pnpm`;
+- **`formatar`:** passa o Prettier no arquivo que acabou de ser editado;
+- **`validar`:** roda o ESLint e o `tsc` no fim do turno, se há `.js` ou `.mjs` alterado.
+
+Para desligá-los, crie o `.claude/settings.local.json`, que o Git ignora, com `{ "disableAllHooks": true }`. Isso desliga também os seus próprios hooks neste clone.
 
 ## Relatando problemas de segurança
 

@@ -106,6 +106,7 @@ const comDesenho = (objetos, linhas) =>
  *
  * @param {Leitura} leitura O resultado, de um arquivo com uma aba.
  * @param {string[]} conteudos O que o aviso traz; vazio se não há aviso.
+ * @returns {void}
  */
 const conferir = (leitura, conteudos) => {
   const { todas, fim } = unicaTabela(leitura);

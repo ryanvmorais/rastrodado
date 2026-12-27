@@ -54,3 +54,14 @@ O projeto não tem versão numerada. A tabela ganha uma linha quando a spec é a
 | [006](006-comunicacao-de-incidente/)         | O apoio à comunicação de incidente: o que a planilha responde no formulário da ANPD e o que fica para a pessoa responder                            | concluído |
 | [007](007-linha-de-comando/)                 | A linha de comando: analisa arquivos e pastas inteiras com o mesmo motor, em texto ou em JSON, e barra um commit pelo código de saída               | concluído |
 | [008](008-historico-do-git/)                 | O histórico do Git: analisa também as versões de planilha que foram apagadas ou alteradas e diz em que commit cada uma está                         | concluído |
+
+## Notas de manutenção
+
+Regras que atravessam mais de uma spec, em que mudar um lado só quebra o outro:
+
+- **Nada sai do computador.** O lint recusa a rede no código da página e do comando, a CSP a barra no navegador, e o ambiente do Git a trava no histórico. Origem: [001](001-fundacao/requirements.md) (RF-03 a RF-05), [004](004-pagina/design.md) (ADR-1), [007](007-linha-de-comando/requirements.md) (RNF-01) e [008](008-historico-do-git/design.md) (ADR-2).
+- **O resultado não traz nenhum valor da planilha.** Só o nome da coluna ou da aba sai, e quando é seguro. A página, o comando e o histórico contam com isso. Origem: [003](003-reconhecimento-de-dados-pessoais/requirements.md) (RF-17 e RF-18), [007](007-linha-de-comando/requirements.md) (RF-11) e [008](008-historico-do-git/design.md) (ADR-7).
+- **O motor não conhece a tela nem o Node.** Ele é um só para a página e para o comando. Origem: [001](001-fundacao/design.md) (ADR-2) e [007](007-linha-de-comando/requirements.md) (RNF-02).
+- **Um campo do resultado do motor é também um campo do JSON.** Tirar ou renomear um deles muda o formato que outros programas leem. Origem: [007](007-linha-de-comando/design.md) (ADR-6).
+- **As frases do resultado são as mesmas na página e no comando.** Elas moram em `public/js/textos/` e recebem quem fala. Origem: [004](004-pagina/design.md) (ADR-4) e [007](007-linha-de-comando/design.md) (ADR-2).
+- **A CSP está na `<meta>` das duas páginas e no `public/_headers`.** O navegador aplica as duas juntas, e o `test/pagina/html.test.js` e o `test/hospedagem.test.js` conferem as três cópias. Origem: [004](004-pagina/design.md) (ADR-1) e [005](005-hospedagem/design.md) (ADR-2).

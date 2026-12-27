@@ -1,8 +1,8 @@
 /**
  * @file Testes do `scripts/servir.mjs`, o servidor local da página.
  *
- * Ele roda na máquina de quem analisa as planilhas: só pode entregar o que está em `public/`, e só a
- * essa máquina. Os pedidos vão ao servidor aberto aqui, numa porta livre.
+ * Ele roda na máquina de quem analisa as planilhas: só pode entregar o que está em `public/`, e só
+ * a essa máquina. Os pedidos vão ao servidor aberto aqui, numa porta livre.
  */
 
 // @ts-check

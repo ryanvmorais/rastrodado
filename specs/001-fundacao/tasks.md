@@ -25,11 +25,11 @@ Bloqueada por: nenhuma.
 
 Bloqueada por: Etapa 0.
 
-- [x] `package.json`: `type: module`, `private`, `license`, `author`, `engines.node >=26`, `packageManager pnpm@12.29.0`, os scripts da seção Interfaces do design e as `devDependencies` (`eslint`, `@eslint/js`, `globals`, `prettier`, `typescript`, `@types/node`), sem `dependencies`. — RF-01, RNF-01, RNF-05, RNF-06, ADR-1
+- [x] `package.json`: `type: module`, `private`, `license`, `author`, `engines.node >=26` (hoje `>=24`, PR #62), `packageManager pnpm@12.29.0`, os scripts da seção Interfaces do design e as `devDependencies` (`eslint`, `@eslint/js`, `globals`, `prettier`, `typescript`, `@types/node`), sem `dependencies`. — RF-01, RNF-01, RNF-05, RNF-06, ADR-1
 - [x] `pnpm-workspace.yaml` com `minimumReleaseAge: 10080`, e o `pnpm-lock.yaml` gerado por `pnpm install`. — RF-02, RNF-04
 - [x] `.gitignore`: dependências, caches, cobertura, `.env`, `.env.*` e as extensões de planilha do RF-08, com a exceção de `test/planilhas/`; `.gitattributes`. — RF-08, RNF-07
 - [x] `.prettierrc.json`, `.prettierignore`, `tsconfig.json` e `eslint.config.mjs` com o bloco geral (`@eslint/js` recomendado e `globals.node` fora de `public/`). — RF-01, RNF-02, ADR-3
-- [x] `.githooks/pre-commit` com os quatro comandos do portão, executável no Git, e o script `prepare` que o liga no `pnpm install` e não falha fora de um clone. — RF-01, ADR-9
+- [x] `.githooks/pre-commit` com os quatro comandos do portão, executável no Git, e o script `prepare` (hoje `pnpm:devPreinstall`, PR #66) que o liga no `pnpm install` e não falha fora de um clone. — RF-01, ADR-9
 - [x] `test/ajudas/arquivos-versionados.js`: lista e conteúdo do índice do Git, com o pulo justificado sem `.git` e a falha no CI. — RF-09, ADR-7
 - [x] `test/impessoalidade.test.js`: os padrões do RF-15 sobre o índice, as exceções de autoria e o controle positivo de cada padrão; visto falhando com um padrão proibido num arquivo adicionado e depois retirado. — RF-15, RNF-03
 - [x] Portão; um clone novo com `pnpm install --frozen-lockfile` sai com o hook ligado e o lock inalterado; um commit com erro de formatação é abortado pelo hook. — RF-01, RF-02 — 2026-12-22: 34 passaram, nenhum pulado; Prettier, ESLint e `tsc` limpos; hook ligado, lock inalterado e commit recusado no clone.

@@ -95,6 +95,7 @@ const NO_DESENHO = new Map([
  * @param {Entrada} entrada A parte.
  * @param {Limites} limites Os limites da leitura.
  * @param {Partial<OuvinteDeXml>} ouvinte Recebe o que lhe interessa dela.
+ * @returns {Promise<void>} Quando ela terminou.
  */
 const percorrer = async (zip, entrada, limites, ouvinte) => {
   const leitor = criarLeitorDeXml(
@@ -257,6 +258,7 @@ const procurarNoDesenho = async (zip, caminho, limites, aoAchar) => {
  * @param {Limites} limites Os limites da leitura.
  * @param {(conteudo: Conteudo) => void} aoAchar Recebe cada conteúdo, que pode se repetir. Se a
  *   procura falha no meio, os que vieram antes já foram entregues.
+ * @returns {Promise<void>} Quando não há mais o que procurar.
  * @throws {FalhaDeLeitura | LimiteAtingido} Se as relações ou o desenho não podem ser lidos até o
  *   fim.
  */

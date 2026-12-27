@@ -206,6 +206,7 @@ export const gravarCommitComData = ({ git, gitCom }, data) => {
  * @param {Historico} historico O repositório, com pelo menos um commit.
  * @param {readonly Record<string, string>[]} guardados O que cada um muda.
  * @param {string} [mensagem="guardado"] O nome de cada um.
+ * @returns {void}
  */
 export const guardarNoStash = ({ git, gitCom }, guardados, mensagem = "guardado") => {
   const base = git("rev-parse", "main").trim();

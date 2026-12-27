@@ -11,5 +11,6 @@ Closes #
 - [ ] Todo teste novo ou mudado foi visto falhando uma vez; diga acima o que foi sabotado
 - [ ] Nada novo leva o conteúdo da planilha para fora do computador, para o armazenamento do navegador ou para o console
 - [ ] Documentação e specs atualizadas, se mudou um comportamento, um comando ou uma regra
+- [ ] `[Unreleased]` do `CHANGELOG.md` atualizado, se quem usa o comando nota a mudança
 - [ ] README em português e em inglês atualizados juntos, se a mudança aparece neles
 - [ ] Commits no padrão Conventional Commits

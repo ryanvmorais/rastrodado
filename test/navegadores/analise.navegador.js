@@ -247,6 +247,7 @@ const resumirColunas = ({ tabelas }) =>
  * Confere o resultado do Node para o CSV e o XLSX.
  *
  * @param {Item[]} itens Os itens.
+ * @returns {void}
  */
 const conferirAsDuas = ([csv, xlsx, conjunto]) => {
   assert.ok(csv?.tipo === "planilha" && xlsx?.tipo === "planilha");
@@ -298,6 +299,7 @@ const conferirAsDuas = ([csv, xlsx, conjunto]) => {
  * Confere o resultado do Node para as células enormes.
  *
  * @param {Item[]} itens Os itens.
+ * @returns {void}
  */
 const conferirEnormes = (itens) => {
   assert.equal(itens.length, FORMAS_DIFICEIS.length + 1);

@@ -105,6 +105,7 @@ const acusar = (caminho, texto) =>
  *
  * @param {RegExp} padrao A expressão conferida.
  * @param {{ acusa: string[], passa: string[] }} casos Os textos de cada lado.
+ * @returns {void}
  */
 const conferir = (padrao, { acusa, passa }) => {
   for (const texto of acusa) assert.match(texto, padrao);

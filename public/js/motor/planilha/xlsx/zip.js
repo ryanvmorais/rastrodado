@@ -79,7 +79,9 @@ const BYTES_DO_BOM = 2;
  */
 const lerOitoBytes = (bytes, posicao) => Number(bytes.getBigUint64(posicao, true));
 
-// --- O fim do diretório ---
+// ---------------------------------------------------------------------------
+// O FIM DO DIRETÓRIO
+// ---------------------------------------------------------------------------
 
 /**
  * Acha o diretório a partir do fim do arquivo.
@@ -118,7 +120,9 @@ const acharDiretorio = async (blob) => {
   return { inicio, tamanho, quantidade };
 };
 
-// --- As entradas ---
+// ---------------------------------------------------------------------------
+// AS ENTRADAS
+// ---------------------------------------------------------------------------
 
 /**
  * Acha o campo extra do ZIP64 de uma entrada.
@@ -214,7 +218,9 @@ const lerDiretorio = async (blob, limites) => {
   return entradas;
 };
 
-// --- Os dados de uma parte ---
+// ---------------------------------------------------------------------------
+// OS DADOS DE UMA PARTE
+// ---------------------------------------------------------------------------
 
 /**
  * Acha os dados de uma parte, como estão no arquivo.
