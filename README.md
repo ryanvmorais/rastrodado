@@ -108,6 +108,9 @@ node cli/rastrodado.js planilhas/
 
 # Deixe uma pasta de fora e receba o resultado em JSON
 node cli/rastrodado.js planilhas/ --ignorar "modelos/" --json
+
+# Analise as planilhas dos commits de um repositório do Git, também as que já foram apagadas
+node cli/rastrodado.js --historico ../outro-repositorio
 ```
 
 O resultado traz as frases da página, com o total de pessoas do conjunto, e nenhum valor das planilhas:
@@ -126,12 +129,13 @@ Procurados: CPF, CNPJ, e-mail e telefone.
 Nomes, endereços, datas de nascimento e outros dados não são procurados.
 ```
 
-| Opção                | O que faz                                      |
-| -------------------- | ---------------------------------------------- |
-| `--ignorar <padrão>` | Não lê o que casa com o padrão                 |
-| `--tipos <tipos>`    | Só os achados destes tipos levam ao código `1` |
-| `--json`             | Escreve o resultado em JSON                    |
-| `--ajuda`            | Mostra todas as opções, com exemplos           |
+| Opção                | O que faz                                                               |
+| -------------------- | ----------------------------------------------------------------------- |
+| `--ignorar <padrão>` | Não lê o que casa com o padrão                                          |
+| `--tipos <tipos>`    | Só os achados destes tipos levam ao código `1`                          |
+| `--json`             | Escreve o resultado em JSON                                             |
+| `--historico`        | Analisa os commits de um repositório do Git, e não os arquivos da pasta |
+| `--ajuda`            | Mostra todas as opções, com exemplos                                    |
 
 | Código de saída | Quando                                                                 |
 | --------------- | ---------------------------------------------------------------------- |
@@ -151,7 +155,9 @@ repos:
       - id: rastrodado
 ```
 
-O comando lê os arquivos que estão na pasta. Ele não procura no histórico do Git, não foi feito para código nem log e não traz o texto de apoio à ANPD, que fica na página. Os padrões, os hooks escritos à mão e o formato do JSON estão em [docs/linha-de-comando.md](docs/linha-de-comando.md).
+Apagar uma planilha de um repositório não a tira dos commits em que ela esteve. O `--historico`, que pede também o Git 2.39 ou mais novo, analisa cada versão dela e diz em que commit entrou. Um clone incompleto, como o raso que muitos CIs fazem, termina em `2`. O comando só lê: ele não tira nada do histórico, e a documentação mostra [o que fazer com um achado](docs/linha-de-comando.md#o-que-fazer-com-um-achado).
+
+O comando não foi feito para código nem log e não traz o texto de apoio à ANPD, que fica na página. Os padrões, os hooks escritos à mão, o que o histórico alcança e o formato do JSON estão em [docs/linha-de-comando.md](docs/linha-de-comando.md).
 
 ## Rastrodado e outras ferramentas
 

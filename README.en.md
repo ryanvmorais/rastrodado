@@ -108,6 +108,9 @@ node cli/rastrodado.js planilhas/
 
 # Leave a folder out and get the result as JSON
 node cli/rastrodado.js planilhas/ --ignorar "modelos/" --json
+
+# Analyze the spreadsheets in the commits of a Git repository, including deleted ones
+node cli/rastrodado.js --historico ../another-repository
 ```
 
 The result uses the same sentences as the page, with the total number of people in the whole set and no value from the spreadsheets. In this one, two people, counted by their different CPFs, are in one of the two spreadsheets:
@@ -126,12 +129,13 @@ Procurados: CPF, CNPJ, e-mail e telefone.
 Nomes, endereços, datas de nascimento e outros dados não são procurados.
 ```
 
-| Option               | What it does                                       |
-| -------------------- | -------------------------------------------------- |
-| `--ignorar <padrão>` | Does not read whatever matches the pattern         |
-| `--tipos <tipos>`    | Only findings of these types lead to exit code `1` |
-| `--json`             | Writes the result as JSON                          |
-| `--ajuda`, `--help`  | Shows every option, with examples                  |
+| Option               | What it does                                                          |
+| -------------------- | --------------------------------------------------------------------- |
+| `--ignorar <padrão>` | Does not read whatever matches the pattern                            |
+| `--tipos <tipos>`    | Only findings of these types lead to exit code `1`                    |
+| `--json`             | Writes the result as JSON                                             |
+| `--historico`        | Analyzes the commits of a Git repository, not the files in the folder |
+| `--ajuda`, `--help`  | Shows every option, with examples                                     |
 
 | Exit code | When                                                               |
 | --------- | ------------------------------------------------------------------ |
@@ -151,7 +155,9 @@ repos:
       - id: rastrodado
 ```
 
-The command reads the files that are in the folder. It does not search the Git history, is not made for code or logs, and does not include the ANPD support text, which stays on the page. The patterns, hand-written hooks and the JSON format are described in [docs/linha-de-comando.md](docs/linha-de-comando.md) (in Portuguese).
+Deleting a spreadsheet from a repository does not remove it from the commits it was in. `--historico`, which also needs Git 2.39 or newer, analyzes each version of it and tells you which commit it came in with. An incomplete clone, such as the shallow one many CIs make, ends with `2`. The command only reads: it does not remove anything from the history, and the documentation explains [what to do about a finding](docs/linha-de-comando.md#o-que-fazer-com-um-achado) (in Portuguese).
+
+The command is not made for code or logs, and does not include the ANPD support text, which stays on the page. The patterns, hand-written hooks, what the history covers and the JSON format are described in [docs/linha-de-comando.md](docs/linha-de-comando.md) (in Portuguese).
 
 ## Rastrodado and other tools
 

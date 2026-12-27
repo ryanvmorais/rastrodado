@@ -14,7 +14,7 @@ public/js/motor/ (módulos ES)  ──►  o navegador e o Node carregam como es
 public/js/textos/ (as frases do resultado)  ──►  idem, e a tela e o comando as usam
         ▲
         │ importa os dois
-cli/ (só o Node)  ──►  lê do disco e escreve em texto ou em JSON
+cli/ (só o Node)  ──►  lê do disco, ou dos commits pelo Git, e escreve em texto ou em JSON
         ▲
         │ os mesmos módulos
 test/*.test.js (node:test)  ──►  leem também o índice do Git (as guardas de conteúdo)
@@ -131,11 +131,15 @@ A planilha é lida num worker, fora da tela, que continua respondendo. A página
 
 O comando usa só o que vem com o Node: o `util.parseArgs` separa os argumentos, o `node:fs` percorre as pastas e lê os arquivos, e o `node:path` cuida dos caminhos. Uma classe do repositório entrega cada arquivo ao motor com a parte do `Blob` que ele usa, e só o abre na vez dele. Os padrões do `--ignorar` também são código do repositório.
 
+O `--historico` é a única opção que precisa de outro programa: o Git instalado, do 2.39 em diante, que o `cli/git.js` abre com o `child_process.spawn`. As perguntas usam só os comandos feitos para programas, como o `rev-list` e o `cat-file --batch`, e o ambiente do processo trava a rede e os programas que a configuração do repositório mandaria rodar.
+
 **Por que assim:** sem dependências, quem instala o comando recebe só arquivos que pode ler aqui. O `fs.openAsBlob` do Node foi descartado porque custa alguns milissegundos por arquivo, e o `path.matchesGlob`, porque não casa com o que está em pasta oculta. A medida e o porquê estão nos ADR-3 e 4 da [spec 007](../specs/007-linha-de-comando/design.md). Trade-off: as mensagens, os padrões e a leitura são nossos para manter.
 
-**Estudar:** `util.parseArgs` com `tokens`, `process.exitCode` no lugar de `process.exit()`, a saída padrão e a de erro, o código de saída num script.
+**Por que o Git instalado:** ler o formato interno de um repositório seria manter um segundo leitor inteiro, com o risco de deixar algo passar. Alternativa descartada: o `git log`, que obedece à configuração do repositório e pode esconder commits ou rodar um programa. O porquê está nos ADR-1 e 2 da [spec 008](../specs/008-historico-do-git/design.md). Trade-off: quem usa a opção precisa ter o Git.
 
-**Docs:** [Node.js: util.parseArgs (em inglês)](https://nodejs.org/api/util.html#utilparseargsconfig), [Node.js: process (em inglês)](https://nodejs.org/api/process.html).
+**Estudar:** `util.parseArgs` com `tokens`, `process.exitCode` no lugar de `process.exit()`, a saída padrão e a de erro, o código de saída num script; `child_process.spawn` sem `shell`, os objetos do Git (commit, árvore e conteúdo) e o que é um clone raso ou parcial.
+
+**Docs:** [Node.js: util.parseArgs (em inglês)](https://nodejs.org/api/util.html#utilparseargsconfig), [Node.js: process (em inglês)](https://nodejs.org/api/process.html), [Node.js: child_process (em inglês)](https://nodejs.org/api/child_process.html), [Pro Git: objetos do Git](https://git-scm.com/book/pt-br/v2/Git-Internals-Por-Dentro-do-Git-Objetos-do-Git).
 
 ### `pre-commit` (o framework)
 

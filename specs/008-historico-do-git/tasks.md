@@ -1,6 +1,6 @@
 ---
 feature: Procurar dado pessoal nas planilhas que estão no histórico do Git
-status: em andamento
+status: concluído
 date: 2026-12-26
 related:
   - 008-historico-do-git/requirements.md
@@ -96,10 +96,10 @@ PR: 1 de 1.
 
 Entrega: quem nunca viu a opção a acha na ajuda, entende o que ela alcança e sabe o que fazer com um achado.
 
-- [ ] `cli/ajuda.js` e `test/cli/executar.test.js`: a opção, o que ela alcança e o que fica de fora, também os submódulos. — RF-13
-- [ ] `docs/linha-de-comando.md`: a seção da opção, a versão mínima do Git, o uso num CI, os campos e os motivos do JSON, como copiar uma versão para um arquivo, a versão que não pode ser lida e o `--ignorar`, e o que fazer com um achado, com o link para o guia do GitHub. — RF-13, RNF-04
-- [ ] `README.md`, `README.en.md`, `CLAUDE.md` e `docs/stack.md`: a opção, os módulos novos, as armadilhas que não podem regredir e o Git como requisito só dela. — RF-13, RNF-03
-- [ ] À mão, com o resultado nas notas de implementação: os testes de `test/cli/` com o Git 2.39; o tempo do repositório sintético; o pico de memória da planilha de 1 milhão de linhas; o repositório de outro usuário do sistema; e, no terminal do Windows, os nomes acentuados e o Ctrl+C. — RNF-04, RNF-05, RNF-06, RF-05, RF-10
-- [ ] Conferência de aderência: cada cenário dos requisitos com o teste ou a verificação que o prova, e o resultado nas notas do `design.md`. — RF-01 a RF-13, RNF-01 a RNF-07
-- [ ] `status: concluído` nos três arquivos e em `specs/README.md`. — RF-13
-- [ ] Portão, com `pnpm test:pacote`.
+- [x] `cli/ajuda.js` e `test/cli/executar.test.js`: a opção, o que ela alcança e o que fica de fora, também os submódulos. — RF-13
+- [x] `docs/linha-de-comando.md`: a seção da opção, a versão mínima do Git, o uso num CI, os campos e os motivos do JSON, como copiar uma versão para um arquivo, a versão que não pode ser lida e o `--ignorar`, e o que fazer com um achado, com o link para o guia do GitHub. — RF-13, RNF-04
+- [x] `README.md`, `README.en.md`, `CLAUDE.md` e `docs/stack.md`: a opção, os módulos novos, as armadilhas que não podem regredir e o Git como requisito só dela. — RF-13, RNF-03
+- [x] À mão, com o resultado nas notas de implementação: os testes de `test/cli/` com o Git 2.39; o tempo do repositório sintético; o pico de memória da planilha de 1 milhão de linhas; o repositório de outro usuário do sistema; e, no terminal do Windows, os nomes acentuados e o Ctrl+C. — RNF-04, RNF-05, RNF-06, RF-05, RF-10
+- [x] Conferência de aderência: cada cenário dos requisitos com o teste ou a verificação que o prova, e o resultado nas notas do `design.md`. — RF-01 a RF-13, RNF-01 a RNF-07
+- [x] `status: concluído` nos três arquivos e em `specs/README.md`. — RF-13
+- [x] Portão, com `pnpm test:pacote`. — 2026-12-26: 2655 passaram e 8 foram pulados no Windows; Prettier, ESLint e `tsc` limpos; os 4 do pacote passaram.

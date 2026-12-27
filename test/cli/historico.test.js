@@ -587,7 +587,7 @@ describe("--historico: o que entra na análise", () => {
     ]);
     assert.ok(
       saida.includes(
-        "\nFora da análise: 2 arquivos TXT (indique cada um pelo nome para lê-lo), 1 arquivo temporário do Excel (criado com a planilha aberta), 1 link simbólico (o comando não o segue).\n",
+        "\nFora da análise: 2 arquivos TXT (não lidos num histórico), 1 arquivo temporário do Excel (criado com a planilha aberta), 1 link simbólico (o comando não o segue).\n",
       ),
     );
   });
@@ -627,8 +627,27 @@ describe("--historico: o que entra na análise", () => {
     ]);
     const { codigo, saida } = await analisar(historico, ["--ignorar", "testes/"]);
     assert.equal(codigo, 1);
-    assert.deepEqual(listarVersoes(saida), [esperar(historico, "a.csv", 0, ANTIGA, 1)]);
+    // O caminho não é citado, mas a frase não pode dizer que o conteúdo já saiu dali.
+    assert.deepEqual(listarVersoes(saida), [esperar(historico, "a.csv", 0, ATUAL, 1)]);
   });
+
+  for (const { onde, agora } of [
+    { onde: "num TXT", agora: "a.txt" },
+    { onde: "em node_modules", agora: "node_modules/a.csv" },
+  ]) {
+    it(`o conteúdo que hoje só está ${onde} ainda está no commit atual`, async (t) => {
+      const historico = montarHistorico(t, [
+        { arquivos: { "a.csv": comPessoas(1), "b.csv": comPessoas(2) } },
+        { arquivos: { "a.csv": null, "b.csv": null, [agora]: comPessoas(1) } },
+      ]);
+      const { saida } = await analisar(historico);
+      // A outra é o controle: o conteúdo dela não está mais em lugar nenhum.
+      assert.deepEqual(listarVersoes(saida), [
+        esperar(historico, "a.csv", 0, ATUAL, 1),
+        esperar(historico, "b.csv", 0, ANTIGA, 2),
+      ]);
+    });
+  }
 
   it("avisa do padrão que não serviu para nada", async (t) => {
     const historico = montarHistorico(t, COM_UMA_APAGADA);

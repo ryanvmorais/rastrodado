@@ -80,7 +80,9 @@ import { criarVersaoDoGit } from "./versao-do-git.js";
  * @property {number} ultimaEntrada A posição do último commit em que ele entrou.
  * @property {string} ultimoCaminho O caminho dessa entrada.
  * @property {Set<string>} caminhos Todos, sem os ignorados.
- * @property {string | null} noCommitAtual O caminho dele no commit atual.
+ * @property {string | null} caminhoAtual O caminho dele no commit atual; `null` se nenhum
+ *   é analisado.
+ * @property {boolean} noCommitAtual Se ele está no commit atual, em qualquer caminho.
  */
 
 // Os bytes que terminam cada parte de uma saída. Com o `-z`, um caminho pode ter qualquer outro.
@@ -427,7 +429,8 @@ export const escolherVersoes = async (git, { ignorar, raso, parcial }) => {
           ultimaEntrada: ordem,
           ultimoCaminho: caminho,
           caminhos: new Set([caminho]),
-          noCommitAtual: null,
+          caminhoAtual: null,
+          noCommitAtual: false,
         });
         return;
       }
@@ -442,9 +445,12 @@ export const escolherVersoes = async (git, { ignorar, raso, parcial }) => {
 
   // 3. O que ainda está no commit atual.
   const leuAtual = await chegarAoFim(listarAtual(git), ({ tipo, conteudo, caminho }) => {
-    if (!regras.entra(caminho, tipo)) return;
+    const entra = regras.entra(caminho, tipo);
     const achado = achados.get(conteudo);
-    if (achado !== undefined) achado.noCommitAtual ??= caminho;
+    if (achado === undefined) return;
+    // Também num TXT ou num caminho ignorado: dizer que ele só está no histórico seria falso.
+    achado.noCommitAtual = true;
+    if (entra) achado.caminhoAtual ??= caminho;
   });
 
   // 4. O que falta neste clone e o tamanho do resto.
@@ -472,12 +478,12 @@ export const escolherVersoes = async (git, { ignorar, raso, parcial }) => {
     .map(([conteudo, achado]) => ({
       conteudo,
       achado,
-      caminho: achado.noCommitAtual ?? achado.ultimoCaminho,
+      caminho: achado.caminhoAtual ?? achado.ultimoCaminho,
     }))
     .sort(
       (a, b) =>
         comparar(a.caminho, b.caminho) ||
-        Number(b.achado.noCommitAtual !== null) - Number(a.achado.noCommitAtual !== null) ||
+        Number(b.achado.caminhoAtual !== null) - Number(a.achado.caminhoAtual !== null) ||
         b.achado.ultimaEntrada - a.achado.ultimaEntrada,
     );
   /** @type {EscolhaDoHistorico["arquivos"]} */
@@ -493,7 +499,7 @@ export const escolherVersoes = async (git, { ignorar, raso, parcial }) => {
       outrosCaminhos: [...achado.caminhos].filter((outro) => outro !== caminho).sort(comparar),
       commit: { hash: achado.commit, curto: commit?.curto ?? achado.commit },
       data: commit?.data ?? null,
-      noCommitAtual: achado.noCommitAtual !== null,
+      noCommitAtual: achado.noCommitAtual,
     };
     const tamanho = tamanhos.get(conteudo);
     const item = { caminho, posicao: i + 1, versao };

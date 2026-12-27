@@ -2,7 +2,7 @@
 
 O `rastrodado` analisa planilhas e pastas inteiras no terminal, com o mesmo motor da página: a mesma planilha dá as mesmas colunas, os mesmos avisos e o mesmo número de pessoas. Ele lê do disco e escreve o resultado na tela. Não usa a rede, não grava nenhum arquivo e não altera as planilhas.
 
-Esta é a referência das opções, dos códigos de saída, do uso num hook de commit e do formato do JSON.
+Esta é a referência das opções, dos códigos de saída, do uso num hook de commit, da análise do [histórico do Git](#no-histórico-do-git) e do formato do JSON. Se o comando achou um dado que só está no histórico, vá direto a [O que fazer com um achado](#o-que-fazer-com-um-achado).
 
 ## Como rodar
 
@@ -53,6 +53,8 @@ Uma planilha lida por inteiro e sem nenhum achado só entra na contagem do fim. 
 
 O mesmo arquivo, indicado duas vezes ou junto com a pasta dele, conta uma vez.
 
+Num repositório do Git, uma pasta mostra só os arquivos de agora. O que já foi apagado ou alterado continua nos commits, e quem o analisa é o [`--historico`](#no-histórico-do-git).
+
 ## Opções
 
 | Opção                   | O que faz                                                                                                                        |
@@ -60,6 +62,7 @@ O mesmo arquivo, indicado duas vezes ou junto com a pasta dele, conta uma vez.
 | `--ignorar <padrão>`    | Não lê o que casa com o [padrão](#padrões-do---ignorar), nem o que foi indicado pelo nome. Pode se repetir.                      |
 | `--tipos <tipos>`       | Só os achados destes tipos levam ao código `1`. São `cpf`, `cpf-mascarado`, `cnpj`, `email` e `telefone`, separados por vírgula. |
 | `--json`                | Escreve o resultado em [JSON](#o-json), num documento só, no fim da análise.                                                     |
+| `--historico`           | Analisa os commits de um repositório do Git, e não os arquivos da pasta. Veja [No histórico do Git](#no-histórico-do-git).       |
 | `--ajuda`, `--help`     | Mostra a ajuda.                                                                                                                  |
 | `--versao`, `--version` | Mostra a versão. Ela é `0.0.0` em todo clone: o que identifica o código é o commit.                                              |
 | `--`                    | O que vem depois é um arquivo ou uma pasta, mesmo que comece com hífen.                                                          |
@@ -81,6 +84,8 @@ Escreva o padrão entre aspas, para o terminal não o trocar por nomes de arquiv
 `*` vale por qualquer trecho de um nome, `?` por um caractere e `**` por qualquer número de pastas. Os outros caracteres valem por eles mesmos, e maiúsculas e minúsculas são diferentes.
 
 O resultado diz quantos arquivos e quantas pastas foram ignorados. Um padrão que não casou com nada gera um aviso, porque pode estar escrito errado, e não muda o código de saída.
+
+Com o `--historico`, os padrões valem a partir da raiz do repositório, e não da pasta atual.
 
 ## Códigos de saída
 
@@ -149,30 +154,158 @@ git diff --cached --name-only --diff-filter=d -z -- \
 
 O `pre-commit` e o `xargs` dividem uma lista de arquivos longa demais em várias chamadas. O bloqueio continua certo, porque basta uma delas falhar. O total de pessoas passa a ser o de cada parte: para o total de todas as planilhas, rode o comando na pasta.
 
+## No histórico do Git
+
+Apagar uma planilha de um repositório não a tira dos commits em que ela esteve, e quem clona o repositório a recebe. Com `--historico`, o comando analisa as versões que estão nos commits, e não os arquivos da pasta:
+
+```bash
+# Analise o repositório da pasta atual
+node /caminho/do/rastrodado/cli/rastrodado.js --historico .
+```
+
+É preciso ter o [Git](https://git-scm.com/) 2.39 ou mais novo, que nenhuma outra opção usa. Indique a raiz do repositório, e só uma: uma subpasta é recusada, porque o histórico é analisado inteiro. Um repositório _bare_ também serve. O comando não busca nada na rede, não roda os hooks nem os filtros do repositório e não muda nada nele.
+
+Este é o resultado de um repositório em que uma planilha foi corrigida e depois apagada:
+
+```text
+dados/clientes.csv
+Versão de 12/03/2026, commit 05cb3ec, só no histórico.
+- 2 pessoas, contadas pelos CPFs diferentes.
+- coluna B (CPF): 2 de CPF. Na coluna inteira.
+Outras versões com algum dos dados procurados:
+- 10/02/2026, commit 76c190c, só no histórico: CPF e e-mail, 3 pessoas.
+
+3 pessoas, contadas pelos CPFs diferentes.
+Quem aparece em mais de uma versão conta uma vez.
+
+2 planilhas no histórico, em 3 versões: 2 com algum dos dados procurados, 1 sem nenhum deles.
+O que nenhuma branch, tag ou stash alcança não foi olhado, como o que só está no reflog.
+Procurados: CPF, CNPJ, e-mail e telefone.
+Nomes, endereços, datas de nascimento e outros dados não são procurados.
+Apagar um arquivo não o tira do histórico. Veja o que fazer em https://github.com/ryanvmorais/rastrodado/blob/main/docs/linha-de-comando.md
+```
+
+Uma versão é um conteúdo diferente, e não um commit: a planilha que ficou igual por cem commits é uma versão só. O commit e a data são os do primeiro em que ela entrou num caminho analisado: um conteúdo que antes esteve num TXT ou num caminho ignorado pode ser mais antigo do que a data mostra. Em cada planilha, a versão mais recente com achado sai completa, e as outras, em uma linha. Todas as colunas de todas as versões estão no [JSON](#o-json).
+
+### O que o histórico alcança
+
+São analisadas:
+
+- as versões que estão nos commits das branches, também as remotas já baixadas, das tags, de toda a pilha do `stash` e de qualquer outra referência que o clone tenha;
+- as planilhas apagadas, movidas, renomeadas ou alteradas, e as que nasceram num merge;
+- os formatos de uma [pasta](#o-que-é-lido): CSV, TSV, XLSX e XLSM. Os XLS, XLSB e ODS saem como não lidos.
+
+Ficam de fora:
+
+- o que só o reflog alcança e os objetos soltos;
+- os arquivos da pasta que não entraram em nenhum commit, mesmo depois do `git add`;
+- os TXT, que são só contados: para analisar um, [copie-o para um arquivo](#copiar-uma-versão-para-um-arquivo);
+- os links simbólicos, também só contados, e o que está em `node_modules`;
+- os submódulos: analise o repositório de cada um;
+- o que está só no servidor, como os commits de um pull request do GitHub que o clone não traz.
+
+Nenhuma saída traz o autor ou a mensagem de um commit, nem o nome de uma branch, de uma tag ou de um `stash`. Com o hash curto, dá para chegar a eles no próprio repositório.
+
+### Quando falta uma parte
+
+Um histórico incompleto nunca passa por limpo. O que existe é analisado, o total vira um "pelo menos", e o código é `2`, também quando há um achado:
+
+| O que falta                            | O que fazer                                                                                                                   |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Os commits antigos, num clone raso     | `git fetch --unshallow` e analise de novo                                                                                     |
+| Conteúdos, num clone parcial           | Clone de novo, sem `--filter`: o comando não os busca na rede                                                                 |
+| A planilha que está no Git LFS         | O histórico só tem a referência dela. Num clone à parte, vá ao commit, baixe os arquivos com `git lfs pull` e analise a pasta |
+| Uma versão com mais de 256 MB          | [Copie-a para um arquivo](#copiar-uma-versão-para-um-arquivo) e analise o arquivo                                             |
+| Um conteúdo que o Git não consegue ler | Confira o repositório com `git fsck`. Outro clone pode ter o conteúdo inteiro                                                 |
+
+### Num CI
+
+Um CI costuma baixar só os últimos commits. O clone é raso, e o comando termina em `2` até o histórico vir inteiro. No GitHub Actions, isso é o `fetch-depth: 0`:
+
+```yaml
+jobs:
+  historico:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: ryanvmorais/rastrodado
+          ref: fcaa59528071e67596c32d401c17e1ce8ae3c50a
+          path: .rastrodado
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node .rastrodado/cli/rastrodado.js --historico .
+```
+
+O `ref` é um commit do Rastrodado. No GitLab, o que traz o histórico inteiro é a variável `GIT_DEPTH` com `0`.
+
+O histórico inteiro é analisado a cada vez. Para barrar só as planilhas novas, use o [hook de commit](#num-hook-de-commit).
+
+### Uma versão que nunca vai ser lida
+
+Um commit antigo não muda. Se há nele um XLS ou uma planilha com senha, o comando termina em `2` para sempre, a não ser que você a tire da análise por escrito:
+
+```bash
+# Deixe de fora todas as versões que estiveram neste caminho
+node /caminho/do/rastrodado/cli/rastrodado.js --historico . --ignorar "dados/antiga.xls"
+```
+
+Antes, [copie a versão para um arquivo](#copiar-uma-versão-para-um-arquivo), salve-a como XLSX e analise a cópia: ignorada, ela pode ter qualquer coisa. O padrão tira todas as versões daquele caminho, também as que podiam ser lidas. Uma que esteve em outro caminho continua a ser analisada por ele, até que os dois sejam ignorados.
+
+### Copiar uma versão para um arquivo
+
+O `git show` escreve o arquivo como estava num commit. Use o hash e o caminho que estão no resultado, e guarde a cópia fora do repositório, para ela não entrar em outro commit:
+
+```bash
+git show 05cb3ec:dados/clientes.csv > ../clientes-antiga.csv
+```
+
+- **O caminho não existe nesse commit.** A planilha foi movida depois, e o resultado mostra o caminho mais recente. Use um dos que vêm em "Também esteve em".
+- **O nome foi omitido.** `git ls-tree -r --name-only 05cb3ec` lista os arquivos do commit, com os nomes inteiros.
+- **No Windows,** use o Git Bash ou o Prompt de Comando. No PowerShell anterior ao 7.4, o `>` trata o conteúdo como texto e estraga um XLSX.
+
+A cópia tem os dados da planilha. Apague-a quando terminar.
+
+### O que fazer com um achado
+
+O comando só mostra onde os dados estão. O que fazer depende de quem já teve acesso ao repositório:
+
+1. **Se ele já foi público ou compartilhado, conte com uma cópia fora do seu alcance.** Tirar os dados do histórico não os tira dos clones e dos forks de outras pessoas. Fale com o encarregado de dados. Se for o caso de comunicar um incidente, a [página](https://rastrodado.ryanmorais.com.br/) monta um texto de apoio a partir da [cópia de cada versão](#copiar-uma-versão-para-um-arquivo).
+2. **Se ele ainda vai ser aberto ao público,** publique um repositório novo, com os arquivos de agora e sem os commits antigos. Analise antes também a pasta: o `--historico` não a olha.
+3. **Se o histórico precisa continuar, reescreva-o.** O guia do GitHub, [Remover dados confidenciais de um repositório](https://docs.github.com/pt/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository), mostra como, com o `git filter-repo`. Isso troca o hash dos commits e não tem volta: todos os que têm um clone precisam participar. No GitHub, os commits antigos ainda podem ser abertos por um pull request ou pelo hash, e o guia diz quando pedir a remoção ao suporte.
+
+Depois de reescrever, faça um clone novo e analise-o. O clone antigo ainda tem os commits de antes e, se alguém o enviar de novo, eles voltam.
+
 ## O que sai na tela
 
 Nenhum valor de célula aparece no resultado, no JSON ou numa mensagem de erro. O log de um CI pode ser público, e por isso valem também estas regras:
 
 - O nome de uma coluna ou de uma aba que contém um dos dados procurados é omitido, e o resultado dá a posição dela.
-- O nome de um arquivo ou de uma pasta que contém um deles vira `[nome omitido]`. Se há mais de um arquivo, a posição na lista vem ao lado: `clientes/[nome omitido] (arquivo 3 de 40)`.
+- O nome de um arquivo ou de uma pasta que contém um deles vira `[nome omitido]`. Se há mais de um arquivo, a posição na lista vem ao lado: `clientes/[nome omitido] (arquivo 3 de 40)`. Com o `--historico`, não vem: o commit já diz onde a versão está.
 - Os caracteres que mexem com a cor, o cursor ou a ordem do texto num terminal são retirados dos nomes. No JSON, os dos nomes de coluna e de aba saem escapados.
 
 Os outros nomes aparecem como são. Um nome de pessoa num arquivo, numa aba ou numa coluna não é reconhecido como dado.
 
 ## O JSON
 
-Com `--json`, a saída padrão traz um documento só, e nada além dele. As mensagens sobre o que não pôde ser aberto vão também para a saída de erro. Num erro de uso, como uma opção desconhecida, não há documento.
+Com `--json`, a saída padrão traz um documento só, e nada além dele. As mensagens sobre o que não pôde ser aberto vão também para a saída de erro, menos com o `--historico`: ali, o que falta está só no documento. Num erro de uso, como uma opção desconhecida, não há documento.
 
 Este é o resultado de um CSV com duas colunas de dados. Para caber aqui, a lista `colunas` traz só uma, e o `conjunto`, só o começo:
 
 ```json
 {
   "versaoDoFormato": 1,
+  "historico": null,
   "tiposQueMudamOCodigo": ["cpf", "cpf-mascarado", "cnpj", "email", "telefone"],
   "arquivos": [
     {
       "caminho": "planilhas/clientes.csv",
       "caminhoOmitido": false,
+      "versao": null,
       "tipo": "planilha",
       "arquivo": 1,
       "procurados": ["cpf", "cpf-mascarado", "cnpj", "email", "telefone"],
@@ -242,13 +375,14 @@ A `versaoDoFormato` é `1`. Ela sobe quando um campo sai ou quando muda o nome o
 
 ### O documento
 
-| Campo                  | O que traz                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `versaoDoFormato`      | A versão deste formato.                                                                          |
-| `tiposQueMudamOCodigo` | Os tipos que levam ao código `1`: os do `--tipos` ou, sem ele, os cinco.                         |
-| `arquivos`             | Um item por arquivo analisado, também os sem achado e os recusados. Vazia se nada foi analisado. |
-| `conjunto`             | O total de todos. `null` se nada foi analisado.                                                  |
-| `foraDaAnalise`        | O que não foi analisado, e por quê.                                                              |
+| Campo                  | O que traz                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `versaoDoFormato`      | A versão deste formato.                                                                                                              |
+| `historico`            | `null`, a não ser com o `--historico`. Com ele, se o [histórico](#o-histórico-e-as-versões) estava completo.                         |
+| `tiposQueMudamOCodigo` | Os tipos que levam ao código `1`: os do `--tipos` ou, sem ele, os cinco.                                                             |
+| `arquivos`             | Um item por arquivo analisado, também os sem achado e os recusados. Com o `--historico`, um por versão. Vazia se nada foi analisado. |
+| `conjunto`             | O total de todos. `null` se nada foi analisado.                                                                                      |
+| `foraDaAnalise`        | O que não foi analisado, e por quê.                                                                                                  |
 
 ### Cada arquivo
 
@@ -256,6 +390,7 @@ A `versaoDoFormato` é `1`. Ela sobe quando um campo sai ou quando muda o nome o
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `caminho`        | O caminho, sempre com `/`.                                                                                       |
 | `caminhoOmitido` | `true` se um nome do caminho foi trocado por `[nome omitido]`.                                                   |
+| `versao`         | A [versão do histórico](#o-histórico-e-as-versões). `null` sem o `--historico`.                                  |
 | `tipo`           | `planilha` ou, se o arquivo não foi lido, `recusa`.                                                              |
 | `arquivo`        | A posição entre os arquivos analisados, a partir de 1.                                                           |
 | `motivo`         | Só na recusa, e então os campos abaixo não existem. É um dos [motivos](#motivos-de-recusa).                      |
@@ -266,6 +401,24 @@ A `versaoDoFormato` é `1`. Ela sobe quando um campo sai ou quando muda o nome o
 | `avisos`         | Os [avisos](#avisos) que não são de uma aba.                                                                     |
 
 O `conjunto` tem `tipo`, que é sempre `conjunto`; `arquivos`, com quantos foram analisados; `recusados`, com quantos deles não foram lidos; e `procurados`, `distintos`, `pessoas` e `avisos`, como os de um arquivo.
+
+### O histórico e as versões
+
+Só com o `--historico`. Ali, os números do `conjunto` contam versões, e não arquivos.
+
+| Campo de `historico` | O que traz                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `completo`           | `false` se falta algo no clone. O código é, então, `2`                                                                            |
+| `faltas`             | O que falta: `clone-raso`, `clone-parcial` ou `leitura-interrompida`, se o Git parou antes do fim. Vazia com o histórico completo |
+
+O `completo` fala do que o clone traz, e não do que foi lido. Uma versão recusada, danificada ou grande demais não o muda, mas também leva ao código `2`: ela é um item de tipo `recusa` ou está no `naoAbertos`.
+
+| Campo de `versao` | O que traz                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------------- |
+| `commit`          | O hash inteiro do commit mais antigo em que ela entrou                                        |
+| `data`            | A data desse commit, no fuso dele, como `2026-03-12T10:24:51-03:00`. `null` se ela é inválida |
+| `noCommitAtual`   | Se o conteúdo está no commit atual, também num TXT ou num caminho ignorado                    |
+| `outrosCaminhos`  | Os outros caminhos em que ela esteve, cada um com `caminho` e `caminhoOmitido`                |
 
 ### As contagens
 
@@ -360,11 +513,11 @@ Um aviso em que falta uma parte leva ao código de saída `2`.
 
 ### O que ficou de fora
 
-| Campo de `foraDaAnalise` | O que traz                                                                                                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ignorados`              | Quantos `arquivos` e quantas `pastas` casaram com um padrão. Os arquivos de uma pasta ignorada não são contados.                                                          |
-| `padroesSemUso`          | Os padrões que não casaram com nada.                                                                                                                                      |
-| `txt`                    | Quantos TXT havia nas pastas.                                                                                                                                             |
-| `temporarios`            | Quantos arquivos `~$`, que o Excel cria com uma planilha aberta, havia nas pastas.                                                                                        |
-| `links`                  | Quantos links simbólicos havia nas pastas.                                                                                                                                |
-| `naoAbertos`             | O `caminho` e o `motivo` do que não pôde ser aberto: `nao-existe`, `sem-acesso` ou `nao-e-arquivo`. Com algum, o código é `2`, e as contagens do `conjunto` são parciais. |
+| Campo de `foraDaAnalise` | O que traz                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ignorados`              | Quantos `arquivos` e quantas `pastas` casaram com um padrão. Os arquivos de uma pasta ignorada não são contados.                                                                                                                                                                                                                                                          |
+| `padroesSemUso`          | Os padrões que não casaram com nada.                                                                                                                                                                                                                                                                                                                                      |
+| `txt`                    | Quantos TXT havia nas pastas ou, com o `--historico`, em quantos caminhos dos commits.                                                                                                                                                                                                                                                                                    |
+| `temporarios`            | Quantos arquivos `~$`, que o Excel cria com uma planilha aberta, havia, contados do mesmo jeito.                                                                                                                                                                                                                                                                          |
+| `links`                  | Quantos links simbólicos havia, contados do mesmo jeito.                                                                                                                                                                                                                                                                                                                  |
+| `naoAbertos`             | O `caminho` e o `motivo` do que não pôde ser aberto: `nao-existe`, `sem-acesso` ou `nao-e-arquivo`. Com o `--historico`, as versões que não puderam ser entregues, com a `versao` e o `motivo`: `conteudo-ausente`, num clone parcial, `grande-demais`, acima de 256 MB, ou `leitura-interrompida`. Com algum, o código é `2`, e as contagens do `conjunto` são parciais. |

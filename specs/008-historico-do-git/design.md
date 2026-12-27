@@ -1,6 +1,6 @@
 ---
 feature: Procurar dado pessoal nas planilhas que estão no histórico do Git
-status: em andamento
+status: concluído
 date: 2026-12-26
 related:
   - 008-historico-do-git/requirements.md
@@ -405,3 +405,50 @@ Os repositórios são montados com datas e autores fixos e inventados, sem a con
 - O tempo do repositório sintético do RNF-05 e a memória da planilha do RNF-06.
 - O repositório de outro usuário do sistema, que só um administrador consegue montar.
 - Os nomes acentuados e o Ctrl+C no terminal do Windows.
+
+## Desvios
+
+1. **O TXT de um histórico (RF-03).** A linha do que ficou de fora mandava indicar o TXT pelo nome, o que não se pode fazer com `--historico`. Ali, ela diz "não lido num histórico", e a documentação mostra como copiar um para um arquivo.
+2. **O commit mais antigo (RF-06, ADR-4).** Ele é o primeiro em que o conteúdo entrou num caminho analisado. O que antes esteve num TXT ou num caminho ignorado pode ser mais antigo do que a data mostra. Contar também esses caminhos obrigaria a guardar todos os arquivos do repositório, e não só as planilhas, contra o RNF-06. A documentação diz isso.
+3. **O commit atual (RF-06).** O `noCommitAtual` olha todos os caminhos, também os TXT e os ignorados: sem isso, a saída diria "só no histórico" de um conteúdo que ainda está ali. O caminho que não é analisado não é citado.
+4. **O `completo` do JSON (RF-04, RF-08).** Ele fala do que o clone traz. Uma versão danificada não o muda: ela sai no `naoAbertos` ou como recusa, o total é um "pelo menos", e o código é `2`. As três faltas pedem que a pessoa refaça o clone ou confira o repositório inteiro, e aqui o problema é de uma versão.
+5. **As outras referências (RF-02).** O `rev-list --all` alcança também o que não é branch, tag nem `stash`, como o `refs/original` de quem reescreveu o histórico, e um `HEAD` solto. O comando olha mais do que o pedido, e nunca menos.
+
+## Notas de implementação
+
+Medidas de 2026-12-26, no Windows, num notebook com 8 GB de memória, com o Node 26.15.1 e o Git 2.56.1. O tempo é o do processo inteiro, e a memória, o pico do conjunto de trabalho.
+
+| Medida                                                                | Resultado                              | Meta          |
+| --------------------------------------------------------------------- | -------------------------------------- | ------------- |
+| 10 mil commits, com 500 versões de CSV de mil linhas, em três rodadas | 9,7 s, com 143 a 149 MiB               | 30 s (RNF-05) |
+| Planilha XLSX de 1 milhão de linhas, já apagada, memória              | 783 MiB do comando, mais 35 MiB do Git | 1 GB (RNF-06) |
+| A mesma planilha, tempo                                               | 34,3 s                                 | sem meta      |
+
+- **A versão mínima (RNF-04):** os testes de `test/cli/` com o Git 2.39.2, no Windows: nenhum falhou, e 8 foram pulados, porque dependem do que o Windows não oferece.
+- **O repositório de outro usuário (RF-05):** no Linux, um repositório do administrador, analisado por um usuário comum, dá a frase da recusa e `2`. O dono recebe `1`, e o outro usuário também, depois de o pôr no `safe.directory`.
+- **O terminal do Windows (RF-10):** num console de verdade, os nomes acentuados da pasta e da planilha saíram certos. O Ctrl+C no meio da análise, em texto e com `--json`, escreveu a frase da interrupção, sem total nem documento, terminou em `130` e não deixou nenhum `git` rodando.
+- **As receitas da documentação (RF-13):** o roteiro do CI dá `2` num clone raso e `1` no inteiro. O `git show` copia um XLSX byte a byte no Git Bash e no Prompt de Comando. O Windows PowerShell 5.1 o estraga, e numa planilha movida o caminho mostrado pode não existir no commit: as duas coisas estão escritas ali.
+- **A conferência de aderência:** o que prova cada requisito. Sem outra pasta, o arquivo fica em `test/cli/`.
+
+  | Requisito | Onde está a prova                                                                                                                                                                                                           |
+  | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | RF-01     | `historico.test.js`: a raiz, a `.git`, a pasta _bare_ e cada erro de uso.                                                                                                                                                   |
+  | RF-02     | `historico.test.js`: a apagada, a movida, a alterada, cada referência, o `stash`, o merge e a que só o reflog alcança.                                                                                                      |
+  | RF-03     | `historico.test.js`: as regras de uma pasta, o `--ignorar`, o repositório vazio e o sem planilhas.                                                                                                                          |
+  | RF-04     | `historico.test.js`: o clone raso, os parciais, a referência do Git LFS e o conteúdo trocado, cortado e apagado. O arquivo do LFS já baixado não muda nada: nenhum filtro roda, o que o `historico-hostil.test.js` confere. |
+  | RF-05     | `historico.test.js`: sem o Git, com um antigo, com a recusa e sem a opção. À mão, o outro usuário, acima.                                                                                                                   |
+  | RF-06     | `historico.test.js`: o texto inteiro, igual em duas execuções, as lidas em parte, as não lidas e o conteúdo que ainda está no commit atual.                                                                                 |
+  | RF-07     | `historico.test.js`: quem está em várias versões, o "pelo menos" e a contagem de planilhas e versões.                                                                                                                       |
+  | RF-08     | `json.test.js`: a lista de campos, todas as versões e o histórico incompleto.                                                                                                                                               |
+  | RF-09     | `json.test.js`: o mesmo código nas duas formas. `historico.test.js`: cada falta com um achado e o `--tipos`.                                                                                                                |
+  | RF-10     | `historico.test.js`: o andamento. `processo.test.js`: o Ctrl+C e a saída fechada, no Linux e no macOS. À mão, no Windows, acima.                                                                                            |
+  | RF-11     | `historico-hostil.test.js`: os valores plantados, o autor, a mensagem, as referências, o identificador do conteúdo e as mensagens do Git.                                                                                   |
+  | RF-12     | `historico-hostil.test.js`: cada programa da configuração, o `git.exe` plantado e os nomes de arquivo e de branch estranhos. `mudancas.test.js`: a saída cortada em cada byte.                                              |
+  | RF-13     | `executar.test.js`: a ajuda. `historico.test.js`: a linha sobre apagar um arquivo. A documentação, por leitura e pelas receitas, acima.                                                                                     |
+  | RNF-01    | `historico-hostil.test.js`: a rede e o repositório igual. `test/guardas-lint.test.js`: só o `git.js` abre um processo.                                                                                                      |
+  | RNF-02    | `json.test.js`: o item igual ao do mesmo arquivo numa pasta.                                                                                                                                                                |
+  | RNF-03    | `test/pacote/instalar.pacote.js`: nenhuma dependência.                                                                                                                                                                      |
+  | RNF-04    | `historico.test.js`: a versão aceita e a recusada. O job `cli` do CI: os sistemas e as versões do Node. À mão, acima.                                                                                                       |
+  | RNF-05    | A medida acima.                                                                                                                                                                                                             |
+  | RNF-06    | A medida acima. `versao-do-git.test.js`: só uma versão na memória.                                                                                                                                                          |
+  | RNF-07    | `test/ajudas/montar-historico.js`: datas e autores inventados. `test/dados-pessoais.test.js`: todo arquivo do repositório.                                                                                                  |
