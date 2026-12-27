@@ -19,7 +19,7 @@ Os caminhos sem pasta são de `public/js/pagina/`. Toda tarefa de teste só fech
 ## Etapa 1 — O começo da página
 
 Bloqueada por: nenhuma.
-PR: 2 (1a: o servidor local e a página inicial; 1b: a página de erro, os ícones e a imagem social).
+PR: 2 (1a: o servidor local e a página inicial, #30; 1b: a página de erro, os ícones e a imagem social, #31).
 
 Entrega: quem abre a página entende o que ela faz, com ou sem JavaScript. Ela ainda não analisa, e os README dizem isso.
 
@@ -38,7 +38,7 @@ Entrega: quem abre a página entende o que ela faz, com ou sem JavaScript. Ela a
 ## Etapa 2 — Uma planilha, do arquivo ao total
 
 Bloqueada por: Etapa 1.
-PR: 2 (2a: as frases e os nomes, no Node; 2b: a leitura e o primeiro resultado na tela).
+PR: 2 (2a: as frases e os nomes, no Node, #32; 2b: a leitura e o primeiro resultado na tela, #33).
 
 Entrega: a pessoa escolhe ou solta uma planilha e lê de quantas pessoas são os dados e em quais colunas, sem que nada saia do computador.
 
@@ -58,7 +58,7 @@ Entrega: a pessoa escolhe ou solta uma planilha e lê de quantas pessoas são os
 ## Etapa 3 — Cancelar, falhar e recomeçar
 
 Bloqueada por: Etapa 2.
-PR: 1 de 1.
+PR: 1 de 1 (#34).
 
 Entrega: a pessoa interrompe uma análise na hora, e uma falha nunca parece um resultado, também sem internet.
 
@@ -73,7 +73,7 @@ Entrega: a pessoa interrompe uma análise na hora, e uma falha nunca parece um r
 ## Etapa 4 — Recusas, avisos e casos raros
 
 Bloqueada por: Etapa 2.
-PR: 2 (4a: recusa, nada encontrado e sem como contar; 4b: total parcial, avisos e linhas citadas).
+PR: 2 (4a: recusa, nada encontrado e sem como contar, #35; 4b: total parcial, avisos e linhas citadas, #36).
 
 Entrega: qualquer resultado do motor para um arquivo aparece explicado.
 
@@ -89,7 +89,7 @@ Entrega: qualquer resultado do motor para um arquivo aparece explicado.
 ## Etapa 5 — Vários arquivos
 
 Bloqueada por: Etapa 3, Etapa 4.
-PR: 1 de 1.
+PR: 1 de 1 (#37).
 
 Entrega: a pessoa solta várias planilhas e lê o total do conjunto e o resultado de cada uma.
 
@@ -103,7 +103,7 @@ Entrega: a pessoa solta várias planilhas e lê o total do conjunto e o resultad
 ## Etapa 6 — O resumo e o exemplo
 
 Bloqueada por: Etapa 5.
-PR: 2 (6a: o resumo; 6b: a planilha de exemplo).
+PR: 2 (6a: o resumo, #38; 6b: a planilha de exemplo, #39).
 
 Entrega: o resultado sai em texto, sem nenhum valor, e quem não tem planilha à mão vê um exemplo de verdade.
 
@@ -121,7 +121,7 @@ Entrega: o resultado sai em texto, sem nenhum valor, e quem não tem planilha à
 ## Etapa 7 — Planilha enorme e conferência à mão
 
 Bloqueada por: Etapa 6.
-PR: 2 (7a: os blocos, as medidas e a comparação com o desenho; 7b: a conferência à mão).
+PR: 2 (7a: os blocos, as medidas e a comparação com o desenho, #40; 7b: a conferência à mão, #41).
 
 Entrega: a página aguenta o máximo que o motor lê e foi conferida com o teclado, o leitor de tela e o alto contraste.
 
@@ -135,7 +135,7 @@ Entrega: a página aguenta o máximo que o motor lê e foi conferida com o tecla
 ## Etapa 8 — Documentação e fechamento
 
 Bloqueada por: Etapa 7.
-PR: 1 de 1.
+PR: 1 de 1 (#42).
 
 Entrega: quem abre o repositório sabe usar a página, e a spec é fechada.
 

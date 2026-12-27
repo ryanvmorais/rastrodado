@@ -46,7 +46,7 @@ Entrega: de qualquer resultado do motor sai o texto inteiro, conferido no Node. 
 ## Etapa 2 — O apoio no resultado de um arquivo
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#56).
 
 Entrega: quem analisa uma planilha abre a lista, lê o que responder e o que falta e copia o texto.
 
@@ -65,7 +65,7 @@ Entrega: quem analisa uma planilha abre a lista, lê o que responder e o que fal
 ## Etapa 3 — Vários arquivos e o começo da página
 
 Bloqueada por: Etapa 2.
-PR: 1 de 1.
+PR: 1 de 1 (#57).
 
 Entrega: o apoio vale para o conjunto, e quem chega depois de um envio errado descobre que ele existe.
 
@@ -79,7 +79,7 @@ Entrega: o apoio vale para o conjunto, e quem chega depois de um envio errado de
 ## Etapa 4 — Conferência à mão, documentação e fechamento
 
 Bloqueada por: Etapa 3.
-PR: 1 de 1.
+PR: 1 de 1 (#58).
 
 Entrega: o apoio foi conferido por uma pessoa, os documentos o descrevem, e a spec é fechada.
 

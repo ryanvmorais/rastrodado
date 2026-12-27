@@ -17,7 +17,7 @@ Toda tarefa de teste só fecha com cada teste visto falhando uma vez, com a linh
 ## Etapa 1 — A página com os cabeçalhos da hospedagem
 
 Bloqueada por: nenhuma.
-PR: 1 de 1.
+PR: 1 de 1 (#45).
 
 Entrega: `pnpm servir` manda os cabeçalhos que irão ao ar, e a página funciona com eles nos três navegadores.
 
@@ -33,7 +33,7 @@ Entrega: `pnpm servir` manda os cabeçalhos que irão ao ar, e a página funcion
 ## Etapa 2 — O endereço, a prévia e o buscador
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#46).
 
 Entrega: a configuração que a plataforma aceita, e o endereço completo em tudo o que o buscador e a prévia leem.
 
@@ -49,7 +49,7 @@ Entrega: a configuração que a plataforma aceita, e o endereço completo em tud
 ## Etapa 3 — A conferência do que está no ar
 
 Bloqueada por: Etapa 2.
-PR: 1 de 1.
+PR: 1 de 1 (#47).
 
 Entrega: um comando que compara um endereço com o repositório e diz o que difere, provado contra o `wrangler dev`.
 
@@ -62,7 +62,7 @@ Entrega: um comando que compara um endereço com o repositório e diz o que dife
 ## Etapa 4 — O deploy
 
 Bloqueada por: Etapa 3.
-PR: 1 de 1.
+PR: 1 de 1 (#48).
 
 Entrega: o merge deste PR põe a página no ar. Por isso, o que a hospedagem recebe entra na documentação no mesmo PR.
 
@@ -78,7 +78,7 @@ Entrega: o merge deste PR põe a página no ar. Por isso, o que a hospedagem rec
 ## Etapa 5 — A página no ar
 
 Bloqueada por: Etapa 4.
-PR: 3 (5a: uma mudança de texto, para o exercício de volta; 5b: o revert dela; 5c: a documentação e o fechamento).
+PR: 3 (5a: uma mudança de texto, para o exercício de volta, #49; 5b: o revert dela, #50; 5c: a documentação e o fechamento, #51).
 
 Entrega: quem recebe o link usa a página, os dois caminhos de volta foram provados, e a spec é fechada.
 

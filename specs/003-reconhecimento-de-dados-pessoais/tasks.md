@@ -19,7 +19,7 @@ Os cinco tipos que o design põe em `procurados` só saem juntos no fim da Etapa
 ## Etapa 1 — Quais colunas são de CPF ou de CNPJ
 
 Bloqueada por: nenhuma.
-PR: 1 de 1.
+PR: 1 de 1 (#18).
 
 Entrega: `analisarPlanilhas` lê cada arquivo uma vez e diz quais colunas são de CPF ou de CNPJ, sem contar distintos nem pessoas.
 
@@ -37,7 +37,7 @@ Entrega: `analisarPlanilhas` lê cada arquivo uma vez e diz quais colunas são d
 ## Etapa 2 — De quantas pessoas
 
 Bloqueada por: Etapa 1.
-PR: 1 de 1.
+PR: 1 de 1 (#19).
 
 Entrega: cada arquivo sai com os CPFs e CNPJs distintos e com o total de pessoas, na base CPF.
 
@@ -51,7 +51,7 @@ Entrega: cada arquivo sai com os CPFs e CNPJs distintos e com o total de pessoas
 ## Etapa 3 — No meio dos valores
 
 Bloqueada por: Etapa 2.
-PR: 1 de 1.
+PR: 1 de 1 (#20).
 
 Entrega: o CPF e o CNPJ avulsos são achados, com as linhas, e a coincidência sai separada.
 
@@ -64,7 +64,7 @@ Entrega: o CPF e o CNPJ avulsos são achados, com as linhas, e a coincidência s
 ## Etapa 4 — O CPF estragado
 
 Bloqueada por: Etapa 3.
-PR: 1 de 1.
+PR: 1 de 1 (#21).
 
 Entrega: o documento sem o zero à esquerda é recuperado, e o CPF mascarado é listado.
 
@@ -77,7 +77,7 @@ Entrega: o documento sem o zero à esquerda é recuperado, e o CPF mascarado é 
 ## Etapa 5 — E-mail e telefone
 
 Bloqueada por: Etapa 4.
-PR: 2 (5a: e-mail e as três bases; 5b: telefone e o nome que os valores desmentem).
+PR: 2 (5a: e-mail e as três bases, #22; 5b: telefone e o nome que os valores desmentem, #23).
 
 Entrega: os cinco tipos são procurados, e a base passa para o e-mail ou para o telefone quando não há CPF.
 
@@ -92,7 +92,7 @@ Entrega: os cinco tipos são procurados, e a base passa para o e-mail ou para o 
 ## Etapa 6 — Vários arquivos e contagem parcial
 
 Bloqueada por: Etapa 5.
-PR: 1 de 1.
+PR: 1 de 1 (#24).
 
 Entrega: o item `conjunto` soma os arquivos, e toda contagem que pode estar incompleta diz isso.
 
@@ -106,7 +106,7 @@ Entrega: o item `conjunto` soma os arquivos, e toda contagem que pode estar inco
 ## Etapa 7 — Os três navegadores
 
 Bloqueada por: Etapa 6.
-PR: 1 de 1.
+PR: 1 de 1 (#25).
 
 Entrega: o mesmo resultado no Node, no Chromium, no Firefox e no WebKit.
 
@@ -117,7 +117,7 @@ Entrega: o mesmo resultado no Node, no Chromium, no Firefox e no WebKit.
 ## Etapa 8 — Ensaio com planilhas reais
 
 Bloqueada por: Etapa 5.
-PR: 1 de 1.
+PR: 1 de 1 (#26).
 
 Entrega: as regras ajustadas em arquivos que não entram no aceite.
 
@@ -128,7 +128,7 @@ Entrega: as regras ajustadas em arquivos que não entram no aceite.
 ## Etapa 9 — Aceite e fechamento
 
 Bloqueada por: Etapa 6, Etapa 7, Etapa 8.
-PR: 1 de 1.
+PR: 1 de 1 (#27).
 
 - [x] Aceite: 50 CSVs públicos que o desenvolvimento não usou, com no máximo 1 coluna errada em cada 20 listadas, e cada dado que escapou registrado; só as contagens nas notas. — RNF-03, RNF-06
 - [x] Medida final no Chrome, com 100 mil e 1 milhão de linhas, e da memória com a tabela de distintos no limite, na pior ocupação; o limite baixa se passar do que o notebook aguenta. — RNF-01, RNF-02, ADR-5
