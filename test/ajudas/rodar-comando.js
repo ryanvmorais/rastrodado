@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { executar } from "../../cli/executar.js";
-import { criarPastaTemporaria } from "./repositorio-temporario.js";
+import { ambienteLimpo, criarPastaTemporaria } from "./repositorio-temporario.js";
 
 /** @import { Ambiente } from "../../cli/executar.js" */
 
@@ -54,6 +54,8 @@ export const rodarComando = async (pasta, argumentos, trocas = {}) => {
     pasta,
     node: process.versions.node,
     terminal: false,
+    variaveis: ambienteLimpo(),
+    sinal: new AbortController().signal,
     ...trocas,
   });
   return { codigo, saida, erro };

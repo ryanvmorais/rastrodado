@@ -18,12 +18,13 @@ import { ESLint } from "eslint";
 const eslint = new ESLint({ cwd: fileURLToPath(new URL("..", import.meta.url)) });
 
 // Um caminho para cada conjunto de regras: a página, o arquivo dela que cria o worker, o motor, os
-// textos, o comando e o código que roda no Node sem guardas.
+// textos, o comando, o arquivo dele que abre o Git e o código que roda no Node sem guardas.
 const ARQUIVO_SITE = "public/js/exemplo.js";
 const ARQUIVO_LEITURA = "public/js/pagina/leitura.js";
 const ARQUIVO_MOTOR = "public/js/motor/exemplo.js";
 const ARQUIVO_TEXTOS = "public/js/textos/exemplo.js";
 const ARQUIVO_COMANDO = "cli/exemplo.js";
+const ARQUIVO_GIT = "cli/git.js";
 const ARQUIVO_TESTE = "test/exemplo.test.js";
 
 // O trecho entra depois de uma linha de comentário: a linha 1 poderia sair por acaso.
@@ -397,97 +398,159 @@ describe("guardas do lint: o conferir-navegador.js roda em navegador antigo", ()
 // Um caso por nome proibido, e ao lado o que ele usa de verdade.
 // ---------------------------------------------------------------------------
 
-describe("guardas do lint: o comando só lê do disco", () => {
-  for (const { trecho, regra, dica } of [
-    ...recusados("no-restricted-globals", /não faz conexão de rede/, [
-      "export const f = () => fetch('/x');",
-      "export const f = () => globalThis.fetch('/x');",
-      "export const f = () => new WebSocket('wss://exemplo.invalid');",
-      "export const f = () => new globalThis.EventSource('/x');",
-    ]),
-    ...recusados("no-restricted-globals", /não grava nada/, [
-      "export const f = () => localStorage;",
-      "export const f = () => sessionStorage;",
-    ]),
-    ...recusados("no-restricted-globals", /o console contorna/, [
-      "export const f = () => console.log('x');",
-      "export const f = () => globalThis.console.error('x');",
-    ]),
-    ...recusados("no-restricted-globals", /escapa do lint/, [
-      "export const f = () => require('node:http');",
-      "export const f = () => module;",
-    ]),
-    ...recusados("no-restricted-properties", /escapa do lint/, [
-      "export const f = () => process.getBuiltinModule('node:http');",
-      "export const f = () => globalThis.process.getBuiltinModule('node:http');",
-      "export const f = () => process.binding('fs');",
-      "export const f = () => process.dlopen({}, 'x');",
-      "export const f = () => process.mainModule;",
-      "export const f = () => process.execve('x');",
-    ]),
-    ...recusados("no-restricted-properties", /não grava nada/, [
-      "export const f = () => process.report.writeReport();",
-    ]),
-    ...recusados("no-restricted-syntax", /escapa do lint/, [
-      "export const f = () => import('./outro.js');",
-    ]),
-    ...recusados("no-restricted-syntax", /não grava nada/, [
-      "import { open } from 'node:fs'; export const f = (a, g) => open(a, g);",
-      "import { open } from 'node:fs'; export const f = (a, g) => open(a, 'w', g);",
-      "import { open } from 'node:fs'; export const f = (a, modo, g) => open(a, modo, g);",
-      "import { open } from 'node:fs'; export const f = (g) => g(open);",
-    ]),
-    ...recusados("no-restricted-imports", /não grava nada/, [
-      "import { writeFile } from 'node:fs'; writeFile;",
-      "import { rmSync } from 'node:fs'; rmSync;",
-      "import { promises } from 'node:fs'; promises;",
-      "import { writeFile as ler } from 'node:fs'; ler;",
-      "import fs from 'node:fs'; fs;",
-      "import * as fs from 'node:fs'; fs;",
-      "export { writeFile } from 'node:fs';",
-      "export * from 'node:fs';",
-    ]),
-    ...recusados("local/importar-so-de", /Importe só módulos do repositório/, [
-      "import 'node:http';",
-      "import 'node:net';",
-      "import 'node:child_process';",
-      "import 'node:module';",
-      "import 'node:process';",
-      "import 'node:fs/promises';",
-      "import 'fs';",
-      "import 'pacote';",
-      "import '../../fora.js';",
-      "export * from 'node:http';",
-    ]),
-    ...CODIGO_DE_TEXTO,
-  ]) {
-    it(`recusa: ${trecho}`, async () => {
-      const mensagens = await lintar(trecho, ARQUIVO_COMANDO);
+/** @type {Caso[]} */
+const RECUSADOS_NO_COMANDO = [
+  ...recusados("no-restricted-globals", /não faz conexão de rede/, [
+    "export const f = () => fetch('/x');",
+    "export const f = () => globalThis.fetch('/x');",
+    "export const f = () => new WebSocket('wss://exemplo.invalid');",
+    "export const f = () => new globalThis.EventSource('/x');",
+  ]),
+  ...recusados("no-restricted-globals", /não grava nada/, [
+    "export const f = () => localStorage;",
+    "export const f = () => sessionStorage;",
+  ]),
+  ...recusados("no-restricted-globals", /o console contorna/, [
+    "export const f = () => console.log('x');",
+    "export const f = () => globalThis.console.error('x');",
+  ]),
+  ...recusados("no-restricted-globals", /escapa do lint/, [
+    "export const f = () => require('node:http');",
+    "export const f = () => module;",
+  ]),
+  ...recusados("no-restricted-properties", /escapa do lint/, [
+    "export const f = () => process.getBuiltinModule('node:http');",
+    "export const f = () => globalThis.process.getBuiltinModule('node:http');",
+    "export const f = () => process.binding('fs');",
+    "export const f = () => process.dlopen({}, 'x');",
+    "export const f = () => process.mainModule;",
+    "export const f = () => process.execve('x');",
+  ]),
+  ...recusados("no-restricted-properties", /não grava nada/, [
+    "export const f = () => process.report.writeReport();",
+  ]),
+  ...recusados("no-restricted-syntax", /escapa do lint/, [
+    "export const f = () => import('./outro.js');",
+  ]),
+  ...recusados("no-restricted-syntax", /não grava nada/, [
+    "import { open } from 'node:fs'; export const f = (a, g) => open(a, g);",
+    "import { open } from 'node:fs'; export const f = (a, g) => open(a, 'w', g);",
+    "import { open } from 'node:fs'; export const f = (a, modo, g) => open(a, modo, g);",
+    "import { open } from 'node:fs'; export const f = (g) => g(open);",
+  ]),
+  ...recusados("no-restricted-imports", /não grava nada/, [
+    "import { writeFile } from 'node:fs'; writeFile;",
+    "import { rmSync } from 'node:fs'; rmSync;",
+    "import { promises } from 'node:fs'; promises;",
+    "import { writeFile as ler } from 'node:fs'; ler;",
+    "import fs from 'node:fs'; fs;",
+    "import * as fs from 'node:fs'; fs;",
+    "export { writeFile } from 'node:fs';",
+    "export * from 'node:fs';",
+  ]),
+  ...recusados("local/importar-so-de", /Importe só módulos do repositório/, [
+    "import 'node:http';",
+    "import 'node:net';",
+    "import 'node:module';",
+    "import 'node:process';",
+    "import 'node:fs/promises';",
+    "import 'fs';",
+    "import 'pacote';",
+    "import '../../fora.js';",
+    "export * from 'node:http';",
+  ]),
+  ...CODIGO_DE_TEXTO,
+];
 
-      assert.deepEqual(resumir(mensagens), [[regra, LINHA_DO_TRECHO, ERRO]]);
-      assert.match(mensagens[0]?.message ?? "", dica);
+const ACEITOS_NO_COMANDO = [
+  "import { close, fstat, open, read } from 'node:fs'; [close, fstat, open, read];",
+  "import { realpath, stat } from 'node:fs'; [realpath.native, stat];",
+  "import { lstat, readdir } from 'node:fs'; [lstat, readdir];",
+  "import { open } from 'node:fs'; export const f = (a, g) => open(a, 'r', g);",
+  "import { stat } from 'node:fs'; export const f = (g) => g(stat);",
+  "import { resolve } from 'node:path'; resolve('x');",
+  "import { fileURLToPath } from 'node:url'; fileURLToPath;",
+  "import { parseArgs } from 'node:util'; parseArgs;",
+  "import './outro.js';",
+  "import '../public/js/motor/digitos.js';",
+  "import pacote from '../package.json' with { type: 'json' }; pacote.version;",
+  "export const f = () => [process.argv, process.cwd(), process.versions.node];",
+  "export const f = (texto) => process.stdout.write(texto);",
+  // Um método com o nome da função, num objeto que não é o `node:fs`.
+  "export const f = (caixa) => caixa.open();",
+];
+
+for (const [lugar, caminho] of /** @type {const} */ ([
+  ["o comando só lê do disco", ARQUIVO_COMANDO],
+  // O bloco dele substitui as listas do comando: um item esquecido ali só apareceria aqui.
+  ["o arquivo que abre o Git também", ARQUIVO_GIT],
+])) {
+  describe(`guardas do lint: ${lugar}`, () => {
+    for (const { trecho, regra, dica } of RECUSADOS_NO_COMANDO) {
+      it(`recusa: ${trecho}`, async () => {
+        const mensagens = await lintar(trecho, caminho);
+
+        assert.deepEqual(resumir(mensagens), [[regra, LINHA_DO_TRECHO, ERRO]]);
+        assert.match(mensagens[0]?.message ?? "", dica);
+      });
+    }
+
+    for (const trecho of ACEITOS_NO_COMANDO) {
+      it(`aceita: ${trecho}`, async () => {
+        assert.deepEqual(await lintar(trecho, caminho), []);
+      });
+    }
+  });
+}
+
+describe("guardas do lint: só o git.js abre um processo, e só o Git (RNF-01 da spec 008)", () => {
+  const IMPORT = "import { spawn } from 'node:child_process';";
+
+  for (const caminho of [ARQUIVO_COMANDO, "cli/a/git.js", "cli/historico.js"]) {
+    it(`em ${caminho}, recusa o módulo que abre processos`, async () => {
+      const mensagens = await lintar(`${IMPORT} spawn('git', []);`, caminho);
+      assert.deepEqual(resumir(mensagens), [["local/importar-so-de", LINHA_DO_TRECHO, ERRO]]);
     });
   }
 
   for (const trecho of [
-    "import { close, fstat, open, read } from 'node:fs'; [close, fstat, open, read];",
-    "import { realpath, stat } from 'node:fs'; [realpath.native, stat];",
-    "import { lstat, readdir } from 'node:fs'; [lstat, readdir];",
-    "import { open } from 'node:fs'; export const f = (a, g) => open(a, 'r', g);",
-    "import { stat } from 'node:fs'; export const f = (g) => g(stat);",
-    "import { resolve } from 'node:path'; resolve('x');",
-    "import { fileURLToPath } from 'node:url'; fileURLToPath;",
-    "import { parseArgs } from 'node:util'; parseArgs;",
-    "import './outro.js';",
-    "import '../public/js/motor/digitos.js';",
-    "import pacote from '../package.json' with { type: 'json' }; pacote.version;",
-    "export const f = () => [process.argv, process.cwd(), process.versions.node];",
-    "export const f = (texto) => process.stdout.write(texto);",
-    // Um método com o nome da função, num objeto que não é o `node:fs`.
-    "export const f = (caixa) => caixa.open();",
+    `${IMPORT} export const f = (a) => spawn('git', a);`,
+    `${IMPORT} export const f = (a, sinal) => spawn('git', [...a], { signal: sinal });`,
   ]) {
     it(`aceita: ${trecho}`, async () => {
-      assert.deepEqual(await lintar(trecho, ARQUIVO_COMANDO), []);
+      assert.deepEqual(await lintar(trecho, ARQUIVO_GIT), []);
+    });
+  }
+
+  for (const { trecho, regra } of [
+    ...recusados("no-restricted-syntax", /./, [
+      `${IMPORT} export const f = () => spawn('node', []);`,
+      `${IMPORT} export const f = (programa) => spawn(programa, []);`,
+      `${IMPORT} export const f = () => spawn('git.exe', []);`,
+      `${IMPORT} export const f = () => spawn();`,
+      `${IMPORT} export const f = (g) => g(spawn);`,
+      `${IMPORT} export const abrir = spawn;`,
+      `${IMPORT} export const f = () => ({ abrir: spawn });`,
+      `${IMPORT} export const f = (a) => spawn.call(null, a);`,
+      "import { spawn as abrir } from 'node:child_process'; abrir('x');",
+      `${IMPORT} export const f = () => spawn('git', [], { shell: true });`,
+      `${IMPORT} export const f = () => spawn('git', [], { 'shell': true });`,
+      `${IMPORT} export const f = (o) => { o.shell = true; return spawn('git', [], o); };`,
+    ]),
+    ...recusados("no-restricted-imports", /./, [
+      "import { exec } from 'node:child_process'; exec;",
+      "import { execFileSync } from 'node:child_process'; execFileSync;",
+      "import { fork } from 'node:child_process'; fork;",
+      "import processos from 'node:child_process'; processos;",
+      "import * as processos from 'node:child_process'; processos;",
+      "export * from 'node:child_process';",
+    ]),
+  ]) {
+    it(`recusa: ${trecho}`, async () => {
+      const mensagens = await lintar(trecho, ARQUIVO_GIT);
+
+      assert.deepEqual(resumir(mensagens), [[regra, LINHA_DO_TRECHO, ERRO]]);
+      assert.match(mensagens[0]?.message ?? "", /O comando só roda o Git/);
     });
   }
 });

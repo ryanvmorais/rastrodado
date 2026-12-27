@@ -1,8 +1,8 @@
 /**
  * @file A sequência inteira do comando, dos argumentos ao código de saída.
  *
- * Não toca no processo: recebe as duas saídas, a pasta atual e a versão do Node. Assim, os testes a
- * chamam como o sistema a chamaria.
+ * Não toca no processo: recebe as duas saídas, a pasta atual, a versão do Node, as variáveis de
+ * ambiente e o sinal de parada. Assim, os testes a chamam como o sistema a chamaria.
  */
 
 // @ts-check
@@ -15,30 +15,26 @@ import { escreverCaminho } from "./caminhos.js";
 import { decidirCodigo } from "./codigo.js";
 import { escreverDocumento } from "./documento.js";
 import { escolherArquivos } from "./escolher.js";
+import { escolherVersoes } from "./historico.js";
 import { lerOpcoes } from "./opcoes.js";
-import { escreverFim, escreverNada, escreverPlanilha } from "./relatorio.js";
+import {
+  escreverFimDoHistorico,
+  escreverNadaNoHistorico,
+  escreverVersao,
+} from "./relatorio-do-historico.js";
+import { escreverFim, escreverNada, escreverNaoAberto, escreverPlanilha } from "./relatorio.js";
+import { conferirRepositorio } from "./repositorio.js";
 
 /** @import { ItemConjunto } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
-/** @import { MotivoDeNaoAbrir } from "./escolher.js" */
+/** @import { Tipo } from "../public/js/motor/analise/formas.js" */
+/** @import { Opcoes } from "./opcoes.js" */
 
 // A mais antiga em que os testes do comando rodam. É a mesma do `engines`.
 const NODE_MINIMO = 24;
 
 // Fixa: a mensagem do erro poderia trazer um pedaço da planilha.
 const ERRO_INESPERADO = "O comando teve um erro e parou. O resultado está incompleto.";
-
-/**
- * Uma frase para cada motivo de um caminho não ser aberto.
- *
- * @type {Readonly<Record<MotivoDeNaoAbrir, (caminho: string) => string>>}
- */
-const NAO_ABERTOS = {
-  "nao-existe": (caminho) => `Não encontrei ${caminho}.`,
-  "sem-acesso": (caminho) =>
-    `Não consegui abrir ${caminho}. Confira se você tem permissão para lê-lo.`,
-  "nao-e-arquivo": (caminho) => `${caminho} não é um arquivo nem uma pasta.`,
-};
 
 /**
  * De onde o comando roda e para onde ele escreve.
@@ -49,6 +45,17 @@ const NAO_ABERTOS = {
  * @property {string} pasta A pasta atual.
  * @property {string} node A versão do Node, como "26.1.0".
  * @property {boolean} terminal Se a saída de erro é um terminal: só nele o andamento aparece.
+ * @property {NodeJS.ProcessEnv} variaveis As variáveis de ambiente. Só o Git as recebe.
+ * @property {AbortSignal} sinal Encerra os processos que o comando abriu.
+ */
+
+/**
+ * O que muda na saída conforme a origem das planilhas e o formato pedido.
+ *
+ * @typedef {object} Relatorio
+ * @property {() => string[]} nada As linhas de quando não há nada para analisar.
+ * @property {(item: ItemDeArquivo) => string[]} item As de cada planilha, quando ela fica pronta.
+ * @property {(itens: readonly ItemDeArquivo[], conjunto: ItemConjunto) => string[]} fim As do fim.
  */
 
 /**
@@ -82,12 +89,12 @@ const criarAndamento = ({ erro, terminal }, total) => {
  * Marca as contas do conjunto como parciais se algo não pôde ser aberto: o motor não sabe disso.
  *
  * @param {ItemConjunto} conjunto O total que ele deu.
- * @param {number} fechados Quantos caminhos não puderam ser abertos.
- * @returns {ItemConjunto} O mesmo total. Com algum fechado, cada conta é um "pelo menos", como já é
- *   com um arquivo recusado.
+ * @param {number} faltaram Quantas coisas ficaram sem leitura antes de chegar a ele.
+ * @returns {ItemConjunto} O mesmo total. Com alguma, cada conta é um "pelo menos", como já é com um
+ *   arquivo recusado.
  */
-const contarFechados = (conjunto, fechados) => {
-  if (fechados === 0) return conjunto;
+const contarOQueFaltou = (conjunto, faltaram) => {
+  if (faltaram === 0) return conjunto;
   const { cpf, cnpj, email, telefone } = conjunto.distintos;
   const { total } = conjunto.pessoas;
   return {
@@ -103,6 +110,152 @@ const contarFechados = (conjunto, fechados) => {
 };
 
 /**
+ * Avisa dos padrões que não serviram para nada.
+ *
+ * @param {readonly string[]} semUso Os padrões.
+ * @param {Ambiente} ambiente Onde o aviso aparece.
+ */
+const avisarSemUso = (semUso, { erro }) => {
+  for (const padrao of semUso) {
+    const escrito = escreverCaminho(padrao);
+    erro(`Nenhum arquivo casou com --ignorar ${escrito}. Confira se ele está escrito certo.\n`);
+  }
+};
+
+/**
+ * Passa as planilhas pelo motor e escreve o resultado.
+ *
+ * @param {Blob[]} arquivos As planilhas, na ordem.
+ * @param {number} faltaram Quantas coisas ficaram sem leitura antes de chegar ao motor.
+ * @param {ReadonlySet<Tipo> | null} tipos Os que mudam o código de saída; `null` são todos.
+ * @param {Relatorio} relatorio Como escrever.
+ * @param {Ambiente} ambiente Para onde.
+ * @returns {Promise<number>} O código de saída.
+ */
+const analisar = async (arquivos, faltaram, tipos, relatorio, ambiente) => {
+  /**
+   * Escreve na saída padrão.
+   *
+   * @param {readonly string[]} linhas As linhas, ou nenhuma.
+   */
+  const escrever = (linhas) => {
+    if (linhas.length > 0) ambiente.saida(`${linhas.join("\n")}\n`);
+  };
+
+  /** @type {ItemDeArquivo[]} */
+  const itens = [];
+  // Sem nada para analisar, uma contagem de zero planilhas pareceria um resultado.
+  if (arquivos.length === 0) {
+    escrever(relatorio.nada());
+    return decidirCodigo(itens, faltaram, tipos);
+  }
+
+  const andamento = criarAndamento(ambiente, arquivos.length);
+  try {
+    andamento.mostrar(1);
+    for await (const item of analisarPlanilhas(arquivos)) {
+      /** @type {string[]} */
+      let linhas;
+      if (item.tipo === "conjunto") {
+        linhas = relatorio.fim(itens, contarOQueFaltou(item, faltaram));
+      } else {
+        itens.push(item);
+        linhas = relatorio.item(item);
+      }
+      if (linhas.length > 0) andamento.apagar();
+      escrever(linhas);
+      if (itens.length < arquivos.length) andamento.mostrar(itens.length + 1);
+    }
+  } finally {
+    // Também numa falha: a mensagem dela sairia no fim desta linha.
+    andamento.apagar();
+  }
+  return decidirCodigo(itens, faltaram, tipos);
+};
+
+/**
+ * Analisa arquivos e pastas.
+ *
+ * @param {Opcoes} opcoes O que a pessoa pediu.
+ * @param {Ambiente} ambiente De onde o comando roda.
+ * @returns {Promise<number>} O código de saída.
+ */
+const analisarCaminhos = async ({ caminhos, json, ignorar, tipos }, ambiente) => {
+  const escolha = await escolherArquivos(caminhos, { ignorar, pasta: ambiente.pasta });
+  const { arquivos, fechados } = escolha;
+  const total = arquivos.length + fechados.length;
+  for (const { caminho, posicao, motivo } of fechados) {
+    ambiente.erro(`${escreverNaoAberto(motivo, escreverCaminho(caminho, posicao, total))}\n`);
+  }
+  avisarSemUso(escolha.semUso, ambiente);
+
+  /** @type {Relatorio} */
+  const emTexto = {
+    nada: () => escreverNada(caminhos, escolha),
+    item: (item) => {
+      const { caminho = "", posicao = 1 } = arquivos[item.arquivo - 1] ?? {};
+      return escreverPlanilha([escreverCaminho(caminho, posicao, total)], item);
+    },
+    fim: (itens, conjunto) => escreverFim(itens, conjunto, escolha, tipos),
+  };
+  /** @type {Relatorio} */
+  const emJson = {
+    nada: () => [escreverDocumento([], null, escolha, tipos)],
+    // Sai de uma vez, no fim: interrompido, não deixa metade de um documento.
+    item: () => [],
+    fim: (itens, conjunto) => [escreverDocumento(itens, conjunto, escolha, tipos)],
+  };
+  return analisar(
+    arquivos.map(({ arquivo }) => arquivo),
+    fechados.length,
+    tipos,
+    json ? emJson : emTexto,
+    ambiente,
+  );
+};
+
+/**
+ * Analisa as planilhas do histórico de um repositório.
+ *
+ * @param {Opcoes} opcoes O que a pessoa pediu.
+ * @param {Ambiente} ambiente De onde o comando roda.
+ * @returns {Promise<number>} O código de saída.
+ */
+const analisarHistorico = async ({ caminhos, ignorar, tipos }, ambiente) => {
+  const repositorio = await conferirRepositorio(caminhos[0] ?? "", ambiente);
+  if ("erro" in repositorio) {
+    ambiente.erro(`${repositorio.erro}\n`);
+    return 2;
+  }
+  const { git, raso } = repositorio;
+  try {
+    const escolha = await escolherVersoes(git, { ignorar, raso });
+    const { arquivos, fechados, faltas } = escolha;
+    avisarSemUso(escolha.semUso, ambiente);
+    /** @type {Relatorio} */
+    const relatorio = {
+      nada: () => escreverNadaNoHistorico(escolha),
+      item: (item) => {
+        const versao = arquivos[item.arquivo - 1]?.versao;
+        return versao === undefined ? [] : escreverVersao(versao, item);
+      },
+      fim: (itens, conjunto) => escreverFimDoHistorico(itens, conjunto, escolha, tipos),
+    };
+    return await analisar(
+      arquivos.map(({ arquivo }) => arquivo),
+      // Um histórico incompleto vale como um caminho que não abriu: o código é o mesmo.
+      fechados.length + faltas.length,
+      tipos,
+      relatorio,
+      ambiente,
+    );
+  } finally {
+    // Também numa falha: com um processo aberto, o comando não terminaria.
+    await git.encerrar();
+  }
+};
+
+/**
  * Faz o que os argumentos pedem.
  *
  * @param {readonly string[]} argumentos O que veio depois do nome do comando.
@@ -110,7 +263,7 @@ const contarFechados = (conjunto, fechados) => {
  * @returns {Promise<number>} O código de saída.
  */
 const atender = async (argumentos, ambiente) => {
-  const { saida, erro, pasta, node } = ambiente;
+  const { saida, erro, node } = ambiente;
   if (Number.parseInt(node, 10) < NODE_MINIMO) {
     erro(`O Rastrodado precisa do Node ${NODE_MINIMO} ou mais novo. Este é o ${node}.\n`);
     return 2;
@@ -129,58 +282,9 @@ const atender = async (argumentos, ambiente) => {
     saida(`${pacote.version}\n`);
     return 0;
   }
-
-  const { caminhos, json, ignorar, tipos } = opcoes;
-  const escolha = await escolherArquivos(caminhos, { ignorar, pasta });
-  const { arquivos, fechados } = escolha;
-  const total = arquivos.length + fechados.length;
-  for (const { caminho, posicao, motivo } of fechados) {
-    erro(`${NAO_ABERTOS[motivo](escreverCaminho(caminho, posicao, total))}\n`);
-  }
-  for (const padrao of escolha.semUso) {
-    const escrito = escreverCaminho(padrao);
-    erro(`Nenhum arquivo casou com --ignorar ${escrito}. Confira se ele está escrito certo.\n`);
-  }
-
-  /** @type {ItemDeArquivo[]} */
-  const itens = [];
-  // Sem nada para analisar, uma contagem de zero planilhas pareceria um resultado.
-  if (arquivos.length === 0) {
-    const linhas = json
-      ? [escreverDocumento(itens, null, escolha, tipos)]
-      : escreverNada(caminhos, escolha);
-    if (linhas.length > 0) saida(`${linhas.join("\n")}\n`);
-    return decidirCodigo(itens, fechados.length, tipos);
-  }
-
-  const andamento = criarAndamento(ambiente, arquivos.length);
-  try {
-    andamento.mostrar(1);
-    for await (const item of analisarPlanilhas(arquivos.map(({ arquivo }) => arquivo))) {
-      /** @type {string[]} */
-      let linhas = [];
-      if (item.tipo === "conjunto") {
-        const conjunto = contarFechados(item, fechados.length);
-        linhas = json
-          ? [escreverDocumento(itens, conjunto, escolha, tipos)]
-          : escreverFim(itens, conjunto, escolha, tipos);
-      } else {
-        itens.push(item);
-        const { caminho = "", posicao = 1 } = arquivos[item.arquivo - 1] ?? {};
-        // O JSON sai de uma vez, no fim: interrompido, não deixa metade de um documento.
-        if (!json) linhas = escreverPlanilha(escreverCaminho(caminho, posicao, total), item);
-      }
-      if (linhas.length > 0) {
-        andamento.apagar();
-        saida(`${linhas.join("\n")}\n`);
-      }
-      if (itens.length < arquivos.length) andamento.mostrar(itens.length + 1);
-    }
-  } finally {
-    // Também numa falha: a mensagem dela sairia no fim desta linha.
-    andamento.apagar();
-  }
-  return decidirCodigo(itens, fechados.length, tipos);
+  return opcoes.historico
+    ? analisarHistorico(opcoes, ambiente)
+    : analisarCaminhos(opcoes, ambiente);
 };
 
 /**

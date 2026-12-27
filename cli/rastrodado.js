@@ -10,8 +10,12 @@ import { executar } from "./executar.js";
 
 const INTERROMPIDA = "Análise interrompida: o resultado acima está incompleto.";
 
+// Encerra os processos que o comando abriu: sem isto, um deles poderia continuar depois da saída.
+const parada = new AbortController();
+
 /** Encerra o comando quando quem lia a saída a fechou, como faz o `head`. */
 const pararSemLeitor = () => {
+  parada.abort();
   // Agora, e não no fim da análise: ninguém mais lê. O resultado ficou pela metade.
   process.exit(2);
 };
@@ -24,6 +28,7 @@ let interrompido = false;
 // Uma vez só: se a frase não puder ser escrita, um segundo Ctrl+C encerra o processo na hora.
 process.once("SIGINT", () => {
   interrompido = true;
+  parada.abort();
   // Num terminal, a linha do andamento e o ^C ainda estão ali.
   const quebra = process.stderr.isTTY ? "\n" : "";
   process.stderr.write(`${quebra}${INTERROMPIDA}\n`, () => process.exit(130));
@@ -47,4 +52,6 @@ process.exitCode = await executar(process.argv.slice(2), {
   pasta: process.cwd(),
   node: process.versions.node,
   terminal: process.stderr.isTTY === true,
+  variaveis: process.env,
+  sinal: parada.signal,
 });

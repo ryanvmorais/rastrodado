@@ -17,7 +17,7 @@ import { join } from "node:path";
  *
  * @returns {NodeJS.ProcessEnv} O ambiente limpo.
  */
-const ambienteLimpo = () => ({
+export const ambienteLimpo = () => ({
   ...Object.fromEntries(
     Object.entries(process.env).filter(([nome]) => !/^(GIT_.*|CI)$/i.test(nome)),
   ),

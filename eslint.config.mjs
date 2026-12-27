@@ -8,7 +8,8 @@
  * armazenamento, de console, de HTML montado de texto nem de código montado de texto. O motor, em
  * `public/js/motor/`, e os textos, em `public/js/textos/`, levam as mesmas e ainda ficam isolados
  * da tela e do Node. O comando, em `cli/`, só lê do disco: nada de rede, de gravação nem de
- * console. As guardas pegam o uso direto, não o disfarçado.
+ * console, e só o `git.js` abre um processo, o do Git. As guardas pegam o uso direto, não o
+ * disfarçado.
  */
 
 // @ts-check
@@ -36,6 +37,9 @@ const LEITURA = "public/js/pagina/leitura.js";
 
 // O comando. Roda só no Node, com guardas próprias.
 const COMANDO = "cli/**";
+
+// O único arquivo que abre um processo.
+const GIT = "cli/git.js";
 
 // ---------------------------------------------------------------------------
 // O QUE O SITE NÃO USA
@@ -136,7 +140,7 @@ const DOCUMENTO_PELO_GLOBAL = [
 ];
 
 // ---------------------------------------------------------------------------
-// O QUE O COMANDO NÃO USA (RNF-01 da spec 007)
+// O QUE O COMANDO NÃO USA (RNF-01 das specs 007 e 008)
 // ---------------------------------------------------------------------------
 
 const MSG_REDE_DO_COMANDO = "A planilha não sai do computador: o comando não faz conexão de rede.";
@@ -145,6 +149,9 @@ const MSG_CONSOLE_DO_COMANDO =
   "Escreva pela `saida` ou pelo `erro` que o `executar` recebe: o console contorna as duas.";
 const MSG_MODULO =
   "Importe no começo do arquivo: um módulo carregado de outro jeito escapa do lint.";
+
+const MSG_PROCESSO =
+  'O comando só roda o Git: spawn("git", …), escrito assim e sem um interpretador de comandos.';
 
 // O que o comando usa do `node:fs`: nenhuma destas grava, desde que o `open` abra só para leitura.
 const FUNCOES_DO_DISCO = ["close", "fstat", "lstat", "open", "read", "readdir", "realpath", "stat"];
@@ -175,6 +182,33 @@ const SINTAXE_DO_COMANDO = [
   },
   // Entregue a outra função, como o `promisify`, o modo deixaria de ser visto aqui.
   { selector: "CallExpression > Identifier.arguments[name='open']", message: MSG_GRAVACAO },
+];
+
+const MODULOS_DO_COMANDO = ["node:fs", "node:path", "node:url", "node:util"];
+
+const IMPORTS_DO_COMANDO = [
+  { name: "node:fs", allowImportNames: FUNCOES_DO_DISCO, message: MSG_GRAVACAO },
+];
+
+// As do `git.js`, a mais: o programa é sempre o mesmo, e nenhum texto passa por um interpretador.
+const SINTAXE_DO_GIT = [
+  {
+    selector: "CallExpression[callee.name='spawn']:not([arguments.0.value='git'])",
+    message: MSG_PROCESSO,
+  },
+  // Entregue a outra função ou guardado com outro nome, o programa deixaria de ser visto aqui.
+  { selector: "CallExpression > Identifier.arguments[name='spawn']", message: MSG_PROCESSO },
+  {
+    selector: ":not(CallExpression, ImportSpecifier) > Identifier[name='spawn']",
+    message: MSG_PROCESSO,
+  },
+  {
+    selector: "ImportSpecifier[imported.name='spawn']:not([local.name='spawn'])",
+    message: MSG_PROCESSO,
+  },
+  { selector: "Property[key.name='shell']", message: MSG_PROCESSO },
+  { selector: "Property[key.value='shell']", message: MSG_PROCESSO },
+  { selector: "MemberExpression[property.name='shell']", message: MSG_PROCESSO },
 ];
 
 /**
@@ -281,19 +315,31 @@ export default [
       "no-restricted-globals": semGlobais(GLOBAIS_DO_COMANDO),
       "no-restricted-properties": ["error", ...PROPRIEDADES_DO_COMANDO],
       "no-restricted-syntax": ["error", ...SINTAXE_DO_COMANDO],
+      "no-restricted-imports": ["error", { paths: IMPORTS_DO_COMANDO }],
+      "local/importar-so-de": ["error", { raiz: ".", modulos: MODULOS_DO_COMANDO }],
+      "no-eval": "error",
+      "no-new-func": "error",
+      "no-implied-eval": "error",
+    },
+  },
+  {
+    // As três regras repetem as listas do comando: um bloco substitui as opções do anterior.
+    files: [GIT],
+    rules: {
+      "no-restricted-syntax": ["error", ...SINTAXE_DO_COMANDO, ...SINTAXE_DO_GIT],
       "no-restricted-imports": [
         "error",
         {
-          paths: [{ name: "node:fs", allowImportNames: FUNCOES_DO_DISCO, message: MSG_GRAVACAO }],
+          paths: [
+            ...IMPORTS_DO_COMANDO,
+            { name: "node:child_process", allowImportNames: ["spawn"], message: MSG_PROCESSO },
+          ],
         },
       ],
       "local/importar-so-de": [
         "error",
-        { raiz: ".", modulos: ["node:fs", "node:path", "node:url", "node:util"] },
+        { raiz: ".", modulos: [...MODULOS_DO_COMANDO, "node:child_process"] },
       ],
-      "no-eval": "error",
-      "no-new-func": "error",
-      "no-implied-eval": "error",
     },
   },
 ];

@@ -79,7 +79,7 @@ const NAO_EXISTE = new Set(["ENOENT", "ENOTDIR"]);
  * @param {unknown} erro O erro dele.
  * @returns {MotivoDeNaoAbrir} O motivo.
  */
-const motivoDaFalha = (erro) => {
+export const motivoDaFalha = (erro) => {
   const codigo = /** @type {NodeJS.ErrnoException} */ (erro).code ?? "";
   return NAO_EXISTE.has(codigo) ? "nao-existe" : "sem-acesso";
 };

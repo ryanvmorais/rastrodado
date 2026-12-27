@@ -95,6 +95,7 @@ Todo processo nasce do mesmo jeito:
 - **Sem interpretador de comandos.** Os argumentos vão numa lista, e o caminho do repositório, completo, depois de `-C`. Nenhum nome vindo do repositório vira argumento: só identificadores do Git, pela entrada padrão.
 - **A pasta de trabalho é a do Node, e nunca a do repositório** (ADR-3).
 - **O ambiente é limpo.** As variáveis `GIT_*` de quem chamou saem, porque um hook as deixa apontadas para outro repositório. Ficam só as `GIT_CONFIG_*`, que são a configuração de quem roda o comando.
+- **O monitor de arquivos é desligado,** com `-c core.fsmonitor=false`. O `diff-tree` lê o índice, e a leitura dele roda o programa que o repositório indica como monitor. O que vem na linha de comando vence a configuração do repositório.
 - **O ambiente trava o resto:**
 
 | Variável                 | Valor       | Para quê                                                                    |
@@ -283,14 +284,14 @@ Os outros campos são os de hoje. Uma versão que não chega ao motor está em `
 
 ### Dentro do repositório
 
-| Interface                                     | Contrato                                                                                                  |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `executar(argumentos, ambiente)`              | o `ambiente` ganha `variaveis`, as do processo, e `sinal`, que manda parar                                |
-| `criarGit(repositorio, { variaveis, sinal })` | `perguntar(argumentos, entrada)`, que devolve a saída aos poucos, e `lerConteudo(conteudo, tamanho)`      |
-| `conferirRepositorio(caminho, ambiente)`      | o repositório aberto e se o clone é raso, ou a mensagem do erro                                           |
-| `escolherVersoes(git, { ignorar })`           | a escolha do histórico                                                                                    |
-| `lerMudancas(saida)`                          | da saída do `diff-tree`, em pedaços de qualquer tamanho, a cada mudança: commit, tipo, conteúdo e caminho |
-| `criarVersaoDoGit(git, conteudo, tamanho)`    | a versão, com os quatro membros de `Blob`                                                                 |
+| Interface                                     | Contrato                                                                                                                                               |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `executar(argumentos, ambiente)`              | o `ambiente` ganha `variaveis`, as do processo, e `sinal`, que manda parar                                                                             |
+| `criarGit(repositorio, { variaveis, sinal })` | `perguntar(argumentos, entrada)`, que devolve a saída aos poucos; `lerConteudo(conteudo, tamanho)`; e `encerrar()`, que fecha o processo dos conteúdos |
+| `conferirRepositorio(caminho, ambiente)`      | o repositório aberto e se o clone é raso, ou a mensagem do erro                                                                                        |
+| `escolherVersoes(git, { ignorar, raso })`     | a escolha do histórico                                                                                                                                 |
+| `lerMudancas(saida)`                          | da saída do `diff-tree`, em pedaços de qualquer tamanho, a cada mudança: commit, tipo, conteúdo e caminho                                              |
+| `criarVersaoDoGit(git, conteudo, tamanho)`    | a versão, com os quatro membros de `Blob`                                                                                                              |
 
 ## ADRs
 
@@ -298,7 +299,7 @@ Os outros campos são os de hoje. Uma versão que não chega ao motor está em `
 
 **Decisão.** As perguntas usam `rev-parse`, `rev-list`, `diff-tree`, `ls-tree` e `cat-file`, e nunca o `git log`. Atende: RF-02, RF-12, RNF-01.
 **Alternativas.** (a) `git log --all --raw`, que traz commits e mudanças numa pergunta só. (b) `git fast-export`, que entrega tudo num fluxo.
-**Porquê.** O `log` é feito para pessoas e obedece à configuração do repositório. Num ensaio, `log.showRoot` desligado escondeu os arquivos do primeiro commit, e `log.showSignature` ligado rodou o programa de assinatura indicado ali. O `rev-list` e o `diff-tree`, no mesmo repositório, viram tudo e não rodaram nada. A (b) entrega também os conteúdos que não são planilhas.
+**Porquê.** O `log` é feito para pessoas e obedece à configuração do repositório. Num ensaio, `log.showRoot` desligado escondeu os arquivos do primeiro commit, e `log.showSignature` ligado rodou o programa de assinatura indicado ali. O `rev-list` e o `diff-tree`, no mesmo repositório, viram tudo e não rodaram o programa de assinatura. O `diff-tree` só roda o monitor de arquivos, que é desligado em todo processo. A (b) entrega também os conteúdos que não são planilhas.
 **Trade-off.** Mais de uma pergunta. Em 10 mil commits, as três maiores somam 0,7 s.
 
 ### ADR-2 — A rede é travada pelos protocolos, a partir do Git 2.39
@@ -361,7 +362,7 @@ Os outros campos são os de hoje. Uma versão que não chega ao motor está em `
 ## Riscos
 
 - **Uma versão que não pode ser lida leva ao código `2` para sempre**, porque o histórico não muda. A documentação mostra como tirá-la da análise com `--ignorar`, por uma escolha escrita.
-- **Uma configuração futura do Git que rode um programa num destes comandos.** O teste do repositório hostil roda com o Git de cada máquina do CI e acusa as que ele conhece.
+- **Uma configuração do Git que rode um programa num destes comandos.** O monitor de arquivos só apareceu ao montar o teste do repositório hostil, porque depende de um índice que já o conheça. Esse teste roda com o Git de cada máquina do CI e acusa as configurações que ele cobre.
 - **Um repositório enorme.** A lista de caminhos e versões cresce com o número de planilhas diferentes, e não com o de commits. O andamento mostra que o comando está vivo, e o Ctrl+C o para.
 - **Uma mensagem do Git que mude de texto.** O reconhecimento falha para o lado seguro: a frase genérica e o código `2`.
 - **Nomes que não são UTF-8.** Dois caminhos podem ficar iguais na saída. Cada versão é achada pelo conteúdo, e nenhuma deixa de ser lida.
