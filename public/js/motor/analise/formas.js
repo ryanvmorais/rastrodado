@@ -37,6 +37,12 @@ import { comSinaisDoTeclado } from "./sinais.js";
  */
 
 /**
+ * Um dado com o lugar dele, para comparar duas leituras do mesmo texto.
+ *
+ * @typedef {Dado & { inicio: number, fim: number }} DadoNoTexto
+ */
+
+/**
  * Os tipos que a análise procura, na ordem em que saem no resultado.
  *
  * @type {readonly Tipo[]}
@@ -89,10 +95,6 @@ const MENOR_FORMA = TAMANHO_DO_CPF - ZEROS_DO_CPF;
 // Marcado, com o hífen antes dos verificadores. Digitado à mão, o ponto também vira espaço.
 const CPF_MARCADO = String.raw`\d{3}[. ]?\d{3}[. ]?\d{3}-\d{2}`;
 
-// Com o hífen entre espaços, só os pontos dizem que os dois lados são um número só: sem eles, pode
-// ser um código e, depois do traço, outro número.
-const CPF_COM_HIFEN_ESPACADO = String.raw`\d{3}\.\d{3}\.\d{3} ?- ?\d{2}`;
-
 // Marcado, com a barra ou com o hífen antes dos verificadores. A pontuação já diz o que ele é, e
 // por isso a letra minúscula também vale.
 const POSICAO = "[0-9A-Za-z]";
@@ -115,7 +117,7 @@ const COLADO = `[0-9${LETRAS}]`;
 // O ponto entre algarismos faz dos dois lados um número só. A vírgula não faz, porque um número com
 // hífen não tem casas decimais: ela separa os documentos de uma lista.
 const MARCADOS = new RegExp(
-  String.raw`(?<!${COLADO}|\d\.)(?:${CPF_MARCADO}|${CPF_COM_HIFEN_ESPACADO}|${CNPJ_MARCADO}|${CNPJ_MAL_DIGITADO})(?!${COLADO}|\.\d)` +
+  String.raw`(?<!${COLADO}|\d\.)(?:${CPF_MARCADO}|${CNPJ_MARCADO}|${CNPJ_MAL_DIGITADO})(?!${COLADO}|\.\d)` +
     String.raw`|(?<!\d|\d\.)(?:${PONTUACAO_COMPLETA})(?!\d|\.\d)`,
   "g",
 );
@@ -208,14 +210,27 @@ const PREFIXOS_DO_TELEFONE = /^(?:55(?=\d{10}))?0?/;
 
 const SO_ALGARISMOS = /^\d+$/;
 
-/** @type {readonly Dado[]} */
+/** @type {readonly DadoNoTexto[]} */
 const NENHUM = Object.freeze([]);
+
+/**
+ * Acha os trechos de um texto que têm uma forma.
+ *
+ * @param {string} texto O texto.
+ * @param {RegExp} padrao A forma, com a marca `g`.
+ * @returns {{ trecho: string, inicio: number }[]} Os trechos, na ordem do texto.
+ */
+const acharTrechos = (texto, padrao) =>
+  // Quase sempre não há nenhum, e a busca simples custa menos do que a que dá a posição.
+  texto.search(padrao) === -1
+    ? []
+    : Array.from(texto.matchAll(padrao), ({ 0: trecho, index }) => ({ trecho, inicio: index }));
 
 /**
  * Devolve a um número curto os zeros à esquerda que a planilha apagou.
  *
  * @param {string} texto A célula inteira.
- * @returns {Dado | null} O documento; `null` se o número não confere nem com os zeros.
+ * @returns {DadoNoTexto | null} O documento; `null` se o número não confere nem com os zeros.
  */
 const devolverZeros = (texto) => {
   const ehCpf = texto.length < TAMANHO_DO_CPF;
@@ -232,6 +247,8 @@ const devolverZeros = (texto) => {
     inteiro: true,
     confere: true,
     recuperado: true,
+    inicio: 0,
+    fim: texto.length,
   };
 };
 
@@ -239,17 +256,22 @@ const devolverZeros = (texto) => {
  * Acha os CPFs mascarados de uma célula.
  *
  * @param {string} texto A célula inteira.
- * @returns {Dado[]} Os CPFs, com a máscara.
+ * @returns {DadoNoTexto[]} Os CPFs, com a máscara.
  */
 const acharMascarados = (texto) => {
-  const trechos = MASCARADO_SEM_PONTUACAO.test(texto) ? [texto] : (texto.match(MASCARADOS) ?? []);
-  return trechos.filter(estaMascarado).map((trecho) => ({
+  const trechos = MASCARADO_SEM_PONTUACAO.test(texto)
+    ? [{ trecho: texto, inicio: 0 }]
+    : acharTrechos(texto, MASCARADOS);
+  const mascarados = trechos.filter(({ trecho }) => estaMascarado(trecho));
+  return mascarados.map(({ trecho, inicio }) => ({
     tipo: "cpf-mascarado",
     valor: semPontuacao(trecho),
     solto: false,
     inteiro: trecho.length === texto.length,
     confere: true,
     recuperado: false,
+    inicio,
+    fim: inicio + trecho.length,
   }));
 };
 
@@ -257,7 +279,7 @@ const acharMascarados = (texto) => {
  * Acha tudo o que tem a forma de um documento numa célula.
  *
  * @param {string} texto O valor, sem espaços nas pontas.
- * @returns {readonly Dado[]} Os documentos, também os que não conferem: é a proporção deles
+ * @returns {readonly DadoNoTexto[]} Os documentos, também os que não conferem: é a proporção deles
  *   que diz se os outros são coincidência. O que perdeu os zeros só vem se confere.
  */
 const acharDocumentos = (texto) => {
@@ -265,20 +287,19 @@ const acharDocumentos = (texto) => {
   const recuperado = devolverZeros(texto);
   if (recuperado) return [recuperado];
   if (texto.length < TAMANHO_DO_CPF) return NENHUM;
-  const marcados =
-    texto
-      .match(MARCADOS)
-      ?.filter((trecho) => trecho.length === texto.length || !LETRAS_SEM_BARRA.test(trecho)) ?? [];
-  const soltos = texto.match(SOLTOS);
+  const marcados = acharTrechos(texto, MARCADOS).filter(
+    ({ trecho }) => trecho.length === texto.length || !LETRAS_SEM_BARRA.test(trecho),
+  );
+  const soltos = acharTrechos(texto, SOLTOS);
   const mascarados = acharMascarados(texto);
-  if (marcados.length === 0 && soltos === null) return mascarados;
+  if (marcados.length === 0 && soltos.length === 0) return mascarados;
 
   /**
-   * @param {string} casado O que casou com uma das formas.
+   * @param {{ trecho: string, inicio: number }} achado O que casou com uma das formas.
    * @param {boolean} solto Se ele está sem pontuação.
-   * @returns {Dado} O documento.
+   * @returns {DadoNoTexto} O documento.
    */
-  const descrever = (casado, solto) => {
+  const descrever = ({ trecho: casado, inicio }, solto) => {
     // Se o CNPJ com letras confere, as três primeiras são dele, e não uma palavra.
     const temPalavra = solto && SIGLA_E_CPF.test(casado) && !cnpjValido(casado);
     const trecho = temPalavra ? casado.slice(-TAMANHO_DO_CPF) : casado;
@@ -291,11 +312,13 @@ const acharDocumentos = (texto) => {
       inteiro: trecho.length === texto.length,
       confere: ehCpf ? cpfValido(valor) : cnpjValido(valor),
       recuperado: false,
+      inicio: inicio + casado.length - trecho.length,
+      fim: inicio + casado.length,
     };
   };
   return [
-    ...marcados.map((trecho) => descrever(trecho, false)),
-    ...(soltos ?? []).map((trecho) => descrever(trecho, true)),
+    ...marcados.map((achado) => descrever(achado, false)),
+    ...soltos.map((achado) => descrever(achado, true)),
     ...mascarados,
   ];
 };
@@ -303,14 +326,23 @@ const acharDocumentos = (texto) => {
 /**
  * Descreve um telefone.
  *
- * @param {string} trecho O telefone, com ou sem pontuação.
+ * @param {{ trecho: string, inicio: number }} achado O telefone, com ou sem pontuação.
  * @param {boolean} solto Se a escrita não basta para dizer que é um.
  * @param {boolean} inteiro Se ele ocupa a célula inteira.
- * @returns {Dado} O telefone, sem o código do país e sem o zero que se disca antes do DDD.
+ * @returns {DadoNoTexto} O telefone, sem o código do país e sem o zero que se disca antes do DDD.
  */
-const descreverTelefone = (trecho, solto, inteiro) => {
+const descreverTelefone = ({ trecho, inicio }, solto, inteiro) => {
   const valor = trecho.replace(/\D/g, "").replace(PREFIXOS_DO_TELEFONE, "");
-  return { tipo: "telefone", valor, solto, inteiro, confere: true, recuperado: false };
+  return {
+    tipo: "telefone",
+    valor,
+    solto,
+    inteiro,
+    confere: true,
+    recuperado: false,
+    inicio,
+    fim: inicio + trecho.length,
+  };
 };
 
 /**
@@ -327,37 +359,149 @@ const estaMarcado = (trecho, inteiro) =>
 /**
  * Acha os documentos e os telefones de uma célula.
  *
- * @param {string} semEmails O valor, sem os e-mails: um travessão colado a um endereço viraria um
- *   hífen dele.
+ * @param {string} texto O valor, sem os e-mails.
  * @param {boolean} semDddTambem Se um número sem DDD também pode ser telefone.
- * @returns {readonly Dado[]} Os dados. Só a célula que é, inteira, um número pode trazer duas
+ * @returns {readonly DadoNoTexto[]} Os dados. Só a célula que é, inteira, um número pode trazer duas
  *   leituras do mesmo trecho, a do documento e, depois dela, a do telefone.
  */
-const acharNumeros = (semEmails, semDddTambem) => {
-  if (semEmails.length < MENOR_FORMA) return NENHUM;
-  const escrito = comSinaisDoTeclado(semEmails);
-  const texto = semDddTambem ? escrito.replace(COM_SOBRA, "$1") : escrito;
+const acharNumeros = (texto, semDddTambem) => {
+  if (texto.length < MENOR_FORMA) return NENHUM;
   /**
    * @param {string} trecho Um trecho da célula.
    * @returns {boolean} Se ele é a célula inteira.
    */
   const ehInteiro = (trecho) => trecho.length === texto.length;
-  const marcados =
-    texto.match(TELEFONES)?.filter((trecho) => estaMarcado(trecho, ehInteiro(trecho))) ?? [];
+  const marcados = acharTrechos(texto, TELEFONES).filter(({ trecho }) =>
+    estaMarcado(trecho, ehInteiro(trecho)),
+  );
   if (marcados.length > 0) {
-    // Em "+55 11987654321", os 11 algarismos do fim não são outro número.
+    // Em "+55 11987654321", os 11 algarismos do fim não são outro número. Os espaços guardam o lugar
+    // do telefone, para o que vem depois dele ficar na mesma posição.
     const resto = texto.replace(TELEFONES, (trecho) =>
-      estaMarcado(trecho, ehInteiro(trecho)) ? " " : trecho,
+      estaMarcado(trecho, ehInteiro(trecho)) ? " ".repeat(trecho.length) : trecho,
     );
     return [
       ...acharDocumentos(resto),
-      ...marcados.map((trecho) => descreverTelefone(trecho, false, ehInteiro(trecho))),
+      ...marcados.map((achado) => descreverTelefone(achado, false, ehInteiro(achado.trecho))),
     ];
   }
   const documentos = acharDocumentos(texto);
   return TELEFONE_SOLTO.test(texto) || (semDddTambem && TELEFONE_SEM_DDD.test(texto))
-    ? [...documentos, descreverTelefone(texto, true, true)]
+    ? [...documentos, descreverTelefone({ trecho: texto, inicio: 0 }, true, true)]
     : documentos;
+};
+
+// Procurar isto antes custa menos do que o padrão inteiro em cada célula.
+const HIFEN_COM_ESPACO = / -|- /;
+
+// O hífen do CPF entre espaços. Só os pontos dizem que os dois lados são um número só: sem eles,
+// pode ser um código e, depois do traço, outro número.
+const CPF_COM_HIFEN_ESPACADO = new RegExp(
+  String.raw`(?<!${COLADO}|\d\.)\d{3}\.\d{3}\.\d{3}(?: - ?|- )\d{2}(?!${COLADO}|\.\d)`,
+  "g",
+);
+
+/**
+ * Acha os CPFs que têm o hífen entre espaços.
+ *
+ * @param {string} texto O texto, com os sinais do teclado.
+ * @returns {readonly DadoNoTexto[]} Os CPFs, também os que não conferem.
+ */
+const acharCpfsComHifenEspacado = (texto) =>
+  HIFEN_COM_ESPACO.test(texto)
+    ? acharTrechos(texto, CPF_COM_HIFEN_ESPACADO).map(({ trecho, inicio }) => ({
+        tipo: "cpf",
+        valor: semPontuacao(trecho),
+        solto: false,
+        inteiro: trecho.length === texto.length,
+        confere: cpfValido(semPontuacao(trecho)),
+        recuperado: false,
+        inicio,
+        fim: inicio + trecho.length,
+      }))
+    : NENHUM;
+
+/**
+ * Junta duas leituras do mesmo texto, com cada trecho dele numa leitura só.
+ *
+ * Num trecho que as duas leram de modos diferentes, fica o dado que confere. Entre dois assim, o que
+ * tem pontuação: o outro a coluna ainda pode recusar, e não sobraria nenhum. O telefone que começa
+ * dentro de um documento com pontuação perde para ele, porque o DDD são os verificadores. No que
+ * ainda empata, fica o mais longo, que explica mais algarismos.
+ *
+ * @param {number} tamanho O do texto.
+ * @param {(readonly DadoNoTexto[])[]} leituras As leituras; no empate, fica o da primeira.
+ * @param {readonly DadoNoTexto[]} duvidosos Os que só valem onde não há outro que confere e tem
+ *   pontuação.
+ * @returns {Set<DadoNoTexto>} Os dados que ficam.
+ */
+const escolherPorTrecho = (tamanho, leituras, duvidosos) => {
+  // Um byte por posição do texto. Assim o custo cresce com o tamanho dele, e não com o quadrado dos
+  // dados: uma célula pode ter dezenas de milhares.
+  const dentroDeDocumento = new Uint8Array(tamanho);
+  for (const { tipo, solto, confere, inicio, fim } of leituras.flat()) {
+    if (confere && !solto && tipo !== "telefone") dentroDeDocumento.fill(1, inicio + 1, fim);
+  }
+  /**
+   * @param {DadoNoTexto} dado O dado.
+   * @returns {number} O peso dele, o maior primeiro.
+   */
+  const pesar = ({ tipo, solto, confere, inicio }) => {
+    if (!confere) return 0;
+    if (solto) return 1;
+    return tipo === "telefone" && dentroDeDocumento[inicio] === 1 ? 2 : 4;
+  };
+  const candidatos = [
+    ...leituras.flatMap((dados, indice) =>
+      dados.map((dado) => ({ dado, leitura: indice + 1, peso: pesar(dado) })),
+    ),
+    ...duvidosos.map((dado) => ({
+      dado,
+      leitura: leituras.length + 1,
+      peso: dado.confere ? 3 : 0,
+    })),
+  ].sort(
+    (um, outro) =>
+      outro.peso - um.peso || outro.dado.fim - outro.dado.inicio - (um.dado.fim - um.dado.inicio),
+  );
+  const donos = new Uint8Array(tamanho);
+  /** @type {Set<DadoNoTexto>} */
+  const aceitos = new Set();
+  for (const { dado, leitura } of candidatos) {
+    const trecho = donos.subarray(dado.inicio, dado.fim);
+    // Na mesma leitura, os dois ficam: o número que é documento ou telefone vem com os dois.
+    if (trecho.some((dono) => dono !== 0 && dono !== leitura)) continue;
+    trecho.fill(leitura);
+    aceitos.add(dado);
+  }
+  return aceitos;
+};
+
+/**
+ * Procura num texto como ele veio e, se ele tem sinais tipográficos ou um CPF com o hífen entre
+ * espaços, também dessas formas.
+ *
+ * A leitura com os sinais trocados não basta. Um traço também separa duas coisas, sem espaços:
+ * trocado pelo hífen, ele emendaria o dado ao número do lado, e o dado se perderia.
+ *
+ * @param {string} texto O valor, sem os e-mails: um travessão colado a um endereço viraria um hífen
+ *   dele.
+ * @param {(escrito: string) => readonly DadoNoTexto[]} procurar A procura.
+ * @returns {readonly DadoNoTexto[]} Os dados, com o telefone sem pontuação por último, depois da outra
+ *   leitura do mesmo número.
+ */
+const procurarNasEscritas = (texto, procurar) => {
+  // A troca é de um sinal por outro: o que é curto demais aqui continua sendo depois dela, e a posição
+  // de um dado vale nos dois textos. Fogem disso só os hífens fora do plano básico do Unicode, que
+  // ocupam duas posições.
+  if (texto.length < MENOR_FORMA) return NENHUM;
+  const comoVeio = procurar(texto);
+  const trocado = comSinaisDoTeclado(texto);
+  const espacados = acharCpfsComHifenEspacado(trocado);
+  const trocados = trocado === texto ? NENHUM : procurar(trocado);
+  if (trocados.length === 0 && espacados.length === 0) return comoVeio;
+  const aceitos = escolherPorTrecho(texto.length, [trocados, comoVeio], espacados);
+  return [...espacados, ...comoVeio, ...trocados].filter((dado) => aceitos.has(dado));
 };
 
 /**
@@ -372,11 +516,18 @@ const acharNumeros = (semEmails, semDddTambem) => {
 export const acharDados = (celula, semDddTambem) => {
   // Quase nenhuma célula tem um "@", e procurá-lo custa muito menos do que o padrão inteiro.
   const enderecos = celula.includes("@") ? celula.match(EMAILS) : null;
-  if (enderecos === null) return acharNumeros(celula, semDddTambem);
+  if (enderecos === null) {
+    return procurarNasEscritas(celula, (escrito) =>
+      acharNumeros(semDddTambem ? escrito.replace(COM_SOBRA, "$1") : escrito, semDddTambem),
+    );
+  }
   return [
     // O número de um endereço é parte dele: um celular ali passaria por CPF 1 vez em 100. O espaço
-    // que fica no lugar também diz que nenhum número ocupa a célula inteira.
-    ...acharNumeros(celula.replace(EMAILS, " "), semDddTambem),
+    // que fica no lugar também diz que nenhum número ocupa a célula inteira, e por isso o ramal e o
+    // final de outro número não saem.
+    ...procurarNasEscritas(celula.replace(EMAILS, " "), (escrito) =>
+      acharNumeros(escrito, semDddTambem),
+    ),
     ...enderecos.map(
       (endereco) =>
         /** @type {const} */ ({

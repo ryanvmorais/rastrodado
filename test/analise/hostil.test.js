@@ -63,6 +63,31 @@ describe("uma célula enorme", () => {
       assert.ok(demora < TEMPO_MAXIMO_MS, `levou ${Math.round(demora)} ms`);
     });
   }
+
+  it("junta sem demora as duas leituras de dezenas de milhares de telefones", async () => {
+    const QUANTOS = 30_000;
+    /**
+     * @param {string} ddd O DDD.
+     * @param {string} depois O que vem colado a cada um.
+     * @returns {string} Os telefones, separados por vírgulas.
+     */
+    const listar = (ddd, depois) =>
+      Array.from(
+        { length: QUANTOS },
+        (_, indice) => `${ddd} 98765-${String(indice % 10_000).padStart(4, "0")}${depois}`,
+      ).join(", ");
+    // Os primeiros, só a leitura do texto como veio acha; os outros, as duas.
+    const celula = `${listar("11", "\u{2013}1")}, ${listar("21", "")}`;
+    const comeco = performance.now();
+    const { colunas } = await analisarCsv(`ordem;contato;uf\n1;${celula};PE\n2;;PE\n`);
+    const demora = performance.now() - comeco;
+
+    assert.deepEqual(
+      colunas[1]?.achados.map(({ tipo, emTexto }) => ({ tipo, emTexto })),
+      [{ tipo: "telefone", emTexto: 2 * QUANTOS }],
+    );
+    assert.ok(demora < TEMPO_MAXIMO_MS, `levou ${Math.round(demora)} ms`);
+  });
 });
 
 // ---------------------------------------------------------------------------

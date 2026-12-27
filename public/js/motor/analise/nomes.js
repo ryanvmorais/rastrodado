@@ -41,20 +41,43 @@ import { comSinaisDoTeclado } from "./sinais.js";
 // propriedade é a dos que o Unicode não trata como controle nem como formatação.
 const INVISIVEIS = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
+// O hífen e a barra entre espaços.
+const SINAL_ESPACADO = / ?([/-]) ?/g;
+
+// Os acentos e as outras marcas que se somam à letra de antes, com os dois sinais do japonês que
+// viram marcas no NFKC. Trinta seguidas é o limite do formato Stream-Safe, do próprio Unicode
+// (UAX #15), escolhido para ficar muito acima do que qualquer língua usa.
+const MARCAS_DEMAIS = /([\p{M}\u{FF9E}\u{FF9F}]{30})[\p{M}\u{FF9E}\u{FF9F}]+/gu;
+
+/**
+ * Normaliza um nome para a procura.
+ *
+ * @param {string} nome O nome.
+ * @param {"NFD" | "NFKC"} forma A forma do Unicode.
+ * @returns {string} O nome normalizado, com no máximo 30 marcas seguidas do original.
+ */
+const normalizar = (nome, forma) =>
+  // A normalização põe as marcas em ordem, e o custo disso cresce com o quadrado da sequência.
+  nome.replace(MARCAS_DEMAIS, "$1").normalize(forma);
+
 /**
  * Lista as formas em que um nome é procurado.
  *
  * @param {string} nome O nome.
- * @returns {string[]} O nome como veio e com os sinais do teclado, cada um com e sem os invisíveis.
+ * @returns {string[]} O nome como veio e com os sinais do teclado: cada um também sem os invisíveis
+ *   e sem os espaços em volta do hífen e da barra.
  */
 const listarEscritas = (nome) =>
-  // Também como veio: uma quebra de linha pode separar o dado do número ao lado, e um algarismo
-  // sobrescrito, que o NFKC transforma num dos do número, também. É o NFKC que traz os algarismos,
-  // os parênteses e o arroba de largura inteira.
-  [nome, comSinaisDoTeclado(nome.normalize("NFKC"))].flatMap((escrito) => [
-    escrito,
-    escrito.replace(INVISIVEIS, ""),
-  ]);
+  // Também como veio, porque uma quebra de linha pode separar o dado do número ao lado, e só com os
+  // sinais trocados, porque o NFKC transforma um algarismo sobrescrito num dos do número. É ele que
+  // traz os algarismos, os parênteses e o arroba de largura inteira.
+  [nome, comSinaisDoTeclado(nome), comSinaisDoTeclado(normalizar(nome, "NFKC"))].flatMap(
+    (escrito) => {
+      const visivel = escrito.replace(INVISIVEIS, "");
+      // Sem os espaços só numa leitura a mais: eles também separam o dado do número ao lado.
+      return [escrito, visivel, visivel.replace(SINAL_ESPACADO, "$1")];
+    },
+  );
 
 /**
  * Decide se o nome de uma aba, ou o de um arquivo, pode sair.
@@ -110,10 +133,8 @@ const ANUNCIOS = [
  * @returns {string} O nome, pronto para a procura.
  */
 const simplificar = (nome) =>
-  nome
-    // Num nome como "foneCliente", a maiúscula separa as palavras.
-    .replace(/([a-z])(?=[A-Z])/g, "$1 ")
-    .normalize("NFD")
+  // Num nome como "foneCliente", a maiúscula separa as palavras.
+  normalizar(nome.replace(/([a-z])(?=[A-Z])/g, "$1 "), "NFD")
     .replace(/\p{Mn}/gu, "")
     .toLowerCase();
 

@@ -3,12 +3,12 @@
  * dão trabalho às expressões que procuram os dados.
  *
  * Cada um é o começo ou um pedaço de uma das formas procuradas, e nunca ela inteira e separada das
- * vizinhas.
+ * vizinhas. As duas últimas dão trabalho à normalização do nome.
  */
 
 // @ts-check
 
-import { montarCpfs } from "./montar-documentos.js";
+import { montarCpfs, pontuarCpf } from "./montar-documentos.js";
 
 const [CPF = ""] = montarCpfs(1);
 
@@ -34,4 +34,11 @@ export const FORMAS_DIFICEIS = [
   { forma: "DDDs sem número", pedaco: "(11)" },
   { forma: "códigos de país", pedaco: "+55" },
   { forma: "só espaços no meio", pedaco: " " },
+  { forma: "números com a meia-risca", pedaco: "1\u{2013}" },
+  {
+    forma: "começos de CPF e hífens entre espaços",
+    pedaco: `${pontuarCpf(CPF).slice(0, 11)} - `,
+  },
+  { forma: "marcas fora da ordem do Unicode", pedaco: "\u{301}\u{323}" },
+  { forma: "um caractere que o Unicode expande", pedaco: "\u{FDFA}" },
 ];
