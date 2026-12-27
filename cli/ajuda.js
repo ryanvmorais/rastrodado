@@ -55,6 +55,6 @@ Exemplos:
   rastrodado clientes.xlsx
   rastrodado clientes.xlsx fornecedores.csv
   rastrodado planilhas/ --ignorar "modelos/" --ignorar "*.tsv"
-  rastrodado planilhas/ --tipos cpf,cpf-mascarado
+  rastrodado planilhas/ --tipos "cpf,cpf-mascarado"
   rastrodado --historico .
-  rastrodado -- -clientes.csv`;
+  rastrodado ./-clientes.csv`;

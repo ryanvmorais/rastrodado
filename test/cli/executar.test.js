@@ -959,6 +959,19 @@ describe("o comando: ajuda e versão", () => {
     });
   }
 
+  it("os exemplos da ajuda valem também no PowerShell", async (t) => {
+    const { saida } = await rodarComando(gravarArquivos(t), ["--ajuda"]);
+    const exemplos = saida.trimEnd().split("\nExemplos:\n")[1]?.split("\n") ?? [];
+
+    assert.ok(exemplos.includes('  rastrodado planilhas/ --tipos "cpf,cpf-mascarado"'));
+    assert.ok(exemplos.includes("  rastrodado ./-clientes.csv"));
+    // Instalado pelo npm no Windows, o comando passa por um script do PowerShell, que parte a lista
+    // na vírgula e fica com o `--`. Entre aspas, a lista chega inteira.
+    for (const exemplo of exemplos) {
+      assert.doesNotMatch(exemplo.replace(/"[^"]*"/g, ""), /,| -- /);
+    }
+  });
+
   for (const opcao of ["--versao", "--version"]) {
     it(`${opcao} mostra só a versão e termina em 0`, async (t) => {
       const pacote = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
