@@ -20,9 +20,6 @@ O que existe hoje, sobre a fundação ([specs/001-fundacao/](specs/001-fundacao/
 # Instala as ferramentas de desenvolvimento e liga o hook de pre-commit
 pnpm install
 
-# Liga o hook à mão (o install só o liga quando tem o que instalar)
-node scripts/ligar-hook.mjs
-
 # O portão de qualidade, na ordem do hook e do CI
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test
 
@@ -125,6 +122,7 @@ A stack está em [docs/stack.md](docs/stack.md), e o porquê de cada decisão, n
 - **Estilo dos arquivos:** o do restante do repositório: cabeçalho `@file`, JSDoc completo nas funções, `// @ts-check`, comentários que explicam o porquê e a formatação do Prettier.
 - **Texto para quem clona:** sem nome de pessoa fora de autoria e contatos, sem caminho de máquina e sem comando que só existe fora do repositório.
 - **Documentação descreve como pronto só o que existe** no repositório.
+- **Mudança que quem usa o comando nota** entra no `[Unreleased]` do `CHANGELOG.md`, no mesmo PR; a só da página, não. O contrato está em [docs/estabilidade.md](docs/estabilidade.md).
 - **Teste novo ou mudado é visto falhando uma vez** antes do commit, com a linha que ele guarda sabotada; o PR diz o que foi sabotado.
 
 ## Qualidade e automação

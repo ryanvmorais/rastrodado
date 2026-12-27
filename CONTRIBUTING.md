@@ -70,6 +70,10 @@ O caminho é o de costume: faça um fork, crie uma branch, faça os commits e ab
 - **Funcionalidade nova:** o que não é trivial é desenhado como spec em [specs/](specs/) antes da implementação (requisitos, design e tarefas).
 - **Estilo do código:** módulos ES com JSDoc e `// @ts-check`; os comentários explicam o porquê.
 
+## Mudando o comando
+
+Uma mudança que quem usa o comando nota (uma opção, um código de saída, um campo do JSON, um dado que passa a ser reconhecido) entra no `[Unreleased]` do [CHANGELOG](CHANGELOG.md), no mesmo pull request. Se ela quebra algo que [docs/estabilidade.md](docs/estabilidade.md) garante, combine antes numa issue: só sai numa versão major. O que muda só na página não entra ali.
+
 ## Mudando uma guarda do lint
 
 O ESLint recusa, em `public/`, conexão de rede, armazenamento no navegador, console, HTML montado a partir de texto e a ida a outro endereço pelo código, e só aceita `Worker` no `leitura.js`; em `public/js/motor/` e em `public/js/textos/`, recusa também o que só existe na tela ou no Node. Em `cli/`, recusa a rede, o console, a gravação em disco e os módulos do Node fora de uma lista curta. São as garantias do projeto. Um comentário `eslint-disable` não as desliga: liberar uma delas é mudar o [eslint.config.mjs](eslint.config.mjs) numa spec, com o motivo. Regra nova entra com um caso que falha e um que passa em `test/guardas-lint.test.js`.

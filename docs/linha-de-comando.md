@@ -2,7 +2,7 @@
 
 O `rastrodado` analisa planilhas e pastas inteiras no terminal, com o mesmo motor da página: a mesma planilha dá as mesmas colunas, os mesmos avisos e o mesmo número de pessoas. Ele lê do disco e escreve o resultado na tela. Não usa a rede, não grava nenhum arquivo e não altera as planilhas.
 
-Esta é a referência das opções, dos códigos de saída, do uso num hook de commit, da análise do [histórico do Git](#no-histórico-do-git) e do formato do JSON. Se o comando achou um dado que só está no histórico, vá direto a [O que fazer com um achado](#o-que-fazer-com-um-achado).
+Esta é a referência das opções, dos códigos de saída, do uso num hook de commit, da análise do [histórico do Git](#no-histórico-do-git) e do formato do JSON. Se o comando achou um dado que só está no histórico, vá direto a [O que fazer com um achado](#o-que-fazer-com-um-achado). O que um script pode esperar de uma versão para a outra está em [Estabilidade e versões](estabilidade.md).
 
 ## Como rodar
 

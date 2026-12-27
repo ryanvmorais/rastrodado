@@ -1,0 +1,19 @@
+# Changelog
+
+As mudanças do comando `rastrodado` que quem o usa pode notar ficam registradas aqui. O formato segue o [Keep a Changelog](https://keepachangelog.com/en/2.0.0/), e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/). O que conta como quebra de compatibilidade está em [docs/estabilidade.md](docs/estabilidade.md).
+
+A [página](https://rastrodado.ryanmorais.com.br/) não tem versão numerada, e o que muda só nela não entra neste arquivo.
+
+## [Unreleased]
+
+### Adicionado
+
+- **Análise de arquivos e de pastas inteiras.** O comando diz em quais colunas de cada planilha há CPF, CNPJ, e-mail ou telefone, e de quantas pessoas são os dados. Lê CSV, TSV, TXT, XLSX e XLSM. Quem aparece em mais de um arquivo conta uma vez no total do conjunto.
+- **Nenhum valor da planilha no resultado.** Ele traz posições e contagens. O nome de uma coluna, de uma aba, de um arquivo ou de uma pasta que contém um dos dados procurados é omitido. O comando não usa a rede, não grava nenhum arquivo e não altera as planilhas.
+- **Um código de saída para cada resposta.** O `0` diz que tudo foi lido e nada apareceu, o `1` que há um achado, e o `2` que algo não foi lido por inteiro ou que o comando foi usado errado ou falhou. O Ctrl+C termina em `130`. O `--tipos` escolhe os tipos que levam ao `1`.
+- **O que ficar de fora, por escrito.** O `--ignorar` recebe padrões de arquivo e de pasta, e o resultado conta o que foi ignorado e avisa do padrão que não casou com nada.
+- **O resultado em JSON.** O `--json` escreve um documento só, com a `versaoDoFormato` em `1`.
+- **O histórico do Git.** O `--historico` analisa as versões de planilha que estão nos commits de um repositório, também as que foram apagadas ou alteradas, e diz em que commit cada uma entrou. Um histórico incompleto, como o de um clone raso, termina em `2`.
+- **Um hook para o [pre-commit](https://pre-commit.com/).** O `rastrodado` barra o commit de uma planilha com um dos dados procurados ou que não pôde ser lida.
+
+[Unreleased]: https://github.com/ryanvmorais/rastrodado/commits/main
