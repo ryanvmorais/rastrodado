@@ -1,6 +1,6 @@
 {
   "name": "rastrodado",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0",
   "description": "Encontra dados pessoais brasileiros em planilhas CSV e XLSX, no navegador ou no terminal, sem que elas saiam do computador.",
   "keywords": [
     "cpf",

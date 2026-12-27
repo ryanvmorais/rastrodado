@@ -4,13 +4,15 @@
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black)
 [![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/rastrodado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/rastrodado/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/rastrodado?logo=npm&logoColor=white)](https://www.npmjs.com/package/rastrodado)
+[![Release](https://img.shields.io/github/v/release/ryanvmorais/rastrodado?logo=github&logoColor=white)](https://github.com/ryanvmorais/rastrodado/releases)
 ![license](https://img.shields.io/badge/license-Apache%202.0-blue?logo=apache&logoColor=white)
 
 **Rastrodado is a page that finds Brazilian personal data in Excel and CSV spreadsheets: you drop the file and see which columns hold CPFs, CNPJs, email addresses and phone numbers, and how many people they belong to, without the spreadsheet leaving your computer.**
 
 **Use it now:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). There is nothing to install and no account to create. The page itself is in Portuguese. If you would rather run it from your own computer, see [From a clone](#from-a-clone).
 
-**In the terminal:** the same engine analyzes whole folders, stops a spreadsheet with this data before it is committed and searches the Git history. See [On the command line](#on-the-command-line).
+**In the terminal:** `npx rastrodado planilhas/` analyzes a whole folder with the same engine. The command also stops a spreadsheet with this data before it is committed and searches the Git history. See [On the command line](#on-the-command-line).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-parada.png">
@@ -30,7 +32,7 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is made for people who look after these spreadsheets and for the data protection officer (DPO) who needs to know what was in a file, before sending it or after sending it to the wrong person. Using it takes no technical knowledge.
 
-> **Status:** the page is live, and everything under "What it does" is tested. It has no version number: `main` is the current version, published with every change. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** the page is live, the command is on npm in a stable version, and everything under "What it does" is tested. The page has no version number: `main` is its current version, published with every change. The command follows [Semantic Versioning](docs/estabilidade.md), and the [changelog](CHANGELOG.md) lists what changed in each version (both in Portuguese). Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 
@@ -102,18 +104,20 @@ Update the clone first. Right after a change to `main`, the two differ until its
 
 ### On the command line
 
-If you use the terminal, the same engine analyzes a whole folder or stops a spreadsheet before it is committed. You need Node 24 or newer and a clone, with nothing else to install. The options and the output are in Portuguese:
+If you use the terminal, the same engine analyzes a whole folder or stops a spreadsheet before it is committed. With Node 24 or newer, `npx` downloads the command from npm and runs it. The options and the output are in Portuguese:
 
 ```bash
 # Analyze a folder and its subfolders
-node cli/rastrodado.js planilhas/
+npx rastrodado planilhas/
 
 # Leave a folder out and get the result as JSON
-node cli/rastrodado.js planilhas/ --ignorar "modelos/" --json
+npx rastrodado planilhas/ --ignorar "modelos/" --json
 
-# Analyze the spreadsheets in the commits of a Git repository, including deleted ones
-node cli/rastrodado.js --historico ../another-repository
+# Analyze the spreadsheets in the commits of this Git repository, including deleted ones
+npx rastrodado --historico .
 ```
+
+Only `npx` uses the network, to download the command; the analysis does not. To call `rastrodado` directly, install it with `npm install --global rastrodado`. In a folder, TXT files are only counted: give each one by name to have it read.
 
 The result uses the same sentences as the page, with the total number of people in the whole set and no value from the spreadsheets. In this one, two people, counted by their different CPFs, are in one of the two spreadsheets:
 
@@ -146,13 +150,15 @@ Nomes, endereços, datas de nascimento e outros dados não são procurados.
 | `2`       | Something was not fully read, or the command was misused or failed |
 | `130`     | The analysis was interrupted with Ctrl+C                           |
 
+Only the cells are read: a comment or an image produces a warning and does not change the code. With `--tipos`, findings of the other types do not change it either.
+
 To stop a spreadsheet with personal data from being committed, use [pre-commit](https://pre-commit.com/) with this `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
   - repo: https://github.com/ryanvmorais/rastrodado
-    # A Rastrodado commit; `pre-commit autoupdate` replaces it with the latest one
-    rev: 98477b5cf1f24ea20eeaaa928792b9078bf782c5
+    # The Rastrodado version; `pre-commit autoupdate` replaces it with the latest one
+    rev: v1.0.0
     hooks:
       - id: rastrodado
 ```
@@ -163,15 +169,15 @@ The command is not made for code or logs, and does not include the ANPD support 
 
 ## Rastrodado and other tools
 
-|                        | Rastrodado                                                          | [lgpd-lint](https://github.com/LuisHSalvadori/lgpd-lint)                       | [anonimizador-lgpd](https://github.com/pauloftcamargo/anonimizador-lgpd)      |
-| ---------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| How you use it         | A page in the browser; terminal and pre-commit, from the repository | Terminal, pre-commit and GitHub Action                                         | A page in the browser                                                         |
-| Made for               | Spreadsheets                                                        | Code, logs and data files                                                      | Documents (PDF, DOCX, text) and CSV                                           |
-| Spreadsheets           | XLSX, XLSM, CSV, TSV and TXT                                        | CSV, up to 10 MB per file                                                      | Light to moderate CSV, in UTF-8                                               |
-| What it answers        | Which columns have data and how many people it belongs to           | Each occurrence, with the file and the line                                    | The count per category, in a report                                           |
-| Data it looks for      | CPF, CNPJ, email and phone number                                   | These plus CNH, PIS, payment cards, Pix, tokens and private keys, among others | CPF, email, phone number, RG, CNH, voter registration and names, among others |
-| Removes or hides data  | No                                                                  | Yes, in CSV, JSON, SQL and logs                                                | Yes: it redacts, masks, removes or replaces it with a code                    |
-| Where the file is read | On your computer, with no network request during the analysis       | On your computer, offline                                                      | In your browser; the page loads libraries from other sites                    |
+|                        | Rastrodado                                                    | [lgpd-lint](https://github.com/LuisHSalvadori/lgpd-lint)                       | [anonimizador-lgpd](https://github.com/pauloftcamargo/anonimizador-lgpd)      |
+| ---------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| How you use it         | A page in the browser; terminal, through npm, and pre-commit  | Terminal, pre-commit and GitHub Action                                         | A page in the browser                                                         |
+| Made for               | Spreadsheets                                                  | Code, logs and data files                                                      | Documents (PDF, DOCX, text) and CSV                                           |
+| Spreadsheets           | XLSX, XLSM, CSV, TSV and TXT                                  | CSV, up to 10 MB per file                                                      | Light to moderate CSV, in UTF-8                                               |
+| What it answers        | Which columns have data and how many people it belongs to     | Each occurrence, with the file and the line                                    | The count per category, in a report                                           |
+| Data it looks for      | CPF, CNPJ, email and phone number                             | These plus CNH, PIS, payment cards, Pix, tokens and private keys, among others | CPF, email, phone number, RG, CNH, voter registration and names, among others |
+| Removes or hides data  | No                                                            | Yes, in CSV, JSON, SQL and logs                                                | Yes: it redacts, masks, removes or replaces it with a code                    |
+| Where the file is read | On your computer, with no network request during the analysis | On your computer, offline                                                      | In your browser; the page loads libraries from other sites                    |
 
 _Comparison checked against each tool's documentation and code in December 2026._
 
