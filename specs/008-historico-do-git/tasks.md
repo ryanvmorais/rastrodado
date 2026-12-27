@@ -37,20 +37,20 @@ Entrega: `node cli/rastrodado.js --historico .` analisa todas as versões que o 
 
 Parte 1a:
 
-- [ ] `eslint.config.mjs` e `test/guardas-lint.test.js`: só `cli/git.js` importa o `node:child_process`, e dele só o `spawn`, com o texto `"git"` e sem `shell`. Um caso recusado e um aceito de cada proibição; as outras guardas de `cli/` continuam a valer no `git.js`. — RNF-01, RF-12
-- [ ] `cli/git.js`: a versão mínima, o ambiente limpo e travado, a pasta de trabalho do Node, o repositório em `-C`, a saída aos poucos e o processo que entrega conteúdos. — RF-05, RF-12, RNF-01, ADR-1, ADR-2, ADR-3, ADR-6
-- [ ] `cli/opcoes.js` e `cli/repositorio.js`: `--historico` com um caminho só, e o erro de cada caso da tabela do design. — RF-01, RF-05
-- [ ] `cli/historico.js`: os commits com a pilha do `stash`, o `lerMudancas`, o commit atual, os conteúdos que faltam, os tamanhos e a lista de versões, com as regras de uma pasta e o `--ignorar`. — RF-02, RF-03, ADR-4
-- [ ] `cli/versao-do-git.js`: os quatro membros de `Blob`, uma versão na memória por vez e a conferência do tamanho e do identificador. — RNF-02, RNF-06, ADR-5, ADR-6
-- [ ] `cli/executar.js`, `cli/rastrodado.js` e `cli/relatorio-do-historico.js`: a origem escolhida pela opção, as variáveis de ambiente e o sinal de parada entregues pelo processo, cada versão com a linha da data e do commit, e qualquer falta em `2`, com a frase de histórico incompleto. — RF-01, RF-04, RF-06, RF-09, RF-10
-- [ ] `test/ajudas/montar-historico.js`: repositórios temporários com datas e autores fixos, sem a configuração da máquina. — RNF-07
-- [ ] `test/cli/mudancas.test.js`: nomes com aspas, espaços, quebras de linha e hífen no começo; a saída cortada em cada byte dá o mesmo resultado que inteira; um submódulo e um link. — RF-12, RF-03
-- [ ] `test/cli/historico.test.js`, o alcance: a planilha apagada, a movida, a alterada, a só numa branch, numa branch remota, numa tag, no `stash` mais recente, num mais antigo e a nascida num merge; o mesmo conteúdo em dois caminhos, uma vez só. O controle é a que só o reflog alcança. — RF-02
-- [ ] `test/cli/historico.test.js`, o uso: a pasta _bare_, a `.git`, a subpasta, a pasta que não é repositório, o arquivo, o caminho que não existe, nenhum e dois caminhos, `--historico=x`, o computador sem o Git, o Git antigo e o repositório que ele se recusa a abrir. Sem a opção, o comando funciona sem o Git. — RF-01, RF-05
-- [ ] `test/cli/historico.test.js`, a escolha: cada regra de uma pasta, `node_modules`, o `--ignorar` a partir da raiz, o conteúdo com um dos caminhos ignorado e o padrão sem uso. — RF-03
-- [ ] `test/cli/historico-hostil.test.js`: nenhuma rede num clone parcial cuja origem está ao alcance; nenhum programa da configuração, nem o `git.exe` plantado na raiz; `git replace`, enxerto e `log.showRoot` não escondem nada; e o repositório fica igual. Cada um com o seu controle positivo. No teste do `git.exe`, a variável `NoDefaultCurrentDirectoryInExePath` sai do ambiente: com ela, o Windows já não o procuraria ali. — RF-12, RNF-01, ADR-1, ADR-2, ADR-3
-- [ ] `test/cli/historico-hostil.test.js`: valores plantados nas células, nos caminhos, no autor, na mensagem e nos nomes de branch, de tag e de `stash` não aparecem em nenhuma das duas saídas, nem nos erros; o identificador do conteúdo também não. — RF-11, ADR-7
-- [ ] Portão da parte 1a.
+- [x] `eslint.config.mjs` e `test/guardas-lint.test.js`: só `cli/git.js` importa o `node:child_process`, e dele só o `spawn`, com o texto `"git"` e sem `shell`. Um caso recusado e um aceito de cada proibição; as outras guardas de `cli/` continuam a valer no `git.js`. — RNF-01, RF-12
+- [x] `cli/git.js`: a versão mínima, o ambiente limpo e travado, a pasta de trabalho do Node, o repositório em `-C`, a saída aos poucos e o processo que entrega conteúdos. — RF-05, RF-12, RNF-01, ADR-1, ADR-2, ADR-3, ADR-6
+- [x] `cli/opcoes.js` e `cli/repositorio.js`: `--historico` com um caminho só, e o erro de cada caso da tabela do design. — RF-01, RF-05
+- [x] `cli/historico.js`: os commits com a pilha do `stash`, o `lerMudancas`, o commit atual, os conteúdos que faltam, os tamanhos e a lista de versões, com as regras de uma pasta e o `--ignorar`. — RF-02, RF-03, ADR-4
+- [x] `cli/versao-do-git.js`: os quatro membros de `Blob`, uma versão na memória por vez e a conferência do tamanho e do identificador. — RNF-02, RNF-06, ADR-5, ADR-6
+- [x] `cli/executar.js`, `cli/rastrodado.js` e `cli/relatorio-do-historico.js`: a origem escolhida pela opção, as variáveis de ambiente e o sinal de parada entregues pelo processo, cada versão com a linha da data e do commit, e qualquer falta em `2`, com a frase de histórico incompleto. — RF-01, RF-04, RF-06, RF-09, RF-10
+- [x] `test/ajudas/montar-historico.js`: repositórios temporários com datas e autores fixos, sem a configuração da máquina. — RNF-07
+- [x] `test/cli/mudancas.test.js`: nomes com aspas, espaços, quebras de linha e hífen no começo; a saída cortada em cada byte dá o mesmo resultado que inteira; um submódulo e um link. — RF-12, RF-03
+- [x] `test/cli/historico.test.js`, o alcance: a planilha apagada, a movida, a alterada, a só numa branch, numa branch remota, numa tag, no `stash` mais recente, num mais antigo e a nascida num merge; o mesmo conteúdo em dois caminhos, uma vez só. O controle é a que só o reflog alcança. — RF-02
+- [x] `test/cli/historico.test.js`, o uso: a pasta _bare_, a `.git`, a subpasta, a pasta que não é repositório, o arquivo, o caminho que não existe, nenhum e dois caminhos, `--historico=x`, o computador sem o Git, o Git antigo e o repositório que ele se recusa a abrir. Sem a opção, o comando funciona sem o Git. — RF-01, RF-05
+- [x] `test/cli/historico.test.js`, a escolha: cada regra de uma pasta, `node_modules`, o `--ignorar` a partir da raiz, o conteúdo com um dos caminhos ignorado e o padrão sem uso. — RF-03
+- [x] `test/cli/historico-hostil.test.js`: nenhuma rede num clone parcial cuja origem está ao alcance; nenhum programa da configuração, nem o `git.exe` plantado na raiz; `git replace`, enxerto e `log.showRoot` não escondem nada; e o repositório fica igual. Cada um com o seu controle positivo. No teste do `git.exe`, a variável `NoDefaultCurrentDirectoryInExePath` sai do ambiente: com ela, o Windows já não o procuraria ali. — RF-12, RNF-01, ADR-1, ADR-2, ADR-3
+- [x] `test/cli/historico-hostil.test.js`: valores plantados nas células, nos caminhos, no autor, na mensagem e nos nomes de branch, de tag e de `stash` não aparecem em nenhuma das duas saídas, nem nos erros; o identificador do conteúdo também não. — RF-11, ADR-7
+- [x] Portão da parte 1a.
 
 Parte 1b:
 

@@ -15,7 +15,28 @@ import { foiLidoInteiro, listarSemEfeito, temAchado } from "./codigo.js";
 /** @import { ItemConjunto } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { ItemDeArquivo } from "../public/js/motor/analise/analisar-planilhas.js" */
 /** @import { Tipo } from "../public/js/motor/analise/formas.js" */
-/** @import { Escolha, ForaDaAnalise } from "./escolher.js" */
+/** @import { Escolha, ForaDaAnalise, MotivoDeNaoAbrir } from "./escolher.js" */
+
+/**
+ * Uma frase para cada motivo de um caminho não ser aberto.
+ *
+ * @type {Readonly<Record<MotivoDeNaoAbrir, (caminho: string) => string>>}
+ */
+const NAO_ABERTOS = {
+  "nao-existe": (caminho) => `Não encontrei ${caminho}.`,
+  "sem-acesso": (caminho) =>
+    `Não consegui abrir ${caminho}. Confira se você tem permissão para lê-lo.`,
+  "nao-e-arquivo": (caminho) => `${caminho} não é um arquivo nem uma pasta.`,
+};
+
+/**
+ * Escreve por que um caminho não foi aberto.
+ *
+ * @param {MotivoDeNaoAbrir} motivo O motivo.
+ * @param {string} caminho O caminho, já pronto para sair.
+ * @returns {string} A frase.
+ */
+export const escreverNaoAberto = (motivo, caminho) => NAO_ABERTOS[motivo](caminho);
 
 // ---------------------------------------------------------------------------
 // UMA PLANILHA
@@ -36,23 +57,31 @@ const temOQueDizer = (item) =>
 /**
  * Escreve o resultado de uma planilha.
  *
- * @param {string} caminho O caminho dela, já pronto para sair.
+ * @param {readonly string[]} titulo As linhas que dizem qual é ela, já prontas para sair.
  * @param {ItemDeArquivo} item O resultado.
  * @returns {string[]} As linhas, com uma em branco no fim. Vazia para a planilha limpa, que só
  *   aparece na contagem.
  */
-export const escreverPlanilha = (caminho, item) =>
-  temOQueDizer(item) ? [caminho, ...escreverItem(item, true, COMANDO), ""] : [];
+export const escreverPlanilha = (titulo, item) =>
+  temOQueDizer(item) ? [...titulo, ...escreverItem(item, true, COMANDO), ""] : [];
 
 // ---------------------------------------------------------------------------
 // O FIM
 // ---------------------------------------------------------------------------
 
 /**
+ * O que não pôde ser aberto, numa pasta ou num histórico.
+ *
+ * @typedef {object} Fechado
+ * @property {string} caminho O caminho.
+ * @property {boolean} [ehPasta] Se é uma pasta.
+ */
+
+/**
  * Escreve o que ficou de fora do total.
  *
  * @param {number} recusados Quantos arquivos o motor não leu.
- * @param {Escolha["fechados"]} fechados O que não pôde ser aberto.
+ * @param {readonly Fechado[]} fechados O que não pôde ser aberto.
  * @returns {string[]} A frase, ou nada se tudo foi lido.
  */
 const escreverFaltaNoTotal = (recusados, fechados) => {
@@ -72,7 +101,7 @@ const escreverFaltaNoTotal = (recusados, fechados) => {
  *
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo.
  * @param {ItemConjunto} conjunto O total deles.
- * @param {Escolha["fechados"]} fechados O que não pôde ser aberto.
+ * @param {readonly Fechado[]} fechados O que não pôde ser aberto.
  * @returns {string[]} As linhas, com uma em branco no fim. Vazia com um arquivo só, que já disse a
  *   conta dele, e sem nenhum achado, porque a contagem das planilhas já diz isso.
  */
@@ -194,7 +223,8 @@ export const escreverNada = (caminhos, { fechados, fora }) => {
  *
  * @param {readonly ItemDeArquivo[]} itens O resultado de cada arquivo, pelo menos um.
  * @param {ItemConjunto} conjunto O total deles.
- * @param {Escolha} escolha O que ficou de fora.
+ * @param {{ fechados: readonly Fechado[], fora: ForaDaAnalise }} escolha O que ficou de
+ *   fora.
  * @param {ReadonlySet<Tipo> | null} tipos Os que mudam o código de saída; `null` são todos.
  * @returns {string[]} As linhas: o total de pessoas, a contagem, os achados que não mudam o código,
  *   o que ficou de fora e o que foi procurado.

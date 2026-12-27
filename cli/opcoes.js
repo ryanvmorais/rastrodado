@@ -21,6 +21,7 @@ import { escreverCaminho } from "./caminhos.js";
  * @typedef {object} Opcoes
  * @property {"analisar" | "ajuda" | "versao"} acao O que fazer.
  * @property {string[]} caminhos Os arquivos e as pastas, como foram escritos.
+ * @property {boolean} historico Se a análise é a do histórico de um repositório.
  * @property {boolean} json Se o resultado sai em JSON, e não em texto.
  * @property {string[]} ignorar Os padrões do que não é lido.
  * @property {ReadonlySet<Tipo> | null} tipos Os que mudam o código de saída; `null` são todos.
@@ -35,6 +36,7 @@ const ACOES = { ajuda: "ajuda", help: "ajuda", versao: "versao", version: "versa
 const COM_VALOR = new Set(["ignorar", "tipos"]);
 
 const VER_AS_OPCOES = "Veja as opções com: rastrodado --ajuda";
+const EXEMPLO_DO_HISTORICO = "rastrodado --historico .";
 
 /**
  * Escreve o erro da opção que veio sem o valor.
@@ -80,7 +82,7 @@ export const lerOpcoes = (argumentos) => {
   const { tokens } = parseArgs({
     args: [...argumentos],
     options: Object.fromEntries([
-      ...[...Object.keys(ACOES), "json"].map((nome) => [nome, { type: "boolean" }]),
+      ...[...Object.keys(ACOES), "historico", "json"].map((nome) => [nome, { type: "boolean" }]),
       ...[...COM_VALOR].map((nome) => [nome, { type: "string" }]),
     ]),
     // Sem isto, o Node lança o erro dele na primeira opção que não conhece.
@@ -95,6 +97,7 @@ export const lerOpcoes = (argumentos) => {
   const ignorar = [];
   /** @type {string[]} */
   const listasDeTipos = [];
+  let historico = false;
   let json = false;
   /** @type {Set<Opcoes["acao"]>} */
   const pedidas = new Set();
@@ -106,6 +109,16 @@ export const lerOpcoes = (argumentos) => {
       const ehOutraOpcao = !token.inlineValue && token.value?.startsWith("-");
       if (!token.value || ehOutraOpcao) return faltaOValor(token.rawName);
       (token.name === "tipos" ? listasDeTipos : ignorar).push(token.value);
+      continue;
+    }
+    if (token.name === "historico") {
+      // Quem escreve a pasta depois do sinal de igual a teria ignorada sem saber.
+      if (token.value !== undefined) {
+        return {
+          erro: `A opção --historico não recebe um valor. Escreva a pasta à parte: ${EXEMPLO_DO_HISTORICO}`,
+        };
+      }
+      historico = true;
       continue;
     }
     if (token.name === "json") {
@@ -124,11 +137,19 @@ export const lerOpcoes = (argumentos) => {
   const tipos = lerTipos(listasDeTipos);
   if (tipos !== null && "erro" in tipos) return tipos;
 
-  const opcoes = { caminhos, json, ignorar, tipos };
+  const opcoes = { caminhos, historico, json, ignorar, tipos };
   for (const acao of /** @type {const} */ (["ajuda", "versao"])) {
     if (pedidas.has(acao)) return { acao, ...opcoes };
   }
+  if (historico && json) {
+    return { erro: "As opções --historico e --json não podem ser usadas juntas." };
+  }
   // O caminho vazio vem de uma variável sem valor, e seria lido como a pasta atual.
+  if (historico && (caminhos.length !== 1 || caminhos.includes(""))) {
+    return {
+      erro: `Com --historico, indique a pasta de um repositório, e só uma. Exemplo: ${EXEMPLO_DO_HISTORICO}`,
+    };
+  }
   if (caminhos.length === 0 || caminhos.includes("")) {
     return {
       erro: `Indique um arquivo ou uma pasta. Exemplo: rastrodado planilhas/\n${VER_AS_OPCOES}`,
