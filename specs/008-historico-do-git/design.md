@@ -370,6 +370,7 @@ Os outros campos são os de hoje. Uma versão que não chega ao motor está em `
 
 - **Uma versão que não pode ser lida leva ao código `2` para sempre**, porque o histórico não muda. A documentação mostra como tirá-la da análise com `--ignorar`, por uma escolha escrita.
 - **Uma configuração do Git que rode um programa num destes comandos.** O monitor de arquivos só apareceu ao montar o teste do repositório hostil, porque depende de um índice que já o conheça. Esse teste roda com o Git de cada máquina do CI e acusa as configurações que ele cobre.
+- **Um repositório que não veio de um clone (RNF-01).** Os arquivos internos dele podem citar outra pasta, e o Git a abre como parte do repositório. No Windows, ela pode ser de rede, e a trava dos protocolos não vale para um caminho do sistema. Um clone não traz esses arquivos. O Git não tem uma opção que recuse a pasta, e a documentação diz de onde o repositório deve vir.
 - **Um repositório enorme.** A lista de caminhos e versões cresce com o número de planilhas diferentes, e não com o de commits. O andamento mostra que o comando está vivo, e o Ctrl+C o para.
 - **Uma mensagem do Git que mude de texto.** O reconhecimento falha para o lado seguro: a frase genérica e o código `2`.
 - **Nomes que não são UTF-8.** Dois caminhos podem ficar iguais na saída. Cada versão é achada pelo conteúdo, e nenhuma deixa de ser lida.
