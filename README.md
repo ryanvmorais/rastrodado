@@ -135,7 +135,7 @@ Nomes, endereços, datas de nascimento e outros dados não são procurados.
 | `--tipos <tipos>`    | Só os achados destes tipos levam ao código `1`                          |
 | `--json`             | Escreve o resultado em JSON                                             |
 | `--historico`        | Analisa os commits de um repositório do Git, e não os arquivos da pasta |
-| `--ajuda`            | Mostra todas as opções, com exemplos                                    |
+| `--ajuda`, `--help`  | Mostra todas as opções, com exemplos                                    |
 
 | Código de saída | Quando                                                                 |
 | --------------- | ---------------------------------------------------------------------- |
