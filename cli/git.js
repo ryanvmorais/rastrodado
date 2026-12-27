@@ -247,6 +247,8 @@ const abrirEntrega = (argumentos, ambiente) => {
     },
     encerrar: async () => {
       processo.kill();
+      // Com uma resposta lida pela metade, o Node esperaria para sempre que alguém lesse o resto.
+      processo.stdout.destroy();
       await fim.catch(() => {});
     },
   };

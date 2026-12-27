@@ -19,6 +19,9 @@ import { ambienteLimpo } from "../ajudas/repositorio-temporario.js";
 const BYTES = Uint8Array.from({ length: 150_000 }, (_, i) => (i * 7 + (i >> 8)) % 256);
 const OUTROS = Uint8Array.from({ length: 1000 }, (_, i) => i % 11);
 
+// Em milissegundos. Um Git que não se encerra reprova o teste, em vez de prender a rodada.
+const PRAZO = 10_000;
+
 /**
  * Junta os bytes de um fluxo.
  *
@@ -40,7 +43,7 @@ const preparar = (t) => {
   let aberto;
   // Antes de montar o repositório, para rodar antes da limpeza dele: no Windows, um processo aberto
   // segura a pasta.
-  t.after(() => aberto?.encerrar());
+  t.after(() => aberto?.encerrar(), { timeout: PRAZO });
   const historico = montarHistorico(t, [{ arquivos: { a: BYTES, b: OUTROS } }]);
   const git = criarGit(historico.pasta, {
     variaveis: ambienteLimpo(),
@@ -139,4 +142,10 @@ describe("a entrega dos conteúdos", () => {
       await assert.rejects(git.lerConteudo(a, BYTES.length), { message: "o Git falhou" });
     });
   }
+
+  it("encerra também com uma resposta lida pela metade", { timeout: PRAZO }, async (t) => {
+    const { git, a } = preparar(t);
+    await assert.rejects(git.lerConteudo(a, BYTES.length - 1), { message: "o Git falhou" });
+    await git.encerrar();
+  });
 });
