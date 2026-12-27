@@ -10,6 +10,8 @@
 
 **Use agora:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). Não é preciso instalar nada nem criar conta. Se preferir rodar a página do seu computador, veja [A partir de um clone](#a-partir-de-um-clone).
 
+**No terminal:** o mesmo motor analisa pastas inteiras, barra o commit de uma planilha com esses dados e procura no histórico do Git. Veja [Na linha de comando](#na-linha-de-comando).
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-parada.png">
   <img alt="Quatro passos no Rastrodado: o botão da planilha de exemplo; o resultado, com 391 pessoas contadas pelos CPFs diferentes, a pergunta sobre um incidente com o arquivo e o começo da tabela das colunas com dados; os CPFs no meio das observações, a coluna e a aba ocultas; e o resumo copiado" src="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-demo.gif">
@@ -28,7 +30,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é feito para quem cuida dessas planilhas e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo, antes de enviá-lo ou depois de um envio errado. Usá-lo não pede nenhum conhecimento técnico.
 
-> **Status:** a página está no ar, e tudo o que está em "O que ele faz" tem teste. Ela não tem versão numerada: a `main` é a versão atual, publicada a cada mudança. O mesmo motor roda também [na linha de comando](#na-linha-de-comando), a partir de um clone. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** a página está no ar, e tudo o que está em "O que ele faz" tem teste. Ela não tem versão numerada: a `main` é a versão atual, publicada a cada mudança. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -150,7 +152,7 @@ Para barrar o commit de uma planilha com dado pessoal, use o [pre-commit](https:
 repos:
   - repo: https://github.com/ryanvmorais/rastrodado
     # Um commit do Rastrodado; `pre-commit autoupdate` o troca pelo mais novo
-    rev: c0738e32b3bbe9881ce86f80cf67166fba175f4a
+    rev: 98477b5cf1f24ea20eeaaa928792b9078bf782c5
     hooks:
       - id: rastrodado
 ```

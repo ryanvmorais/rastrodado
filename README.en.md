@@ -10,6 +10,8 @@
 
 **Use it now:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). There is nothing to install and no account to create. The page itself is in Portuguese. If you would rather run it from your own computer, see [From a clone](#from-a-clone).
 
+**In the terminal:** the same engine analyzes whole folders, stops a spreadsheet with this data before it is committed and searches the Git history. See [On the command line](#on-the-command-line).
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-parada.png">
   <img alt="Four steps in Rastrodado, whose interface is in Portuguese: the sample spreadsheet button; the result, with 391 people (391 pessoas) counted by their different CPFs, the question about an incident with the file and the start of the table of columns with data; the CPFs in the middle of the notes, the hidden column and the hidden sheet; and the copied summary" src="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-demo.gif">
@@ -28,7 +30,7 @@ A spreadsheet of customers, students or suppliers passes through many hands. Whe
 
 It is made for people who look after these spreadsheets and for the data protection officer (DPO) who needs to know what was in a file, before sending it or after sending it to the wrong person. Using it takes no technical knowledge.
 
-> **Status:** the page is live, and everything under "What it does" is tested. It has no version number: `main` is the current version, published with every change. The same engine also runs [on the command line](#on-the-command-line), from a clone. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
+> **Status:** the page is live, and everything under "What it does" is tested. It has no version number: `main` is the current version, published with every change. Progress is tracked in the [specs roadmap](specs/README.md#roadmap) (in Portuguese).
 
 ## What it does
 
@@ -150,7 +152,7 @@ To stop a spreadsheet with personal data from being committed, use [pre-commit](
 repos:
   - repo: https://github.com/ryanvmorais/rastrodado
     # A Rastrodado commit; `pre-commit autoupdate` replaces it with the latest one
-    rev: c0738e32b3bbe9881ce86f80cf67166fba175f4a
+    rev: 98477b5cf1f24ea20eeaaa928792b9078bf782c5
     hooks:
       - id: rastrodado
 ```

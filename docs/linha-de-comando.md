@@ -111,7 +111,7 @@ Se o repositório usa o [pre-commit](https://pre-commit.com/), acrescente isto a
 ```yaml
 repos:
   - repo: https://github.com/ryanvmorais/rastrodado
-    rev: c0738e32b3bbe9881ce86f80cf67166fba175f4a
+    rev: 98477b5cf1f24ea20eeaaa928792b9078bf782c5
     hooks:
       - id: rastrodado
 ```
@@ -235,7 +235,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: ryanvmorais/rastrodado
-          ref: fcaa59528071e67596c32d401c17e1ce8ae3c50a
+          ref: 98477b5cf1f24ea20eeaaa928792b9078bf782c5
           path: .rastrodado
       - uses: actions/setup-node@v7
         with:
