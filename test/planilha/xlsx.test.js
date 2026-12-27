@@ -218,6 +218,20 @@ describe("as abas", () => {
   });
 });
 
+describe("a aba com o id em duas relações", () => {
+  it("é a que a primeira aponta", async () => {
+    const outra = `<row r="1">${celulaDeTexto("A1", "a outra")}</row>`;
+    const partes = [
+      ...partesComAbas([{ nome: "Um", conteudo: montarFolha(ANA) }], undefined, [
+        { id: "rId1", tipo: "worksheet", alvo: "worksheets/outra.xml" },
+      ]),
+      { nome: "xl/worksheets/outra.xml", conteudo: montarFolha(outra) },
+    ];
+    const { todas } = unicaTabela(await lerPartes(partes));
+    assert.deepEqual(todas, [LINHA_DA_ANA]);
+  });
+});
+
 describe("as linhas e as células", () => {
   it("trazem o número da aba, e as em branco não contam", async () => {
     const { todas, fim } = unicaTabela(
@@ -343,6 +357,11 @@ describe("as variações do XML", () => {
       valor: "&#x110000;&#9999999;",
     },
     { caso: "uma entidade que não existe", conteudo: "a&nbsp;b", valor: "a&nbsp;b" },
+    {
+      caso: "uma entidade com o nome de algo que todo objeto tem",
+      conteudo: "a&constructor;b",
+      valor: "a&constructor;b",
+    },
     { caso: "um & sozinho", conteudo: "Lima & Filhos", valor: "Lima & Filhos" },
     { caso: "uma referência já trocada", conteudo: "&amp;lt;", valor: "&lt;" },
     { caso: "CDATA", conteudo: "a<![CDATA[<b> &amp; ]] ]>]]>c", valor: "a<b> &amp; ]] ]>c" },

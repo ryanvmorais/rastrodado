@@ -9,11 +9,11 @@
 
 // @ts-check
 
-import { ArquivoRecusado, FalhaDeLeitura } from "../avisos.js";
+import { ArquivoRecusado, FalhaDeLeitura, LimiteAtingido } from "../avisos.js";
 import { desfazerEscape } from "./textos.js";
 import { criarLeitorDeXml, lerAtributo } from "./xml.js";
 
-/** @import { Conteudo, LimiteAtingido, OrigemDaCopia, OutroTipoDeAba } from "../avisos.js" */
+/** @import { Conteudo, OrigemDaCopia, OutroTipoDeAba } from "../avisos.js" */
 /** @import { Limites } from "../limites.js" */
 /** @import { OuvinteDeXml } from "./xml.js" */
 /** @import { Entrada, Zip } from "./zip.js" */
@@ -161,6 +161,7 @@ const lerRelacoes = async (zip, origem, limites) => {
  * @returns {Promise<Pasta>} O que ela tem e onde está.
  * @throws {ArquivoRecusado} `tipo-desconhecido`, se o ZIP não é de uma planilha.
  * @throws {FalhaDeLeitura} `parte-corrompida`, se é e a lista de abas não pode ser lida.
+ * @throws {LimiteAtingido} Se ela tem abas demais.
  */
 export const lerPasta = async (zip, limites) => {
   const daRaiz = await lerRelacoes(zip, "", limites);
@@ -170,6 +171,13 @@ export const lerPasta = async (zip, limites) => {
   if (!pasta) throw new FalhaDeLeitura("parte-corrompida");
 
   const relacoes = await lerRelacoes(zip, principal.alvo, limites);
+  // Procurar cada aba na lista inteira multiplicaria uma quantidade pela outra. Com o `id`
+  // repetido, vale a primeira relação.
+  /** @type {Map<string | null, Relacao>} */
+  const porId = new Map();
+  for (const relacao of relacoes) {
+    if (!porId.has(relacao.id)) porId.set(relacao.id, relacao);
+  }
   /** @type {Aba[]} */
   const abas = [];
   let raiz = "";
@@ -179,8 +187,8 @@ export const lerPasta = async (zip, limites) => {
       // Um documento de texto ou uma apresentação têm a mesma estrutura, com outra raiz.
       if (raiz !== "workbook") throw new ArquivoRecusado("tipo-desconhecido");
       if (nome !== "sheet") return;
-      const id = lerAtributo(atributos, ":id");
-      const relacao = relacoes.find((candidata) => candidata.id === id);
+      if (abas.length >= limites.abas) throw new LimiteAtingido("abas");
+      const relacao = porId.get(lerAtributo(atributos, ":id"));
       const nomeGravado = lerAtributo(atributos, "name");
       abas.push({
         posicao: abas.length + 1,

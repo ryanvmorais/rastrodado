@@ -385,13 +385,14 @@ const contarArquivo = async (blob, { julgadas, avisos }, doArquivo, reserva, red
   let aberta = null;
   /** @type {TabelaJulgada | undefined} */
   let julgada;
+  // Pela posição da aba, e não pela ordem: uma aba pode falhar só numa das leituras.
+  const porAba = new Map(julgadas.map((uma) => [uma.tabela.aba, uma]));
   // As que esta leitura ainda não entregou inteiras.
   const faltam = new Set(julgadas);
   for await (const evento of lerPlanilha(blob, reducoes)) {
     switch (evento.tipo) {
       case "tabela":
-        // Pela posição da aba, e não pela ordem: uma aba pode falhar só numa das leituras.
-        julgada = julgadas.find(({ tabela }) => tabela.aba === evento.aba);
+        julgada = porAba.get(evento.aba);
         aberta = abrirContagemDaTabela(evento, julgada, doArquivo, reserva);
         break;
       case "linhas":

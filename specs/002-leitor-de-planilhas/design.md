@@ -130,12 +130,14 @@ A última linha lida está em `ultimaLinha`, no `fim-da-tabela`. Os que não tir
 | Texto entregue por XLSX                                     | 2 bilhões de caracteres  | uma célula repetida aponta para o mesmo texto: poucos bytes poderiam render trabalho sem fim |
 | Lista de textos do XLSX, descompactada                      | 256 MB                   | fica inteira na memória; a mesma planilha usa 100 MB                                         |
 | Diretório do ZIP e cada parte de estrutura (abas, relações) | 16 MB                    | ficam inteiros na memória e, numa planilha comum, têm poucos KB                              |
+| Abas por XLSX                                               | 10 mil                   | muitas podem apontar para a mesma parte: poucos KB poderiam render trabalho sem fim          |
 | Colunas por tabela                                          | 16.384                   | o máximo do Excel                                                                            |
+| Colunas por XLSX, na soma das abas                          | 1 milhão                 | o resultado da análise guarda todas: são 61 abas com a largura máxima do Excel               |
 | Caracteres por célula                                       | 1 milhão                 | o Excel para em 32.767; a folga é para o CSV                                                 |
 | Caracteres por linha                                        | 16 milhões               | a linha fica inteira na memória                                                              |
 | Releitura por causa de aspas no CSV                         | 64 milhões de caracteres | sem ele, um arquivo só de aspas faria o leitor reler o mesmo trecho sem fim                  |
 
-Os valores e os motivos moram em `limites.js` (RNF-05). O CSV não tem limite de tamanho nem de linhas. Passar do limite de caracteres por célula corta a célula, e a leitura segue; passar do de releitura gera `aspas-ignoradas`; nos outros, a leitura da tabela para e ela fica incompleta.
+Os valores e os motivos moram em `limites.js` (RNF-05). O CSV não tem limite de tamanho nem de linhas. Passar do limite de caracteres por célula corta a célula, e a leitura segue; passar do de releitura gera `aspas-ignoradas`; passar do de abas recusa o arquivo; nos outros, a leitura da tabela para e ela fica incompleta.
 
 ## Componentes
 
@@ -410,6 +412,8 @@ As metas do RNF-01 e do RNF-02, os 50 CSVs inéditos e os XLSX salvos pelo Excel
 64. **Todos os desenhos que a aba aponta são vistos (RF-13, RNF-05).** O padrão aceita um, e o Excel grava até dois no formato antigo. Os que passavam disso eram ignorados sem aviso.
 65. **O inteiro longo que perderia algarismos sai como texto (RF-11, ADR-5).** Ele era arredondado sem aviso. O cenário foi acrescentado ao RF-11 na Etapa 11, e a decisão 9, que só contava com o Excel, foi ajustada. O critério é o número, escrito de volta, dar os mesmos algarismos: `12345678901234500000` continua número. O que já vem em notação científica ou com casas decimais também continua.
 66. **Numa parte cortada, a última linha lida pode mudar de uma leitura para a outra (RF-15, ADR-11).** Quando a descompactação falha, a plataforma descarta o que já saiu dela e ainda não foi lido. Com o mesmo arquivo e o mesmo Node, a leitura parou entre as linhas 9.873 e 9.994, conforme o ritmo. As linhas entregues são as do arquivo, e a tabela sai sempre incompleta, com o aviso. Para esse caso, o teste dos navegadores compara as linhas que os dois lados leram, e não quantas foram.
+67. **Dois limites novos, `abas` (10 mil) e `colunasNoTotal` (1 milhão) (RNF-05, 2026-12-27).** A quantidade de abas só parava nos 16 MB da parte que as lista, e muitas podem apontar para a mesma parte do ZIP. O resultado guarda cada coluna de cada aba, e poucos KB levavam a memória inteira. Com abas demais, ainda não há tabela para marcar como incompleta, e o arquivo é recusado com o motivo `limite`, como no desvio 21; com colunas demais, as abas que ainda cabem são lidas, e as outras saem com o aviso.
+68. **O custo da estrutura do XLSX cresce com o tamanho dela (2026-12-27).** A relação de cada aba e o fim de cada marcação eram procurados de novo a cada passo, e dobrar o tamanho custava quatro vezes mais. A relação passa a ser achada pelo `id`, e o `>` só é procurado de novo se o anterior estava dentro de um valor.
 
 ## Notas de implementação
 
