@@ -25,6 +25,7 @@ Nenhum valor entra no resultado. Os distintos são guardados como números numa 
 public/js/motor/analise/
   analisar-planilhas.js         analisarPlanilhas(arquivos): a entrada, e a única função para quem usa o motor
   formas.js                     as formas de cada tipo, numa célula inteira e no meio de um texto
+  sinais.js                     os espaços, os hífens e as barras tipográficos trocados pelos do teclado
   coluna.js                     os contadores de uma coluna e o veredito
   nomes.js                      o que o nome anuncia, e quando ele é omitido
   distintos.js                  a tabela de valores distintos e a reserva de lugares que todas dividem
@@ -160,6 +161,8 @@ CPF e CNPJ só contam com os verificadores certos, conferidos pelo `digitos.js`.
 
 No meio de um texto, o achado não pode estar colado a letra ou algarismo, nem ser pedaço de um número com ponto ou vírgula. Telefone, ali, só o marcado e com o DDD separado do número, entre parênteses ou depois do `+55`; CNPJ com letras e pontuação, só com a barra (RF-09).
 
+As formas só conhecem os sinais do teclado. Os espaços, os hífens e as barras tipográficos da célula são trocados por eles antes da procura dos documentos e dos telefones, e depois da dos e-mails (`sinais.js`, desvio 21).
+
 ### Coluna e veredito (`coluna.js`)
 
 Na primeira leitura, cada coluna conta as células preenchidas e, por tipo, as inteiras e as em texto, marcadas e soltas. Conta também quantos números soltos de 11 e de 14 posições existem, conferindo ou não, e quantos números soltos, de qualquer tamanho, ocupam a célula inteira.
@@ -187,7 +190,7 @@ As linhas acima do cabeçalho e o próprio cabeçalho passam pelas mesmas formas
 
 O nome é comparado sem acento e em minúsculas. Anuncia um tipo se contém `cpf`, `cnpj`, `email`, `e-mail`, `telefone`, `celular` ou `whats`, ou se uma das palavras dele é `mail`, `fone`, `tel` ou `cel`. "Contato" não está na lista, porque também é nome de pessoa. Um nome que anuncia CPF e CNPJ é atendido por qualquer um dos dois, e o CPF mascarado atende o de CPF.
 
-O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou um telefone sem DDD num nome que anuncia telefone, ou se o cabeçalho é incerto (RF-18). A procura é feita também no nome sem os caracteres que não se veem, que poderiam dividir um dado ao meio. O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
+O nome é omitido se tem um achado marcado, ou um CPF ou CNPJ solto que confere, ou um telefone sem DDD num nome que anuncia telefone, ou se o cabeçalho é incerto (RF-18). A procura é feita também no nome sem os caracteres que não se veem, que poderiam dividir um dado ao meio, e com os espaços, os hífens e as barras tipográficos trocados pelos comuns. Só a procura usa essas formas: o nome que sai é o da planilha. O nome omitido ainda ajuda a reconhecer telefone e a apontar a contradição: isso não o revela.
 
 ### Distintos (`distintos.js`)
 
@@ -386,6 +389,8 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
 18. **Os avisos que só a segunda leitura deu vêm por último (RF-19).** Eles entram depois dos `nome-contradito`, que já estavam na lista.
 19. **Fora dos dados, todo CPF ou CNPJ solto que confere é listado (RF-12, ADR-3).** A comparação com os do mesmo tamanho serve a uma coluna longa. Num título, um celular ao lado bastava para o CPF sumir, sem achado nem coincidência. O custo é um código de 11 dígitos ali sair como CPF 1 vez em cada 100.
 20. **O telefone sem DDD também faz omitir o nome que anuncia telefone (RF-17, RF-18).** Em `fone do plantão 98765-4321`, o nome levaria um telefone para o resultado. `telefone 2024-2025` também é omitido: dois anos têm a mesma forma.
+21. **Os sinais tipográficos valem o mesmo que os do teclado (RF-01, RF-02, RF-04, RF-06, RF-09).** Um editor de texto troca o hífen por uma meia-risca, e uma página da web traz espaços não separáveis: o CPF escrito assim escapava, e uma planilha só com eles passava por limpa. O e-mail fica de fora da troca, porque um travessão colado a um endereço viraria um hífen dele. O requisito mudou junto.
+22. **O CPF com o hífen entre espaços só é achado com os dois pontos (RF-01, RF-09).** Em `999.999.999 - 99`, os pontos dizem que os dois lados são um número só. Sem eles, `999999999 - 99` pode ser um código e, depois do traço, outro número.
 
 ## Notas de implementação
 
@@ -439,3 +444,4 @@ As metas do RNF-01 e do RNF-02 são medidas no Chrome, e os 50 CSVs inéditos do
   Na última linha, a ocupação é a pior: três tabelas que acabaram de dobrar, com a maior por último. As metas são cumpridas, e o limite de distintos fica como está.
 
 - **Etapa 9, conferência dos requisitos:** cada cenário foi conferido contra o código e os testes por quem não os escreveu. Dois achados mudaram o comportamento (desvios 19 e 20), e os outros acertaram textos ou viraram os desvios 16 a 18. Os 214 arquivos do aceite deram o mesmo resultado antes e depois dos desvios 19 e 20.
+- **Desvios 21 e 22, depois da Etapa 9:** a procura antiga e a nova foram comparadas célula a célula em 404 CSVs públicos, com 24,6 milhões de células com algarismo ou arroba. A única diferença foi um CPF com um espaço antes do hífen, que passou a ser achado. Procurar um sinal tipográfico em cada célula custa cerca de 3% do tempo da procura; trocar sempre, sem olhar antes, custaria 50%.

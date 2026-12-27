@@ -12,6 +12,7 @@
 
 import { cnpjValido, cpfValido } from "../digitos.js";
 import { ZEROS_DO_CNPJ, ZEROS_DO_CPF } from "./limites.js";
+import { comSinaisDoTeclado } from "./sinais.js";
 
 /** @typedef {"cpf" | "cpf-mascarado" | "cnpj" | "email" | "telefone"} Tipo */
 
@@ -88,6 +89,10 @@ const MENOR_FORMA = TAMANHO_DO_CPF - ZEROS_DO_CPF;
 // Marcado, com o hífen antes dos verificadores. Digitado à mão, o ponto também vira espaço.
 const CPF_MARCADO = String.raw`\d{3}[. ]?\d{3}[. ]?\d{3}-\d{2}`;
 
+// Com o hífen entre espaços, só os pontos dizem que os dois lados são um número só: sem eles, pode
+// ser um código e, depois do traço, outro número.
+const CPF_COM_HIFEN_ESPACADO = String.raw`\d{3}\.\d{3}\.\d{3} ?- ?\d{2}`;
+
 // Marcado, com a barra ou com o hífen antes dos verificadores. A pontuação já diz o que ele é, e
 // por isso a letra minúscula também vale.
 const POSICAO = "[0-9A-Za-z]";
@@ -110,7 +115,7 @@ const COLADO = `[0-9${LETRAS}]`;
 // O ponto entre algarismos faz dos dois lados um número só. A vírgula não faz, porque um número com
 // hífen não tem casas decimais: ela separa os documentos de uma lista.
 const MARCADOS = new RegExp(
-  String.raw`(?<!${COLADO}|\d\.)(?:${CPF_MARCADO}|${CNPJ_MARCADO}|${CNPJ_MAL_DIGITADO})(?!${COLADO}|\.\d)` +
+  String.raw`(?<!${COLADO}|\d\.)(?:${CPF_MARCADO}|${CPF_COM_HIFEN_ESPACADO}|${CNPJ_MARCADO}|${CNPJ_MAL_DIGITADO})(?!${COLADO}|\.\d)` +
     String.raw`|(?<!\d|\d\.)(?:${PONTUACAO_COMPLETA})(?!\d|\.\d)`,
   "g",
 );
@@ -322,13 +327,16 @@ const estaMarcado = (trecho, inteiro) =>
 /**
  * Acha os documentos e os telefones de uma célula.
  *
- * @param {string} texto O valor, sem os e-mails.
+ * @param {string} semEmails O valor, sem os e-mails: um travessão colado a um endereço viraria um
+ *   hífen dele.
  * @param {boolean} semDddTambem Se um número sem DDD também pode ser telefone.
  * @returns {readonly Dado[]} Os dados. Só a célula que é, inteira, um número pode trazer duas
  *   leituras do mesmo trecho, a do documento e, depois dela, a do telefone.
  */
-const acharNumeros = (texto, semDddTambem) => {
-  if (texto.length < MENOR_FORMA) return NENHUM;
+const acharNumeros = (semEmails, semDddTambem) => {
+  if (semEmails.length < MENOR_FORMA) return NENHUM;
+  const escrito = comSinaisDoTeclado(semEmails);
+  const texto = semDddTambem ? escrito.replace(COM_SOBRA, "$1") : escrito;
   /**
    * @param {string} trecho Um trecho da célula.
    * @returns {boolean} Se ele é a célula inteira.
@@ -362,21 +370,20 @@ const acharNumeros = (texto, semDddTambem) => {
  * @returns {readonly Dado[]} Os documentos, também os que não conferem, os telefones e os e-mails.
  */
 export const acharDados = (celula, semDddTambem) => {
-  const texto = semDddTambem ? celula.replace(COM_SOBRA, "$1") : celula;
   // Quase nenhuma célula tem um "@", e procurá-lo custa muito menos do que o padrão inteiro.
-  const enderecos = texto.includes("@") ? texto.match(EMAILS) : null;
-  if (enderecos === null) return acharNumeros(texto, semDddTambem);
+  const enderecos = celula.includes("@") ? celula.match(EMAILS) : null;
+  if (enderecos === null) return acharNumeros(celula, semDddTambem);
   return [
     // O número de um endereço é parte dele: um celular ali passaria por CPF 1 vez em 100. O espaço
     // que fica no lugar também diz que nenhum número ocupa a célula inteira.
-    ...acharNumeros(texto.replace(EMAILS, " "), semDddTambem),
+    ...acharNumeros(celula.replace(EMAILS, " "), semDddTambem),
     ...enderecos.map(
       (endereco) =>
         /** @type {const} */ ({
           tipo: "email",
           valor: endereco.toLowerCase(),
           solto: false,
-          inteiro: endereco.length === texto.length,
+          inteiro: endereco.length === celula.length,
           confere: true,
           recuperado: false,
         }),

@@ -239,6 +239,59 @@ describe("o nome da coluna", () => {
       caso: "um CPF que uma tabulação separa de outro número",
       nome: `lote 12\t${cpf}`,
     },
+    {
+      caso: "um CPF com o hífen entre espaços não separáveis",
+      nome: `de ${pontuarCpf(cpf).replace("-", "\u{A0}-\u{A0}")}`,
+    },
+    {
+      caso: "um CPF com o hífen não separável",
+      nome: `de ${pontuarCpf(cpf).replace("-", "\u{2011}")}`,
+    },
+    {
+      caso: "um CPF com o sinal de menos",
+      nome: `de ${pontuarCpf(cpf).replace("-", "\u{2212}")}`,
+    },
+    {
+      caso: "um CPF com o marcador em forma de hífen",
+      nome: `de ${pontuarCpf(cpf).replace("-", "\u{2043}")}`,
+    },
+    {
+      caso: "um CPF mascarado com o hífen não separável",
+      nome: `de ${MASCARADO.replace("-", "\u{2011}")}`,
+    },
+    {
+      caso: "um CNPJ com a meia-risca",
+      nome: `loja ${pontuarCnpj(cnpj).replace("-", "\u{2013}")}`,
+    },
+    {
+      caso: "um CNPJ com letras e a meia-risca",
+      nome: `loja ${pontuarCnpj(cnpjComLetras).replace("-", "\u{2013}")}`,
+    },
+    {
+      caso: "um CNPJ com a barra de fração",
+      nome: `loja ${pontuarCnpj(cnpj).replace("/", "\u{2044}")}`,
+    },
+    {
+      caso: "um CNPJ com a barra de divisão",
+      nome: `loja ${pontuarCnpj(cnpj).replace("/", "\u{2215}")}`,
+    },
+    {
+      caso: "um CPF com um separador de linha",
+      nome: `de ${pontuarCpf(cpf).replace("-", "\u{2028}")}`,
+    },
+    {
+      caso: "um CPF em algarismos de largura inteira",
+      nome: `de ${cpf.replace(/\d/g, (n) => String.fromCodePoint(0xff10 + Number(n)))}`,
+    },
+    {
+      caso: "um telefone com o hífen não separável",
+      nome: `contato ${TELEFONE.replace("-", "\u{2011}")}`,
+    },
+    {
+      // Com a pontuação comum, o sobrescrito seria mais um algarismo do número.
+      caso: "um CPF colado a um algarismo sobrescrito",
+      nome: `nota\u{B9}${cpf}`,
+    },
   ]) {
     it(`é omitido se traz ${caso}`, async () => {
       const coluna = await analisarColuna(["1", "2"], nome);
@@ -259,6 +312,10 @@ describe("o nome da coluna", () => {
     { caso: "tem um arroba sem um endereço", nome: "usuário @ domínio" },
     { caso: "tem um telefone sem o DDD", nome: "ramal 3333-4444" },
     { caso: "tem dois anos", nome: "período 2023-2024" },
+    {
+      caso: "tem sinais tipográficos e nenhum dado",
+      nome: "área em m\u{B2}, 2023\u{2013}2024\u{A0}\u{2044} loja",
+    },
     { caso: "anuncia telefone e tem um ano", nome: "telefone em 2024" },
     { caso: "anuncia telefone e tem um número maior", nome: "telefone do lote 3333444455556" },
     { caso: "traz um telefone com um algarismo a mais", nome: "lote 81975318642001" },

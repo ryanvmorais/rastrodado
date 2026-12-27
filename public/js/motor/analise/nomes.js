@@ -11,6 +11,7 @@
 // @ts-check
 
 import { temDado } from "./formas.js";
+import { comSinaisDoTeclado } from "./sinais.js";
 
 /** @import { Cabecalho } from "../planilha/cabecalho.js" */
 /** @import { Tipo } from "./formas.js" */
@@ -41,6 +42,21 @@ import { temDado } from "./formas.js";
 const INVISIVEIS = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
 /**
+ * Lista as formas em que um nome é procurado.
+ *
+ * @param {string} nome O nome.
+ * @returns {string[]} O nome como veio e com os sinais do teclado, cada um com e sem os invisíveis.
+ */
+const listarEscritas = (nome) =>
+  // Também como veio: uma quebra de linha pode separar o dado do número ao lado, e um algarismo
+  // sobrescrito, que o NFKC transforma num dos do número, também. É o NFKC que traz os algarismos,
+  // os parênteses e o arroba de largura inteira.
+  [nome, comSinaisDoTeclado(nome.normalize("NFKC"))].flatMap((escrito) => [
+    escrito,
+    escrito.replace(INVISIVEIS, ""),
+  ]);
+
+/**
  * Decide se o nome de uma aba, ou o de um arquivo, pode sair.
  *
  * @param {string | null} nome O nome; `null` no CSV.
@@ -48,8 +64,7 @@ const INVISIVEIS = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
  */
 export const nomeDaAba = (nome) =>
   nome !== null &&
-  // Também como veio: uma quebra de linha pode separar o dado do número ao lado.
-  [nome, nome.replace(INVISIVEIS, "")].some((escrito) =>
+  listarEscritas(nome).some((escrito) =>
     temDado(escrito, tiposAnunciados(escrito).includes("telefone")),
   )
     ? { nome: null, nomeOmitido: "contem-dado" }
