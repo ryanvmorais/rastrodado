@@ -2,18 +2,20 @@
 
 ## O que recebe correção
 
-O Rastrodado não tem versão numerada: só a branch `main` recebe correção de segurança.
+A página não tem versão numerada: a que está no ar é a da branch `main`. O comando `rastrodado` tem versões a partir da `1.0.0`, e a correção sai numa versão nova.
 
-| O quê                  | Suportado |
-| ---------------------- | --------- |
-| a branch `main`        | sim       |
-| cópias antigas e forks | não       |
+| O quê                                 | Suportado |
+| ------------------------------------- | --------- |
+| a branch `main` e a página no ar      | sim       |
+| a versão mais nova do comando         | sim       |
+| versões anteriores do comando         | não       |
+| cópias antigas do repositório e forks | não       |
 
 ## Como relatar uma vulnerabilidade
 
 Relate problemas de segurança no Rastrodado **em privado**, pelos avisos de segurança do GitHub: abra a aba **Security and quality** do repositório e escolha **Report a vulnerability**, ou vá direto ao [formulário de aviso privado](https://github.com/ryanvmorais/rastrodado/security/advisories/new). Não abra issue nem pull request público para isso.
 
-Inclua o necessário para reproduzir: o commit, o que você fez, o que esperava e o que aconteceu, e o impacto que você enxerga. **Nunca envie uma planilha real**, nem em privado: monte uma inventada que mostre o problema.
+Inclua o necessário para reproduzir: a versão do comando ou o commit, o que você fez, o que esperava e o que aconteceu, e o impacto que você enxerga. **Nunca envie uma planilha real**, nem em privado: monte uma inventada que mostre o problema.
 
 Nós nos comprometemos a **confirmar o recebimento em até 7 dias** e a enviar uma primeira avaliação em até 14.
 
