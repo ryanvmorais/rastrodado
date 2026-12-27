@@ -31,6 +31,7 @@ cli/                            novo
   padroes.js                    os padrões do `--ignorar`
   arquivo-do-disco.js           um arquivo do disco na forma que o motor lê
   caminhos.js                   o caminho pronto para ser escrito, sem o nome que traz um dado
+  marcas-de-ci.js               desfaz as marcas que um CI leria no log como instrução
   relatorio.js                  o resultado em texto
   documento.js                  o resultado em JSON
   codigo.js                     o código de saída
@@ -122,6 +123,10 @@ O tamanho e a data de alteração são anotados na escolha e conferidos a cada a
 Todo caminho que o comando escreve passa por aqui: no resultado, no JSON, num erro e no aviso de um padrão sem uso (RF-11). Cada pedaço do caminho passa pela regra de nomes do motor. O que contém um dos dados procurados vira `[nome omitido]`, e a posição do arquivo na lista vem ao lado: `clientes/[nome omitido] (arquivo 3 de 40)`. Os caracteres de controle e os que invertem o texto saem. O nome não é cortado, porque a pessoa precisa dele para achar o arquivo.
 
 O separador é sempre `/`, para a mesma pasta dar a mesma saída nos três sistemas.
+
+### Marcas de CI (`marcas-de-ci.js`)
+
+Um CI interpreta certas marcas no log do comando, e o nome de uma coluna, de uma aba ou de um arquivo pode trazer uma (RF-11). O `executar` passa por aqui tudo o que vai às duas saídas, para nenhum texto novo ficar de fora: um espaço no meio da marca a desfaz. No JSON, quem trata delas é o `documento.js`, que escapa um dos sinais, e o nome lido do documento não muda.
 
 ### Relatório (`relatorio.js`)
 
@@ -410,6 +415,7 @@ Todos os arquivos dos testes são montados na hora, numa pasta temporária, com 
 15. **A instalação isolada não troca o Node antigo no Linux e no macOS (ADR-9).** Neles, o `pre-commit` usa o Node da máquina, se há um. Com um anterior ao 24, o commit é barrado com a frase da versão, e a saída é escolher outra com o `language_version`. No Windows, ele sempre baixa um Node à parte.
 16. **Os temporários do Excel são só contados numa pasta (RF-02, RF-08).** Com uma planilha aberta, o Excel cria ao lado dela um arquivo `~$`, com extensão de planilha e só o nome de quem a abriu. Pela regra das extensões, ele saía como não lido, e a pasta inteira terminava em `2` por uma planilha que estava ali e tinha sido lida. Ele agora entra na linha "Fora da análise" e no campo `temporarios` do JSON. A regra vale só para as extensões do Excel, e indicado pelo nome ele continua a ser lido.
 17. **A execução no macOS não é exigida na `main` (RNF-04).** O GitHub às vezes não tem uma máquina livre em 15 minutos, e a execução é cancelada sem ter rodado: exigida, ela travaria um merge sem haver falha. Ela continua a rodar em todo PR. As duas do Linux e a do Windows são exigidas.
+18. **As marcas que um CI interpreta são desfeitas na saída (RF-11, 2026-12-27).** O design só tratava do terminal. Há executor que ignora os caracteres invisíveis ao comparar, e por isso uma marca com um deles no meio também é desfeita.
 
 ## Notas de implementação
 
@@ -443,7 +449,7 @@ Medidas de 2026-12-26, no Windows, num notebook com 8 GB de memória, com o Node
   | RF-08     | `codigo.test.js`: cada combinação. `json.test.js`: o mesmo código nas duas formas. `processo.test.js`: o do processo.                              |
   | RF-09     | `executar.test.js`: cada tipo com e sem a opção, e o que não existe.                                                                               |
   | RF-10     | `executar.test.js`: o andamento, só num terminal. `processo.test.js`: o Ctrl+C, no Linux e no macOS. À mão, no Windows, acima.                     |
-  | RF-11     | `privacidade.test.js`: os valores plantados não aparecem, e a mesma busca os acha na entrada; os caracteres de controle.                           |
+  | RF-11     | `privacidade.test.js`: os valores plantados não aparecem, e a mesma busca os acha na entrada; os caracteres de controle. `marcas-de-ci.test.js`.   |
   | RF-12     | `hook.test.js`: o commit barrado, o aceito e o filtro. À mão, os dois hooks da documentação, acima. O aviso sobre o arquivo da pasta, por leitura. |
   | RF-13     | `executar.test.js`: a ajuda, a versão, a chamada sem caminhos e a opção errada.                                                                    |
   | RF-14     | `test/pacote/instalar.pacote.js`: o pacote instalado sem rede e a lista do conteúdo.                                                               |

@@ -207,6 +207,9 @@ O risco maior é o silêncio. Num hook de commit ou num CI, ninguém lê a saíd
 - **Given** um nome com caracteres de controle ou que invertem a ordem do texto
   **When** ele é escrito no terminal
   **Then** sai sem eles, e não muda a cor, o cursor nem o que já foi escrito.
+- **Given** um nome com uma marca que um CI interpreta no log
+  **When** ele é escrito, em texto ou em JSON
+  **Then** o CI o mostra como texto, e quem lê o JSON recebe o nome sem mudança.
 
 ### Uso e integração
 
