@@ -261,6 +261,16 @@ A plataforma acrescenta os cabeçalhos `NEL` e `Report-To`: se um pedido à pág
 
 **Docs:** [Workers Static Assets (em inglês)](https://developers.cloudflare.com/workers/static-assets/), [Wrangler (em inglês)](https://developers.cloudflare.com/workers/wrangler/), [ambientes do GitHub](https://docs.github.com/pt/actions/concepts/workflows-and-actions/deployment-environments).
 
+### npm: a publicação do comando
+
+O registro de pacotes a que o comando é enviado. Uma tag `vX.Y.Z` dispara o `publicar.yml`, que confere o CI, a versão e o `CHANGELOG` e envia o pacote com o `npm stage publish`: a versão fica retida no npm até quem mantém o pacote a aprovar, com o segundo fator. Não há segredo guardado: o npm reconhece o workflow pelo token OIDC do GitHub (_trusted publishing_) e gera a proveniência, que liga o pacote ao commit. À mão, o workflow é um ensaio, que confere tudo e não envia nada. Até a primeira versão, o `private` do `package.json` impede o envio.
+
+**Por que este:** quem já tem o Node instala com um comando, e a proveniência deixa conferir que o pacote saiu deste repositório. Alternativa descartada: um token de publicação nos segredos do GitHub, que publicaria sem aprovação se vazasse. Trade-off: cada versão pede uma aprovação à mão, e uma versão publicada nunca pode ser trocada.
+
+**Estudar:** OIDC no GitHub Actions, `id-token: write`, proveniência (SLSA), `npm stage`, `files` e `bin` do `package.json`.
+
+**Docs:** [Trusted publishing (em inglês)](https://docs.npmjs.com/trusted-publishers), [Staged publishing (em inglês)](https://docs.npmjs.com/staged-publishing).
+
 ### Lighthouse CI
 
 Depois de cada deploy, mede a página inicial no endereço público, três vezes como celular e três como computador. O run reprova se a acessibilidade ficar abaixo de 100 ou se a abertura passar do limite de peso; desempenho, boas práticas e SEO abaixo de 90 só avisam. Os limites estão em `.github/lighthouse/`, e os relatórios ficam no run por 14 dias.
@@ -304,6 +314,7 @@ Uma vez por semana, propõe as versões novas das dependências e das Actions, c
 | `public/_headers`                 | Os cabeçalhos de segurança de toda resposta, no formato da Cloudflare. O `scripts/hospedagem.mjs` os lê, e recusa a linha que não entende.                                                        |
 | `wrangler.json`                   | A configuração da hospedagem, no formato da Cloudflare: a pasta, a página de erro e o endereço público. Os testes comparam com ele cada endereço completo escrito em `public/`.                   |
 | `scripts/conferir-hospedagem.mjs` | A conferência do `pnpm hospedagem:conferir`, só com o que o Node traz: pede cada arquivo ao endereço público e compara com o de `public/`, byte a byte, e também o tipo, os cabeçalhos e o cache. |
+| `scripts/conferir-versao.mjs`     | A conferência do `publicar.yml`, só com o que o Node traz: a versão do `package.json`, a tag e a seção do `CHANGELOG` têm de dizer a mesma coisa.                                                 |
 | `.gitattributes`                  | Fim de linha `LF` em todo texto, menos nas planilhas de teste, em que ele faz parte do caso.                                                                                                      |
 | `.claude/`                        | Os hooks do Claude Code: formatam o arquivo editado, protegem o lockfile e rodam ESLint e `tsc` no fim do turno.                                                                                  |
 

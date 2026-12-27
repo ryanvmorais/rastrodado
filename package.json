@@ -3,6 +3,28 @@
   "version": "0.0.0",
   "private": true,
   "description": "Encontra dados pessoais brasileiros em planilhas CSV e XLSX, no navegador ou no terminal, sem que elas saiam do computador.",
+  "keywords": [
+    "cpf",
+    "cnpj",
+    "lgpd",
+    "dados-pessoais",
+    "planilha",
+    "xlsx",
+    "csv",
+    "pii",
+    "personal-data",
+    "privacy",
+    "data-protection",
+    "pre-commit",
+    "cli",
+    "brasil"
+  ],
+  "homepage": "https://rastrodado.ryanmorais.com.br/",
+  "bugs": "https://github.com/ryanvmorais/rastrodado/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ryanvmorais/rastrodado.git"
+  },
   "license": "Apache-2.0",
   "author": "Ryan Morais",
   "type": "module",
