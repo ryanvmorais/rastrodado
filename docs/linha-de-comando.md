@@ -165,6 +165,8 @@ node /caminho/do/rastrodado/cli/rastrodado.js --historico .
 
 É preciso ter o [Git](https://git-scm.com/) 2.39 ou mais novo, que nenhuma outra opção usa. Indique a raiz do repositório, e só uma: uma subpasta é recusada, porque o histórico é analisado inteiro. Um repositório _bare_ também serve. O comando não busca nada na rede, não roda os hooks nem os filtros do repositório e não muda nada nele.
 
+> **Cuidado:** use o `--historico` num repositório que você clonou ou criou. Uma pasta que já chega com o `.git` dentro, como a de um ZIP, traz os arquivos internos de quem a montou, e eles podem citar pastas fora dela. O próprio Git as abre, e, no Windows, uma delas pode ser de rede. Isso não é próprio do Rastrodado: outros comandos do Git também as abrem. Nesse caso, peça o endereço do repositório, para o clonar, ou um arquivo feito com o `git bundle`, que só leva os commits e o conteúdo deles.
+
 Este é o resultado de um repositório em que uma planilha foi corrigida e depois apagada:
 
 ```text

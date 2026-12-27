@@ -20,6 +20,8 @@ Os itens desta tabela só mudam de forma incompatível numa versão major.
 | O que ele exige        | O Node 24 ou mais novo e, só no `--historico`, o Git 2.39 ou mais novo                                                                                                                                        | [Como rodar](linha-de-comando.md#como-rodar)                                        |
 | Garantias              | O comando não usa a rede, não grava nenhum arquivo e não muda as planilhas nem o repositório analisado. Nenhuma saída traz um valor da planilha, o autor ou a mensagem de um commit, nem o nome de uma branch | [SECURITY.md](../SECURITY.md) e [linha de comando](linha-de-comando.md)             |
 
+No `--historico`, quem lê o repositório é o Git. A garantia de não usar a rede vale para um que você clonou ou criou: o motivo está em [No histórico do Git](linha-de-comando.md#no-histórico-do-git).
+
 ## O que cada versão pode mudar
 
 O número que sobe diz o tamanho da mudança:
