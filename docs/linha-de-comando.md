@@ -6,20 +6,26 @@ Esta é a referência das opções, dos códigos de saída, do uso num hook de c
 
 ## Como rodar
 
-É preciso o [Node](https://nodejs.org/pt/download) 24 ou mais novo e um clone do repositório. Não há nada para instalar depois disso:
+É preciso o [Node](https://nodejs.org/pt/download) 24 ou mais novo. O `npx`, que vem com ele, baixa o comando do npm e o roda:
 
 ```bash
-# Baixe o repositório
-git clone https://github.com/ryanvmorais/rastrodado.git
-cd rastrodado
-
 # Analise um arquivo, vários ou uma pasta
-node cli/rastrodado.js clientes.xlsx
-node cli/rastrodado.js clientes.xlsx fornecedores.csv
-node cli/rastrodado.js planilhas/
+npx rastrodado clientes.xlsx
+npx rastrodado clientes.xlsx fornecedores.csv
+npx rastrodado planilhas/
 ```
 
-O comando pode ser chamado de qualquer pasta, com o caminho até o `cli/rastrodado.js`. Os caminhos indicados e os padrões do `--ignorar` valem a partir da pasta em que você está.
+Na primeira vez, o `npx` pergunta se pode baixar o comando. Só ele usa a rede; a análise, não. Num script, escreva também a versão, como em `npx rastrodado@1.0.0 planilhas/`.
+
+Para chamar direto `rastrodado`, como nos exemplos da ajuda, instale o comando:
+
+```bash
+npm install --global rastrodado
+```
+
+Num clone do repositório, ele é o `node cli/rastrodado.js`, sem nada para instalar.
+
+Os caminhos indicados e os padrões do `--ignorar` valem a partir da pasta em que você está.
 
 Uma pasta com três planilhas e um TXT dá este resultado:
 
@@ -113,12 +119,12 @@ Se o repositório usa o [pre-commit](https://pre-commit.com/), acrescente isto a
 ```yaml
 repos:
   - repo: https://github.com/ryanvmorais/rastrodado
-    rev: 98477b5cf1f24ea20eeaaa928792b9078bf782c5
+    rev: v1.0.0
     hooks:
       - id: rastrodado
 ```
 
-O `rev` é um commit do Rastrodado. `pre-commit autoupdate` o troca pelo mais novo.
+O `rev` é a versão do Rastrodado. `pre-commit autoupdate` a troca pela mais nova.
 
 O `pre-commit` instala o comando à parte e lhe entrega só as planilhas do commit: CSV, TSV, XLSX, XLSM, XLS, XLSB e ODS. O primeiro commit com uma planilha espera a instalação. As opções do comando vão em `args`, e o que ignorar, no `exclude` do próprio `pre-commit`, que é uma expressão regular:
 
@@ -139,7 +145,7 @@ hooks:
 
 ### Com um hook escrito à mão
 
-Este `.git/hooks/pre-commit` faz o mesmo a partir de um clone. Troque o caminho pelo do seu:
+Este `.git/hooks/pre-commit` faz o mesmo com o comando [instalado pelo npm](#como-rodar):
 
 ```sh
 #!/bin/sh
@@ -147,7 +153,7 @@ Este `.git/hooks/pre-commit` faz o mesmo a partir de um clone. Troque o caminho 
 git diff --cached --name-only --diff-filter=d -z -- \
   ':(icase)*.csv' ':(icase)*.tsv' ':(icase)*.xlsx' ':(icase)*.xlsm' \
   ':(icase)*.xls' ':(icase)*.xlsb' ':(icase)*.ods' |
-  xargs -0 -r node /caminho/do/rastrodado/cli/rastrodado.js --
+  xargs -0 -r rastrodado --
 ```
 
 > ⚠️ O comando lê o arquivo que está na pasta, e não o que vai no commit. Se você mudou a planilha depois do `git add`, os dois são diferentes, e um hook escrito à mão confere o errado. O `pre-commit` não tem esse problema: ele guarda à parte o que não entrou no commit antes de rodar.
@@ -162,7 +168,7 @@ Apagar uma planilha de um repositório não a tira dos commits em que ela esteve
 
 ```bash
 # Analise o repositório da pasta atual
-node /caminho/do/rastrodado/cli/rastrodado.js --historico .
+npx rastrodado --historico .
 ```
 
 É preciso ter o [Git](https://git-scm.com/) 2.39 ou mais novo, que nenhuma outra opção usa. Indique a raiz do repositório, e só uma: uma subpasta é recusada, porque o histórico é analisado inteiro. Um repositório _bare_ também serve. O comando não busca nada na rede, não roda os hooks nem os filtros do repositório e não muda nada nele.
@@ -234,18 +240,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/checkout@v7
-        with:
-          repository: ryanvmorais/rastrodado
-          ref: 98477b5cf1f24ea20eeaaa928792b9078bf782c5
-          path: .rastrodado
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: node .rastrodado/cli/rastrodado.js --historico .
+      - run: npx --yes rastrodado@1.0.0 --historico .
 ```
 
-O `ref` é um commit do Rastrodado. No GitLab, o que traz o histórico inteiro é a variável `GIT_DEPTH` com `0`.
+O `--yes` dispensa a pergunta do `npx`, e o `@1.0.0` fixa a versão do comando. No GitLab, o que traz o histórico inteiro é a variável `GIT_DEPTH` com `0`.
 
 O histórico inteiro é analisado a cada vez. Para barrar só as planilhas novas, use o [hook de commit](#num-hook-de-commit).
 
@@ -255,7 +256,7 @@ Um commit antigo não muda. Se há nele um XLS ou uma planilha com senha, o coma
 
 ```bash
 # Deixe de fora todas as versões que estiveram neste caminho
-node /caminho/do/rastrodado/cli/rastrodado.js --historico . --ignorar "dados/antiga.xls"
+npx rastrodado --historico . --ignorar "dados/antiga.xls"
 ```
 
 Antes, [copie a versão para um arquivo](#copiar-uma-versão-para-um-arquivo), salve-a como XLSX e analise a cópia: ignorada, ela pode ter qualquer coisa. O padrão tira todas as versões daquele caminho, também as que podiam ser lidas. Uma que esteve em outro caminho continua a ser analisada por ele, até que os dois sejam ignorados.

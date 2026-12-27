@@ -4,13 +4,15 @@
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black)
 [![CI](https://img.shields.io/github/actions/workflow/status/ryanvmorais/rastrodado/ci.yml?label=CI&logo=githubactions&logoColor=white)](https://github.com/ryanvmorais/rastrodado/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/rastrodado?logo=npm&logoColor=white)](https://www.npmjs.com/package/rastrodado)
+[![Release](https://img.shields.io/github/v/release/ryanvmorais/rastrodado?logo=github&logoColor=white)](https://github.com/ryanvmorais/rastrodado/releases)
 ![license](https://img.shields.io/badge/license-Apache%202.0-blue?logo=apache&logoColor=white)
 
 **O Rastrodado é uma página que encontra CPF, CNPJ, e-mail e telefone em planilhas do Excel e CSV: você solta o arquivo e vê em quais colunas estão esses dados e de quantas pessoas são, sem que a planilha saia do seu computador.**
 
 **Use agora:** [rastrodado.ryanmorais.com.br](https://rastrodado.ryanmorais.com.br/). Não é preciso instalar nada nem criar conta. Se preferir rodar a página do seu computador, veja [A partir de um clone](#a-partir-de-um-clone).
 
-**No terminal:** o mesmo motor analisa pastas inteiras, barra o commit de uma planilha com esses dados e procura no histórico do Git. Veja [Na linha de comando](#na-linha-de-comando).
+**No terminal:** `npx rastrodado planilhas/` analisa uma pasta inteira com o mesmo motor. O comando também barra o commit de uma planilha com esses dados e procura no histórico do Git. Veja [Na linha de comando](#na-linha-de-comando).
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/imagens/rastrodado-dados-pessoais-e-apoio-anpd-parada.png">
@@ -30,7 +32,7 @@ Uma planilha de clientes, alunos ou fornecedores passa por muitas mãos. Quando 
 
 Ele é feito para quem cuida dessas planilhas e para o encarregado de dados (DPO) que precisa saber o que havia num arquivo, antes de enviá-lo ou depois de um envio errado. Usá-lo não pede nenhum conhecimento técnico.
 
-> **Status:** a página está no ar, e tudo o que está em "O que ele faz" tem teste. Ela não tem versão numerada: a `main` é a versão atual, publicada a cada mudança. O andamento está no [roadmap das specs](specs/README.md#roadmap).
+> **Status:** a página está no ar, o comando está no npm em versão estável, e tudo o que está em "O que ele faz" tem teste. A página não tem versão numerada: a `main` é a versão atual dela, publicada a cada mudança. O comando segue o [Versionamento Semântico](docs/estabilidade.md), e o [CHANGELOG](CHANGELOG.md) traz o que mudou em cada versão. O andamento está no [roadmap das specs](specs/README.md#roadmap).
 
 ## O que ele faz
 
@@ -102,18 +104,20 @@ Atualize o clone antes. Logo depois de uma mudança na `main`, os dois diferem a
 
 ### Na linha de comando
 
-Para quem usa o terminal, o mesmo motor analisa uma pasta inteira ou barra uma planilha antes do commit. É preciso o Node 24 ou mais novo e um clone, sem instalar mais nada:
+Para quem usa o terminal, o mesmo motor analisa uma pasta inteira ou barra uma planilha antes do commit. Com o Node 24 ou mais novo, o `npx` baixa o comando do npm e o roda:
 
 ```bash
 # Analise uma pasta, com as subpastas
-node cli/rastrodado.js planilhas/
+npx rastrodado planilhas/
 
 # Deixe uma pasta de fora e receba o resultado em JSON
-node cli/rastrodado.js planilhas/ --ignorar "modelos/" --json
+npx rastrodado planilhas/ --ignorar "modelos/" --json
 
-# Analise as planilhas dos commits de um repositório do Git, também as que já foram apagadas
-node cli/rastrodado.js --historico ../outro-repositorio
+# Analise as planilhas dos commits deste repositório do Git, também as que já foram apagadas
+npx rastrodado --historico .
 ```
+
+Só o `npx` usa a rede, para baixar o comando; a análise, não. Para chamar direto `rastrodado`, instale-o com `npm install --global rastrodado`.
 
 O resultado traz as frases da página, com o total de pessoas do conjunto, e nenhum valor das planilhas:
 
@@ -151,8 +155,8 @@ Para barrar o commit de uma planilha com dado pessoal, use o [pre-commit](https:
 ```yaml
 repos:
   - repo: https://github.com/ryanvmorais/rastrodado
-    # Um commit do Rastrodado; `pre-commit autoupdate` o troca pelo mais novo
-    rev: 98477b5cf1f24ea20eeaaa928792b9078bf782c5
+    # A versão do Rastrodado; `pre-commit autoupdate` a troca pela mais nova
+    rev: v1.0.0
     hooks:
       - id: rastrodado
 ```
@@ -163,15 +167,15 @@ O comando não foi feito para código nem log e não traz o texto de apoio à AN
 
 ## Rastrodado e outras ferramentas
 
-|                       | Rastrodado                                                          | [lgpd-lint](https://github.com/LuisHSalvadori/lgpd-lint)                     | [anonimizador-lgpd](https://github.com/pauloftcamargo/anonimizador-lgpd) |
-| --------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Como se usa           | Página no navegador; terminal e pre-commit, a partir do repositório | Terminal, pre-commit e GitHub Action                                         | Página no navegador                                                      |
-| Feito para            | Planilhas                                                           | Código, logs e arquivos de dados                                             | Documentos (PDF, DOCX, texto) e CSV                                      |
-| Planilhas             | XLSX, XLSM, CSV, TSV e TXT                                          | CSV, até 10 MB por arquivo                                                   | CSV leve a moderado, em UTF-8                                            |
-| O que responde        | Quais colunas têm dados e de quantas pessoas                        | Cada ocorrência, com o arquivo e a linha                                     | A contagem por categoria, num relatório                                  |
-| Dados procurados      | CPF, CNPJ, e-mail e telefone                                        | Esses e também CNH, PIS, cartão, Pix, tokens e chaves privadas, entre outros | CPF, e-mail, telefone, RG, CNH, título de eleitor e nomes, entre outros  |
-| Tira ou esconde dados | Não                                                                 | Sim, em CSV, JSON, SQL e log                                                 | Sim: tarja, mascara, suprime ou troca por um código                      |
-| Onde o arquivo é lido | No seu computador, sem nenhum pedido à rede durante a análise       | No seu computador, sem rede                                                  | No seu navegador; a página carrega bibliotecas de outros sites           |
+|                       | Rastrodado                                                    | [lgpd-lint](https://github.com/LuisHSalvadori/lgpd-lint)                     | [anonimizador-lgpd](https://github.com/pauloftcamargo/anonimizador-lgpd) |
+| --------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Como se usa           | Página no navegador; terminal, pelo npm, e pre-commit         | Terminal, pre-commit e GitHub Action                                         | Página no navegador                                                      |
+| Feito para            | Planilhas                                                     | Código, logs e arquivos de dados                                             | Documentos (PDF, DOCX, texto) e CSV                                      |
+| Planilhas             | XLSX, XLSM, CSV, TSV e TXT                                    | CSV, até 10 MB por arquivo                                                   | CSV leve a moderado, em UTF-8                                            |
+| O que responde        | Quais colunas têm dados e de quantas pessoas                  | Cada ocorrência, com o arquivo e a linha                                     | A contagem por categoria, num relatório                                  |
+| Dados procurados      | CPF, CNPJ, e-mail e telefone                                  | Esses e também CNH, PIS, cartão, Pix, tokens e chaves privadas, entre outros | CPF, e-mail, telefone, RG, CNH, título de eleitor e nomes, entre outros  |
+| Tira ou esconde dados | Não                                                           | Sim, em CSV, JSON, SQL e log                                                 | Sim: tarja, mascara, suprime ou troca por um código                      |
+| Onde o arquivo é lido | No seu computador, sem nenhum pedido à rede durante a análise | No seu computador, sem rede                                                  | No seu navegador; a página carrega bibliotecas de outros sites           |
 
 _Comparação conferida na documentação e no código de cada ferramenta em dezembro de 2026._
 

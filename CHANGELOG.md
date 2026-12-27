@@ -6,8 +6,11 @@ A [página](https://rastrodado.ryanmorais.com.br/) não tem versão numerada, e 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-27
+
 ### Adicionado
 
+- **Instalação pelo npm.** O `npx rastrodado` baixa o comando e o roda, e o `npm install --global rastrodado` o deixa instalado. É preciso o Node 24 ou mais novo.
 - **Análise de arquivos e de pastas inteiras.** O comando diz em quais colunas de cada planilha há CPF, CNPJ, e-mail ou telefone, e de quantas pessoas são os dados. Lê CSV, TSV, TXT, XLSX e XLSM. Quem aparece em mais de um arquivo conta uma vez no total do conjunto.
 - **Nenhum valor da planilha no resultado.** Ele traz posições e contagens. O nome de uma coluna, de uma aba, de um arquivo ou de uma pasta que contém um dos dados procurados é omitido, também se há espaços em volta do hífen ou da barra do documento, ou caracteres invisíveis no meio dele. O comando não usa a rede, não grava nenhum arquivo e não altera as planilhas.
 - **Nomes que um CI não confunde com instruções.** O nome de uma coluna, de uma aba ou de um arquivo sai no log sempre como texto, também se traz as marcas que o GitHub Actions e outros serviços interpretam.
@@ -18,4 +21,5 @@ A [página](https://rastrodado.ryanmorais.com.br/) não tem versão numerada, e 
 - **O histórico do Git.** O `--historico` analisa as versões de planilha que estão nos commits de um repositório, também as que foram apagadas ou alteradas, e diz em que commit cada uma entrou. Um histórico incompleto, como o de um clone raso, termina em `2`.
 - **Um hook para o [pre-commit](https://pre-commit.com/).** O `rastrodado` barra o commit de uma planilha com um dos dados procurados ou que não pôde ser lida.
 
-[Unreleased]: https://github.com/ryanvmorais/rastrodado/commits/main
+[Unreleased]: https://github.com/ryanvmorais/rastrodado/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ryanvmorais/rastrodado/releases/tag/v1.0.0
