@@ -387,10 +387,11 @@ export const acharDados = (celula, semDddTambem) => {
 // Dentro de um nome, a busca é mais larga: omitir um nome à toa custa menos do que mostrar um
 // documento. A pontuação pode faltar, dobrar ou ser outra, porque o Excel não aceita a barra no
 // nome de uma aba, e o número pode estar colado a uma letra ("CPF123..."). Só o CNPJ com letras
-// precisa da fronteira: sem ela, qualquer palavra longa teria vários candidatos.
+// precisa da fronteira: sem ela, qualquer palavra longa teria vários candidatos. O hífen e a barra
+// podem estar entre espaços, e por isso são até três sinais no lugar deles.
 const NO_NOME = [
-  /(?<!\d)\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{2}(?!\d)/g,
-  /(?<!\d)\d{2}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{4}[ .,/-]{0,3}\d{2}(?!\d)/g,
+  /(?<!\d)\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,3}\d{2}(?!\d)/g,
+  /(?<!\d)\d{2}[ .,/-]{0,2}\d{3}[ .,/-]{0,2}\d{3}[ .,/-]{0,3}\d{4}[ .,/-]{0,3}\d{2}(?!\d)/g,
   /(?<![0-9A-Z])[0-9A-Z]{2}[ ./-]?[0-9A-Z]{3}[ ./-]?[0-9A-Z]{3}[ ./-]?[0-9A-Z]{4}[ ./-]?\d{2}(?![0-9A-Z])/gi,
 ];
 // O telefone vale com ou sem a marca, mas não sem o DDD: um ano e um lote no mesmo nome já teriam a

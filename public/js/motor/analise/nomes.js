@@ -36,8 +36,9 @@ import { temDado } from "./formas.js";
  * @property {Motivo | null} nomeOmitido Por que o nome não veio; `null` se ele veio ou se não há.
  */
 
-// Não se veem: no meio de um número, a procura não o reconheceria, e quem lê o nome, sim.
-const INVISIVEIS = /[\p{Cc}\p{Cf}]/gu;
+// Não se veem: no meio de um número, a procura não o reconheceria, e quem lê o nome, sim. A última
+// propriedade é a dos que o Unicode não trata como controle nem como formatação.
+const INVISIVEIS = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
 
 /**
  * Decide se o nome de uma aba, ou o de um arquivo, pode sair.

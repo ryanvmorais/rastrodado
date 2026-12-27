@@ -181,6 +181,14 @@ describe("o nome da coluna", () => {
       nome: `loja ${pontuarCnpj(cnpj).replace("/", "/ ")}`,
     },
     {
+      caso: "um CNPJ com a barra entre espaços",
+      nome: `loja ${pontuarCnpj(cnpj).replace("/", " / ")}`,
+    },
+    {
+      caso: "um CPF com o hífen entre espaços",
+      nome: `de ${pontuarCpf(cpf).replace("-", " - ")}`,
+    },
+    {
       caso: "um CPF com um espaço depois do hífen",
       nome: `de ${pontuarCpf(cpf).replace("-", "- ")}`,
     },
@@ -209,6 +217,15 @@ describe("o nome da coluna", () => {
     {
       caso: "um CPF dividido por um espaço sem largura",
       nome: `contrato ${cpf.slice(0, 5)}\u{200B}${cpf.slice(5)}`,
+    },
+    {
+      // O Unicode o trata como letra, e a tela não mostra nada no lugar dele.
+      caso: "um CPF dividido por uma letra invisível",
+      nome: `contrato ${cpf.slice(0, 5)}\u{3164}${cpf.slice(5)}`,
+    },
+    {
+      caso: "um CPF dividido por um seletor de variação",
+      nome: `contrato ${cpf.slice(0, 5)}\u{FE0F}${cpf.slice(5)}`,
     },
     {
       caso: "um CPF dividido por uma tabulação",
