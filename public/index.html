@@ -272,6 +272,54 @@
             </ol>
           </div>
         </section>
+
+        <!-- Por último, e com o público no título: a maioria de quem usa a página não programa. Os
+             comandos e a versão do Node são conferidos no test/pagina/html.test.js. -->
+        <section class="bloco terminal trilho">
+          <div>
+            <h2 class="t-secao">Para quem usa o terminal</h2>
+            <p>
+              O Rastrodado também é um comando, com a mesma análise desta página. Ele lê as
+              planilhas no seu computador e não as envia a ninguém.
+            </p>
+            <p class="apoio">
+              Precisa do Node 24 ou mais novo. Só baixar o comando usa a internet; a análise, não.
+            </p>
+            <p>
+              <a
+                href="https://github.com/ryanvmorais/rastrodado/blob/main/docs/linha-de-comando.md"
+                target="_blank"
+                rel="noopener"
+                >Guia da linha de comando<span class="oculto-visual"
+                  >&nbsp;(abre em nova aba)</span
+                ></a
+              >
+            </p>
+          </div>
+          <ul class="usos">
+            <li>
+              <b>Uma pasta inteira</b>
+              <p>
+                Analisa as planilhas dela e das subpastas. Quem se repete em outra planilha é
+                contado uma vez só.
+              </p>
+              <pre><code>npx rastrodado planilhas/</code></pre>
+            </li>
+            <li>
+              <b>O histórico do Git</b>
+              <p>Acha os dados também na planilha que foi apagada, mas continua nos commits.</p>
+              <pre><code>npx rastrodado --historico .</code></pre>
+            </li>
+            <li>
+              <b>Um script ou um hook</b>
+              <p>
+                O código de saída diz se há esses dados e, num hook, barra o commit da planilha. Em
+                JSON, o resultado serve a outro programa.
+              </p>
+              <pre><code>npx rastrodado planilhas/ --json</code></pre>
+            </li>
+          </ul>
+        </section>
       </div>
       <!-- =============== fim: COMEÇO =============== -->
 
