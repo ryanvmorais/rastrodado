@@ -12,11 +12,13 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import { lerOpcoes } from "../../cli/opcoes.js";
 import { ENDERECO_DA_ANPD } from "../../public/js/pagina/comunicacao.js";
 import { origemPublica } from "../../scripts/hospedagem.mjs";
 
 const PUBLIC = new URL("../../public/", import.meta.url);
 const REPOSITORIO = "https://github.com/ryanvmorais/rastrodado";
+const GUIA_DO_COMANDO = "docs/linha-de-comando.md";
 // Não existe: serve para resolver os endereços como o navegador faz.
 const SITE = "http://pagina.test";
 
@@ -226,17 +228,21 @@ for (const { arquivo, aberta, inicio, html, marcas } of [COMECO, ERRO]) {
     const links = marcas.filter(({ nome }) => nome === "a").map(({ atributos }) => atributos);
     const paraFora = links.filter(({ href }) => href !== inicio);
 
-    it("só levam ao começo da página, ao repositório ou à página da ANPD", () => {
+    it("só levam ao começo da página, ao repositório, ao guia do comando ou à página da ANPD", () => {
       const daAnpd = paraFora.filter(({ href }) => href === ENDERECO_DA_ANPD);
+      const doGuia = paraFora.filter(
+        ({ href }) => href === `${REPOSITORIO}/blob/main/${GUIA_DO_COMANDO}`,
+      );
       const doRepositorio = paraFora.filter(
         ({ href }) => href === REPOSITORIO || href === `${REPOSITORIO}/blob/main/LICENSE`,
       );
-      assert.equal(daAnpd.length + doRepositorio.length, paraFora.length);
+      assert.equal(daAnpd.length + doGuia.length + doRepositorio.length, paraFora.length);
       // O mesmo endereço do texto de apoio, e só em quem o mostra.
       assert.equal(daAnpd.length, arquivo === "404.html" ? 0 : 1);
+      assert.equal(doGuia.length, arquivo === "404.html" ? 0 : 1);
       // O nome no cabeçalho e um botão: o da página de erro ou o de recarregar, da falha.
       assert.equal(links.length - paraFora.length, 2);
-      assert.equal(paraFora.length, arquivo === "404.html" ? 2 : 5);
+      assert.equal(paraFora.length, arquivo === "404.html" ? 2 : 6);
     });
 
     it("os que saem abrem em nova aba e avisam disso ao leitor de tela", () => {
@@ -338,6 +344,38 @@ describe("Quando usar", () => {
       "<b>Antes de publicar</b> ou guardar uma planilha.",
       "<b>Depois de um envio errado,</b> para saber quantas pessoas estavam nele e o que responder no formulário da ANPD sobre os dados.",
     ]);
+  });
+});
+
+describe("Para quem usa o terminal", () => {
+  const secao =
+    COMECO.html.match(/<section class="bloco terminal trilho">([\s\S]*?)<\/section>/)?.[1] ?? "";
+
+  it("mostra três comandos que a linha de comando aceita, cada um para o seu uso", () => {
+    const usos = [
+      ...secao.matchAll(/<b>([^<]+)<\/b>[\s\S]*?<pre><code>npx rastrodado ([^<]+)<\/code>/g),
+    ].map(([, uso = "", argumentos = ""]) => {
+      const opcoes = lerOpcoes(argumentos.split(" "));
+      assert.ok(!("erro" in opcoes), `${argumentos} não é aceito`);
+      const { acao, caminhos, historico, json } = opcoes;
+      return { uso, acao, caminhos, historico, json };
+    });
+    const analise = { acao: "analisar", historico: false, json: false };
+    assert.deepEqual(usos, [
+      { ...analise, uso: "Uma pasta inteira", caminhos: ["planilhas/"] },
+      { ...analise, uso: "O histórico do Git", caminhos: ["."], historico: true },
+      { ...analise, uso: "Um script ou um hook", caminhos: ["planilhas/"], json: true },
+    ]);
+  });
+
+  it("pede a mesma versão do Node que o pacote exige", () => {
+    const pacote = JSON.parse(readFileSync(new URL("../package.json", PUBLIC), "utf8"));
+    const versao = secao.match(/Precisa do Node (\d+) ou mais novo/)?.[1];
+    assert.equal(`>=${versao}`, pacote.engines.node);
+  });
+
+  it("leva a um guia que existe no repositório", () => {
+    assert.ok(existsSync(new URL(`../${GUIA_DO_COMANDO}`, PUBLIC)));
   });
 });
 

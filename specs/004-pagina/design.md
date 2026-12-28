@@ -196,6 +196,7 @@ O violeta não é usado para dizer se algo é bom ou ruim, e nenhuma cor diz que
 5. "Veja um resultado", com o total e um trecho da tabela do exemplo.
 6. "O que a página procura" e "O que ela não procura".
 7. "Confira você mesmo que nada é enviado".
+8. "Para quem usa o terminal", com três usos da linha de comando, cada um com o seu comando (desvio 33).
 
 O título da aba é "Rastrodado: encontre CPF, e-mail e telefone em planilhas" e nunca muda (RF-18). O da página de erro é "Página não encontrada | Rastrodado".
 
@@ -308,6 +309,7 @@ Com uma linha só, "Revise essa linha". Se a segunda leitura do arquivo parou an
 - **O que a página procura:** CPF, "Completo, com parte escondida ou sem os zeros do começo."; CNPJ, "Também o novo, com letras. Identifica empresas e não entra na conta de pessoas."; E-mail, "Numa coluna própria ou no meio de um texto."; Telefone, "Fixo ou celular, com o DDD."
 - **O que ela não procura:** "Nome, endereço, data de nascimento, RG, cartão, dado de saúde e outros não são procurados. Uma planilha sem achados ainda pode ter dado pessoal."
 - **Confira você mesmo que nada é enviado:** "Com esta página aberta, desligue o Wi-Fi e os dados móveis." "Analise a planilha. Funciona do mesmo jeito, porque a leitura não usa a internet." "Se você programa, leia o código, que é aberto."
+- **Para quem usa o terminal:** "O Rastrodado também é um comando, com a mesma análise desta página. Ele lê as planilhas no seu computador e não as envia a ninguém." "Precisa do Node 24 ou mais novo. Só baixar o comando usa a internet; a análise, não." "Guia da linha de comando". "Uma pasta inteira": "Analisa as planilhas dela e das subpastas. Quem se repete em outra planilha é contado uma vez só." "O histórico do Git": "Acha os dados também na planilha que foi apagada, mas continua nos commits." "Um script ou um hook": "O código de saída diz se há esses dados e, num hook, barra o commit da planilha. Em JSON, o resultado serve a outro programa." Os comandos são `npx rastrodado planilhas/`, `npx rastrodado --historico .` e `npx rastrodado planilhas/ --json`.
 - **Cabeçalho e rodapé:** "Código-fonte"; "Rastrodado, software de código aberto" e "Licença Apache 2.0".
 - **Link compartilhado:** o título da aba e "Veja em quais colunas estão e de quantas pessoas são. Grátis, sem cadastro e sem enviar o arquivo."
 
@@ -505,6 +507,7 @@ As medidas do RNF-03 ao RNF-05 no Chrome, o teclado, um leitor de tela, o alto c
 30. **O trilho da barra de andamento é pintado uma vez só (RF-05, RNF-06).** A cor dele é transparente, e no Chrome e no Safari ela se somava duas vezes, também no desenho de referência: com nenhum arquivo lido, a barra parecia cheia. Com um arquivo só, o trilho passou a ter a mesma cor.
 31. **Abaixo de 360 px, a letra da coluna fica acima do nome na tabela do começo (RNF-08).** Com 320 px, que é também o que sobra de uma tela de 1280 px com zoom de 400%, a tabela passava 30 px do quadro. De 360 px em diante, nada muda.
 32. **O título de quando nada foi achado tem as linhas equilibradas (RF-12).** No desenho de referência, "encontrado" ficava sozinho na última linha.
+33. **O começo termina com uma seção sobre a linha de comando (RF-01, RNF-10).** O desenho de referência é anterior a ela, que nasceu na [spec 007](../007-linha-de-comando/design.md). A seção usa termos que só quem programa conhece, como "hook" e "JSON": por isso vem por último e diz no título para quem é. Mostra o que só o comando faz, com um comando para cada uso; o resto fica no guia. No computador, os comandos ficam à direita do título; até 899 px, embaixo dele. Os comandos usam a fonte de largura fixa do sistema, no tamanho do texto de apoio: a página não carrega nada a mais.
 
 ## Notas de implementação
 
